@@ -3,6 +3,7 @@ import { authenticate, requireRole } from "../../middleware/auth.js";
 import { uploadLimiter } from "../../middleware/rateLimit.js";
 import { acceptDocument } from "../../middleware/upload.js";
 import { validate } from "../../middleware/validate.js";
+import * as administrator from "./administrator.controller.js";
 import * as controller from "./requisition.controller.js";
 import {
   createRequisitionBody,
@@ -11,6 +12,7 @@ import {
   requisitionIdParams,
   resubmitBody,
   sendBackBody,
+  sendBackToInChargeBody,
   submitDraftBody,
   updateDraftBody,
 } from "./requisition.schemas.js";
@@ -93,6 +95,14 @@ requisitionsRouter.post(
   requireRole("TransportInCharge"),
   params,
   controller.forward,
+);
+
+// Transport Administrator: send the requisition back to the In-Charge (Part 1 §12.9).
+requisitionsRouter.post(
+  "/:id/send-back-to-in-charge",
+  requireRole("TransportAdministrator"),
+  validate({ params: requisitionIdParams, body: sendBackToInChargeBody }),
+  administrator.sendBackToInCharge,
 );
 
 /** `/recommender/*`: the Department Head's inbox, history and badge count. */

@@ -105,6 +105,15 @@ export const sendBackBody = z.strictObject({
   note: note(2000),
 });
 
+/** `POST /requisitions/:id/send-back-to-in-charge`: the Administrator must say what to fix (§12.9). */
+export const sendBackToInChargeBody = z.strictObject({
+  remarks: z
+    .string("Tell the Transport In-Charge what to fix.")
+    .trim()
+    .min(1, "Tell the Transport In-Charge what to fix.")
+    .max(2000, "Keep this under 2001 characters."),
+});
+
 /** `TRS-2026-001`; the number widens past 999 (`TRS-2026-1000`). */
 export const requisitionIdParams = z.strictObject({
   id: z.string().regex(/^TRS-\d{4}-\d{3,}$/, "Invalid application number."),
@@ -117,5 +126,6 @@ export type UpdateDraftBody = z.output<typeof updateDraftBody>;
 export type ResubmitBody = z.output<typeof resubmitBody>;
 export type RecommendBody = z.output<typeof recommendBody>;
 export type RejectBody = z.output<typeof rejectBody>;
+export type SendBackToInChargeBody = z.output<typeof sendBackToInChargeBody>;
 export type SendBackBody = z.output<typeof sendBackBody>;
 export type SubmitDraftBody = z.output<typeof submitDraftBody>;

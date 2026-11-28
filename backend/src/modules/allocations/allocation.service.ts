@@ -44,7 +44,7 @@ import type { AssignVehicleBody } from "./allocation.schemas.js";
 
 const tripNotFound = () => notFound("Trip not found.");
 
-const toVehicleLike = (row: VehicleRecord): VehicleLike => ({
+export const toVehicleLike = (row: VehicleRecord): VehicleLike => ({
   id: row.id,
   category: row.category,
   operationalStatus: row.operational_status,
@@ -52,7 +52,7 @@ const toVehicleLike = (row: VehicleRecord): VehicleLike => ({
   permanentDriverId: row.permanent_driver_id,
 });
 
-const tripLike = (trip: TripRecord) => ({
+export const tripLike = (trip: TripRecord) => ({
   date: trip.trip_date,
   startTime: trip.start_time,
   endTime: trip.end_time,
@@ -60,7 +60,7 @@ const tripLike = (trip: TripRecord) => ({
 });
 
 /** Off-days, student-transport schedules and allocations that matter for one trip date. */
-async function loadContext(date: string, executor: DbExecutor) {
+export async function loadContext(date: string, executor: DbExecutor) {
   const [offDayRows, entries, slots, allocations] = await Promise.all([
     listOffDayRowsApplyingOn(date, getWeekdayFromDate(date), executor),
     listEntries(executor),

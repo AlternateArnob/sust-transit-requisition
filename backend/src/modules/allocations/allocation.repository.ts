@@ -54,6 +54,15 @@ export async function lockVehicle(trx: Trx, vehicleId: string): Promise<VehicleR
   return (row as VehicleRecord | undefined) ?? null;
 }
 
+/** The vehicle row, not locked. */
+export async function findVehicle(
+  executor: DbExecutor,
+  vehicleId: string,
+): Promise<VehicleRecord | null> {
+  const row = await executor("vehicles").where({ id: vehicleId }).first();
+  return (row as VehicleRecord | undefined) ?? null;
+}
+
 export interface DriverRecord {
   id: string;
   name: string;

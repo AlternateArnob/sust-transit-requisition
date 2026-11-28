@@ -326,3 +326,22 @@ Deviations / notes:
 - **The In-Charge send-back leaves `transport_office_remarks` alone** (Part 1 does not say to clear it there); it is cleared on forward and on resubmit.
 - The note field is `note` for the In-Charge and `remarks` for the head (§12.8); either name is accepted from either role.
 - **Not run in the build sandbox:** it had no MySQL and no package access, so lint/typecheck/tests for this step were written but not executed there. Run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 15 — Administrator decisions — 2026-11-28
+
+- `POST /trips/:tripId/approve` — status must be `Pending Administrator` / `Partially Approved` and the trip `Pending`. **Re-runs the §11.6 eligibility check** on the trip's allocation (own allocation excluded); blockers → `409 VEHICLE_NOT_ELIGIBLE` with `details.blockers`; a trip with no allocation → `409 INVALID_STATE`. Trip → `Approved`, requisition status recomputed (`computeApplicationStatus`), applicant notified (`Trip Approved`).
+- `POST /trips/:tripId/reject` `{ reason, remarks? }` — trip must be `Pending`; trip → `Rejected` with reason/remarks; **its allocation is deleted** (history `released_on_reject`); status recomputed; applicant notified (`Trip Rejected`: `One of your trips was rejected — {reason}: {remarks}.`).
+- `POST /trips/:tripId/reset-decision` — trip `Approved`/`Rejected` → `Pending`, rejection fields cleared, **allocation kept**, status recomputed, no notification.
+- `POST /requisitions/:id/send-back-to-in-charge` `{ remarks }` (required, `422` on `remarks`) — from the Administrator's queue (`Pending Administrator`, or `Partially Approved` while a trip is still `Pending`); status → `Pending on Transport Office`, `transport_office_remarks` stored (visible to staff), all trips → `Pending` with rejection fields cleared, **all allocations deleted** (`released_on_send_back`), every active Transport In-Charge notified.
+- Only the Transport Administrator may call these (`403` for In-Charge, Super Admin, applicants). Every action locks the requisition (then the trip), and the change, notifications and audit row (`trip.approved|rejected|decision_reset`, `requisition.sent_back_to_in_charge`) commit together.
+- Code: `modules/requisitions/administrator.{service,controller,routes}.ts` (trip routes mounted at `/trips` beside the In-Charge's); `findVehicle` added to the allocation repository; `loadContext`/`toVehicleLike`/`tripLike` exported from `allocation.service.ts`.
+- Tests (`tests/integration/administrator.test.ts`, 7): approve all → `Approved` + notifications + audit; roles / queue state / unknown trip; approve blocked when the vehicle became unavailable; reject (validation, allocation released, history, wording) and the mixed result leaving the Administrator queue; reject-all → `Rejected`; reset keeps the allocation; send-back (remarks required, allocations released, trips reset, In-Charge notified, forward again notifies again, wrong state/role).
+
+Deviations / notes:
+
+- **Reset is allowed only in `Pending Administrator` / `Partially Approved`** (the §11.2 table), not from `Approved` or `Rejected`. Otherwise a head-rejected requisition (all trips `Rejected`) could be revived by an Administrator.
+- **Reset does not require a Pending trip** (a finished mixed `Partially Approved` requisition may still be reset, which puts it back in the queue); approve/reject do, which is what puts them in the queue per §11.5.
+- **Send-back is refused (`409`) when a trip is already `Completed`**, so a completed trip's allocation (needed for mileage) is never released. Part 1 does not cover this case.
+- **A trip reset to `Pending` after a rejection has no allocation**, so approving it answers `409` ("send the requisition back to the In-Charge"); the Administrator cannot allocate.
+- No dedupe keys on these notifications (a requisition can be decided, reset and sent back repeatedly).
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
