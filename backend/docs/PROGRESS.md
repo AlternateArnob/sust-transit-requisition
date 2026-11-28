@@ -290,3 +290,24 @@ Deviations / notes:
 - **The head's send-back field is `remarks`** (Part 1 §12.8; the step plan calls it "note"). `note` is accepted as an alias, so both names work.
 - **Notification wording** for send-back has no separate "reason": `Your requisition was sent back by {head}: {note}`.
 - Inbox, count and history are not paginated (a head's queue is small); add paging in Step 24 if needed.
+
+## Step 13 — Transport Office listing, vehicle options and allocation — 2026-11-28
+
+- `GET /admin/requisitions?tab&type&status&from&to&q&page&pageSize` (In-Charge, Administrator, Super Admin): `tab=queue` (default) is the caller's queue — In-Charge: `Recommended` + `Pending on Transport Office`; Administrator: `Pending Administrator` + `Partially Approved` **only while a trip is still `Pending`**; Super Admin: both. `approved` = `Approved`/`Completed`/`Ready for Accounts`; `rejected`; `all` = everything except `Draft`. A Draft is never returned by any tab or filter. Queues sort oldest first, the other tabs newest first. Response `{ data, meta }`; each item has trips, allocations (vehicle + driver) and `mileageStatus`.
+- `GET /admin/requisitions/:id` — the requisition plus `mileageEntries` and `slips: { confirmationSlips, dutySlips }` (summary only; Step 16 fills the tables). Draft/unknown → `404`.
+- `GET /trips/:tripId/vehicle-options` (In-Charge) → `{ data: [{ vehicle (with permanentDriver), eligible, blockers, warnings }] }`, eligible first then by registration number, computed from fresh data with `getVehicleEligibility`; the trip's own allocation does not block itself.
+- `PUT /trips/:tripId/allocation` `{ vehicleId, driverId? }` (In-Charge) → `{ requisition, warnings }`. §11.6 algorithm: lock driver (if sent) → lock vehicle → lock requisition → require In-Charge queue (`409 INVALID_STATE`) and a non-rejected trip → eligibility → `409 VEHICLE_NOT_ELIGIBLE` with `details: { blockers, warnings }` → insert or replace the allocation (date/times copied from the trip; driver defaults to the vehicle's permanent driver) → `allocation_history` `assigned`/`reassigned` + audit. Sending the allocation that already exists changes nothing and writes no history.
+- `DELETE /trips/:tripId/allocation` (In-Charge) → `204`, history `removed`; `404` when the trip has no vehicle.
+- Unknown vehicle/driver → `422` (paths `vehicleId`/`driverId`); an inactive driver → `422`; drafts and unknown trips → `404`.
+- Code: `modules/allocations/*`, `modules/requisitions/adminRequisition.*`.
+- **Double-booking safety.** InnoDB's snapshot starts at the first plain read in a transaction. Every read before the vehicle lock is therefore a *locking* read (driver, vehicle, requisition, trip, allocation), and the trip is pre-read outside the transaction; the eligibility reads come after the lock is granted, so they see what the previous holder committed. Lock order driver → vehicle matches the vehicle API (Step 8).
+- Tests (30): `allocation.test.ts` (22) — each blocker, back-to-back, reassign, no-op reassign, warning only, driver/vehicle validation, roles, queue/rejected-trip states, drafts, delete, vehicle options; the concurrency case runs 5 rounds per test and **passed 20 of 20 repeated runs**; with the vehicle lock removed it fails every time. `adminRequisitions.test.ts` (8) — queues per role, no drafts, tabs, filters (incl. `%` in search), paging, content, detail, roles.
+
+Deviations / notes:
+
+- **Response of `PUT /allocation` is `{ requisition, warnings }`** (Part 1 does not give a shape): the screen refreshes from the requisition, and the category-mismatch warning has to travel somewhere.
+- **`from`/`to` filter on the requisition's `start_date`** (the first trip's date); Part 1 only names the parameters.
+- **`q` searches** application number, requester name, purpose and department (case-insensitive, `%`/`_` literal).
+- **The default driver must be Active too** (`422 driverId` otherwise), not only an explicitly sent one.
+- **Item 6 of the step (`assertScheduleAllowed` before saving a schedule entry) was already done in Step 10**; the guard is still a stub until Step 18.
+- The eligibility check reads allocations on the trip's own date only (an overlap needs the same date), so past-dated trips are also checked against that date's allocations.

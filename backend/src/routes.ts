@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { adminRequisitionsRouter } from "./modules/requisitions/adminRequisition.routes.js";
+import { tripsRouter } from "./modules/allocations/allocation.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
 import { directoryRouter } from "./modules/directory/directory.routes.js";
 import { driversRouter } from "./modules/drivers/driver.routes.js";
@@ -33,3 +35,5 @@ apiRouter.use("/transport-schedule", transportScheduleRouter);
 apiRouter.use("/schedule", scheduleLookupRouter);
 apiRouter.use("/requisitions", requisitionsRouter);
 apiRouter.use("/recommender", recommenderRouter);
+apiRouter.use("/trips", tripsRouter);
+apiRouter.use("/admin/requisitions", adminRequisitionsRouter);
