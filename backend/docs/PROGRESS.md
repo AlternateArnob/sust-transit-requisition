@@ -380,3 +380,21 @@ Deviations / notes:
 - **`Ready for Accounts` follows Part 1 §11.8 literally** (all `Completed` trips have an entry). That cannot strand an unfinished trip, because a mileage-eligible requisition is Personal and a Personal requisition has exactly one trip.
 - A successful mileage entry answers **`201`** (a record is created) and returns the updated requisition.
 - Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 18 — Allocation guards — 2026-11-28
+
+- `allocationGuardService` (`modules/allocationGuards/allocationGuard.service.ts`) is real now; the three stubs from Steps 9, 10 and 13 are gone. The call sites were already in place, inside each transaction after the vehicle row is locked `FOR UPDATE`; assigning a vehicle (Step 13) locks the same row, so a guard and a concurrent assignment cannot both pass.
+  - `assertVehicleCanBecomeUnavailable` → `409 VEHICLE_HAS_UPCOMING_ALLOCATIONS` (vehicle set to `Under Maintenance` / `Out-of-Service` / not available for requisition).
+  - `assertOffDayAllowed` → `409 OFFDAY_CLASHES_WITH_ALLOCATIONS` (a one-time date, or a recurring weekday, that holds an upcoming allocation; on create and on update).
+  - `assertScheduleAllowed` → `409 SCHEDULE_CLASHES_WITH_ALLOCATIONS` (an upcoming allocation starts before the new "free after" time on a scheduled weekday).
+  - Every `409` carries `details.allocations: [{ allocationId, requisitionId, tripId, date, startTime, endTime }]` and a message listing the clashing slots. The decision logic is the pure functions of `domain/allocationGuards.ts` (Step 3); the service only loads the vehicle's allocations.
+- "Upcoming" = `alloc_date >= today` in `Asia/Dhaka`. Past allocations never block.
+- The assignment rules (status/availability, off-day, double-booking, student transport → `409 VEHICLE_NOT_ELIGIBLE`) were already enforced and tested in Step 13; nothing to change.
+- Tests (`tests/integration/allocationGuards.test.ts`, 8): vehicle unavailable (three ways, `details.allocations` content, vehicle unchanged, other edits still fine); off-day (one-time, recurring, create and update, other date/weekday allowed); schedule (clash, free at exactly the start time, other weekday); no allocations / past allocation / completed trip never block; one concurrency test (assign vs. out-of-service: exactly one `200` and one `409`, never both). The earlier spy tests in the vehicle, off-day and schedule suites still hold.
+- Message wording is not specified in Part 1; the codes and `details` are.
+
+Deviations / notes:
+
+- **An allocation whose trip is already `Completed` does not count as upcoming**, even when dated today or later (it is history; a vehicle should not be stuck because of a trip that has been driven). Part 1 only says "upcoming allocation".
+- The guards do not lock the vehicle themselves; they rely on the caller's `FOR UPDATE` as the stub's contract already stated.
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying, and run the concurrency test several times (`npx vitest run tests/integration/allocationGuards.test.ts` in a loop).
