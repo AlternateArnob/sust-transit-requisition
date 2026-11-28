@@ -3,6 +3,7 @@ import { authenticate, requireRole } from "../../middleware/auth.js";
 import { uploadLimiter } from "../../middleware/rateLimit.js";
 import { acceptDocument } from "../../middleware/upload.js";
 import { validate } from "../../middleware/validate.js";
+import { slipsRouter } from "../slips/slip.routes.js";
 import * as administrator from "./administrator.controller.js";
 import * as controller from "./requisition.controller.js";
 import {
@@ -21,6 +22,7 @@ import {
 export const requisitionsRouter = Router();
 
 requisitionsRouter.use(authenticate());
+requisitionsRouter.use(slipsRouter);
 
 /** The people who apply for vehicles. */
 const applicants = requireRole("Applicant", "DepartmentHead");

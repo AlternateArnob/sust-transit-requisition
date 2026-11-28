@@ -345,3 +345,21 @@ Deviations / notes:
 - **A trip reset to `Pending` after a rejection has no allocation**, so approving it answers `409` ("send the requisition back to the In-Charge"); the Administrator cannot allocate.
 - No dedupe keys on these notifications (a requisition can be decided, reset and sent back repeatedly).
 - Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 16 — Slips (confirmation and driver/duty slips) — 2026-11-28
+
+- `GET /requisitions/:id/confirmation-slip` (owner Applicant/Department Head, or Transport Administrator) — builds the JSON of Part 1 §15 from **current** data (`applicationNo`, `requisition`, `requester`, `trips` with vehicle/driver only for `Approved`/`Completed` trips, rejection reasons, `signatureUrl`) and stores a `confirmation_slips` snapshot on **every** call. `409` until `canGenerateSlips` (a draft is `409` for its owner), `404` for anyone else's requisition, `403` for In-Charge / Super Admin.
+- `GET /requisitions/:id/duty-slips` (In-Charge, Administrator, Super Admin) — per driver: `eligibleTrips` (`Approved` trips with that driver, sorted by date/time) and the slip history, newest first; older slips `superseded` (+ `supersededById`), the current one `stale` when a trip it lists now has another vehicle or none (`isDutySlipStale`).
+- `POST /requisitions/:id/duty-slips` `{ driverId }` (**Administrator only**) → `201` with the slip data. Snapshots driver name/designation and, per trip, vehicle registration/category, date, times and route into `duty_slips` / `duty_slip_trips`; sets `superseded_by_id` on the driver's previous active slip. Locks the requisition, so two concurrent generations cannot both stay active. `409` before approval, `404` when the driver has no approved trip.
+- `GET /requisitions/:id/duty-slips/:driverId/data` (**In-Charge and Administrator**) — the data to draw the PDF from the **current** allocation. **Creates no row and supersedes nothing.** `409` before approval, `404` for a driver without approved trips, `403` for applicants, Department Heads and Super Admin.
+- Duty-slip payload: `{ slipId (null for a download), applicationNo, status, generatedAt, purpose, driver {id,name,designation,phone}, trips [{ tripId, date, startTime, endTime, route, reportingLocation, reportingTime, vehicle }] }`. `reportingLocation` is the first stop of the route (`Campus` for Personal).
+- Code: `modules/slips/slip.{service,controller,routes,schemas}.ts`, mounted inside the requisitions router. Test helper `tests/helpers/workflow.ts` (forwarded / approved requisition) is shared with the Step 15 test.
+- Tests (`tests/integration/slips.test.ts`, 7): In-Charge download 409 → 200 with **zero** new `duty_slips` rows and 404/403 cases; generate + regenerate supersede + history order; snapshot survives a vehicle edit, `stale` after the vehicle changes; generate role/state/driver checks; confirmation slip 409 / 404 / owner + Administrator + a recorded row per download / 403.
+
+Deviations / notes:
+
+- **The driver's phone is not snapshotted** (the table has no column for it); it is read live. Name, designation and all trip/vehicle fields are snapshots.
+- **A download reads current data even when a slip exists**, because its whole point is "no record, no change"; the stored (possibly older) slips are in the list endpoint.
+- **`reportingLocation`** is derived from the stored route (first `→` stop), since no separate column holds it.
+- `GET /duty-slips` is allowed for a requisition in any non-draft status (it is simply empty before approval).
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
