@@ -2,8 +2,12 @@ import type { Request, Response } from "express";
 import { validation } from "../../errors/AppError.js";
 import { auditContext } from "../../services/audit.js";
 import { IDEMPOTENCY_HEADER, hashRequest, parseIdempotencyKey } from "./idempotency.js";
+import * as recommender from "./recommender.service.js";
 import type {
   CreateRequisitionBody,
+  RecommendBody,
+  RejectBody,
+  SendBackBody,
   SubmitDraftBody,
   UpdateDraftBody,
 } from "./requisition.schemas.js";
@@ -68,5 +72,36 @@ export async function uploadDocument(req: Request, res: Response): Promise<void>
       buffer: req.file.buffer,
       originalName: req.file.originalname,
     }),
+  );
+}
+
+// --- Department Head (recommender) ---------------------------------------------------------------
+
+export async function recommenderInbox(req: Request, res: Response): Promise<void> {
+  res.json(await recommender.inbox(req.user!));
+}
+
+export async function recommenderInboxCount(req: Request, res: Response): Promise<void> {
+  res.json(await recommender.inboxCount(req.user!));
+}
+
+export async function recommenderHistory(req: Request, res: Response): Promise<void> {
+  res.json(await recommender.history(req.user!));
+}
+
+export async function recommend(req: Request, res: Response): Promise<void> {
+  res.json(
+    await recommender.recommend(context(req), req.user!, idOf(req), req.body as RecommendBody),
+  );
+}
+
+export async function reject(req: Request, res: Response): Promise<void> {
+  res.json(await recommender.reject(context(req), req.user!, idOf(req), req.body as RejectBody));
+}
+
+/** Shared endpoint: the caller's role picks the rules (the In-Charge variant arrives in Step 14). */
+export async function sendBackToApplicant(req: Request, res: Response): Promise<void> {
+  res.json(
+    await recommender.sendBackByHead(context(req), req.user!, idOf(req), req.body as SendBackBody),
   );
 }

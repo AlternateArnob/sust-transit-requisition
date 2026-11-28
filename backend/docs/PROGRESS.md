@@ -271,3 +271,22 @@ Deviations / notes:
 - **`PUT` ignores `mode`** (Part 1 §12.7); submitting a draft is only via `POST /:id/submit`.
 - **A multipart upload with no `file` but another field answers `400`** (the upload limit of 0 fields); one with no body parts at all answers `422`.
 - The Super Admin `Configuration` notification when no Department Head is in scope is an addition, so that a requisition cannot wait for a recommender nobody is told about.
+
+## Step 12 — Department Head recommender workflow — 2026-11-28
+
+- `GET /recommender/inbox` (oldest first), `GET /recommender/inbox/count` → `{ count }`, `GET /recommender/history` ("Recommended by me", latest first). Department Head only. Inbox = `Pending Recommendation`, scope match (case-insensitive, trimmed department/office), **never the head's own requisitions**.
+- `POST /requisitions/:id/recommend` `{ message? }` → `Recommended`; stamps recommender id/name/message/time; notifies every active Transport In-Charge (`New Requisition`) and the applicant (`Recommendation`).
+- `POST /requisitions/:id/reject` `{ reason, remarks? }` → `Rejected`; only the applicant is notified.
+- `POST /requisitions/:id/send-back-to-applicant` (Department Head variant) → `Information Requested`; note required (`422` on `remarks`); trips reset to `Pending`; stores `send_back_note`, `sent_back_by` (head's name), `sent_back_at`; only the applicant is notified (`Sent Back to Applicant`). The Transport In-Charge variant is added to the same endpoint in Step 14 (until then a TIC gets `403`).
+- Every action locks the row (`FOR UPDATE`), then: draft, other department, the head's own requisition or unknown number → `404`; wrong status → `409 INVALID_STATE`. Change, notifications and audit row (`requisition.recommended|rejected|sent_back`) commit together.
+- Code: `modules/requisitions/recommender.service.ts`; routes added to `requisition.routes.ts` (`recommenderRouter` mounted at `/recommender`).
+- Tests: 15 in `tests/integration/recommender.test.ts` (scope isolation incl. office scope, own requisition, only-pending inbox, counts, history, role access, recommend → TIC, second call `409`, two-head race, reject, send-back). Kept to the cases that guard behaviour later steps build on.
+
+Fix found along the way (affects Step 11 too): **the pool never set the MySQL session time zone.** `timezone: "Z"` only converts JS dates, so `DEFAULT CURRENT_TIMESTAMP(3)` and `NOW()` used the server's zone while `db/time.ts` reads every DATETIME as UTC. On a server not set to UTC, `created_at`, `recommended_at`, `sent_back_at` would be shifted. `db/config.ts` now runs `SET time_zone = '+00:00'` on every new connection. (It showed up as a failing idempotency-expiry test once the sandbox's MySQL moved to +06.)
+
+Deviations / notes:
+
+- **A head's rejection reason and remarks are stored on the trips** (every trip becomes `Rejected` with them), because `requisitions` has no rejection columns (Part 1 §10.2) and the applicant's screen reads `rejectionReason`/`rejectionRemarks` from the trips.
+- **The head's send-back field is `remarks`** (Part 1 §12.8; the step plan calls it "note"). `note` is accepted as an alias, so both names work.
+- **Notification wording** for send-back has no separate "reason": `Your requisition was sent back by {head}: {note}`.
+- Inbox, count and history are not paginated (a head's queue is small); add paging in Step 24 if needed.

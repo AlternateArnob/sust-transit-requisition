@@ -6,7 +6,10 @@ import { validate } from "../../middleware/validate.js";
 import * as controller from "./requisition.controller.js";
 import {
   createRequisitionBody,
+  recommendBody,
+  rejectBody,
   requisitionIdParams,
+  sendBackBody,
   submitDraftBody,
   updateDraftBody,
 } from "./requisition.schemas.js";
@@ -52,3 +55,32 @@ requisitionsRouter.post(
   acceptDocument(),
   controller.uploadDocument,
 );
+
+// Department Head actions (Part 1 §12.8). Out-of-scope requisitions are a 404 inside the service.
+const heads = requireRole("DepartmentHead");
+requisitionsRouter.post(
+  "/:id/recommend",
+  heads,
+  validate({ params: requisitionIdParams, body: recommendBody }),
+  controller.recommend,
+);
+requisitionsRouter.post(
+  "/:id/reject",
+  heads,
+  validate({ params: requisitionIdParams, body: rejectBody }),
+  controller.reject,
+);
+// Step 14 adds the Transport In-Charge to this endpoint.
+requisitionsRouter.post(
+  "/:id/send-back-to-applicant",
+  heads,
+  validate({ params: requisitionIdParams, body: sendBackBody }),
+  controller.sendBackToApplicant,
+);
+
+/** `/recommender/*`: the Department Head's inbox, history and badge count. */
+export const recommenderRouter = Router();
+recommenderRouter.use(authenticate(), heads);
+recommenderRouter.get("/inbox/count", controller.recommenderInboxCount);
+recommenderRouter.get("/inbox", controller.recommenderInbox);
+recommenderRouter.get("/history", controller.recommenderHistory);

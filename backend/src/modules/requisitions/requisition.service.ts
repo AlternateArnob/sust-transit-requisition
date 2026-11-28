@@ -69,19 +69,19 @@ import { prepareDraft, prepareSubmission, validateStoredDraft } from "./requisit
 // with its audit row and notifications. A requisition of someone else is a 404, never a 403, so
 // its existence is not revealed (§9).
 
-type RequestContext = Pick<AuditEntry, "actor" | "ip" | "requestId"> & {
+export type RequestContext = Pick<AuditEntry, "actor" | "ip" | "requestId"> & {
   actor: NonNullable<AuditEntry["actor"]>;
 };
 
-const requisitionNotFound = () => notFound("Requisition not found.");
+export const requisitionNotFound = () => notFound("Requisition not found.");
 
 const today = (now: Date = new Date()): string => todayString(now, APP_TIME_ZONE);
-const viewerOf = (user: AuthUser): Viewer => ({ id: user.id, role: user.role });
+export const viewerOf = (user: AuthUser): Viewer => ({ id: user.id, role: user.role });
 
 // --- reading -------------------------------------------------------------------------------------
 
 /** The rows a DTO needs for each requisition, loaded in four queries whatever the number of rows. */
-async function loadParts(
+export async function loadParts(
   rows: RequisitionRow[],
   executor: DbExecutor,
 ): Promise<RequisitionParts[]> {
@@ -99,7 +99,7 @@ async function loadParts(
   }));
 }
 
-async function loadDto(
+export async function loadDto(
   id: string,
   viewer: Viewer,
   executor: DbExecutor = db,

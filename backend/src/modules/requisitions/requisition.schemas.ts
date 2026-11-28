@@ -3,6 +3,7 @@ import {
   MAX_NAME_LENGTH,
   MAX_PURPOSE_LENGTH,
   MAX_TRIPS_PER_REQUISITION,
+  REJECTION_REASONS,
   REQUESTED_VEHICLE_CATEGORIES,
   REQUISITION_TYPES,
 } from "../../config/constants.js";
@@ -75,6 +76,32 @@ export const submitDraftBody = z.strictObject({
   declarationConfirmed: z.boolean().optional(),
 });
 
+const note = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Keep this under ${max + 1} characters.`)
+    .optional();
+
+/** `POST /requisitions/:id/recommend` (Part 1 §12.8). */
+export const recommendBody = z.strictObject({ message: note(1000) });
+
+/** `POST /requisitions/:id/reject`. */
+export const rejectBody = z.strictObject({
+  reason: z.enum(REJECTION_REASONS, "Choose a rejection reason."),
+  remarks: note(1000),
+});
+
+/**
+ * `POST /requisitions/:id/send-back-to-applicant`. Part 1 §12.8 names the head's field `remarks`
+ * and the In-Charge's `note`; either name is accepted from either caller. Whether it is required
+ * depends on the caller's role, so the service checks that.
+ */
+export const sendBackBody = z.strictObject({
+  remarks: note(2000),
+  note: note(2000),
+});
+
 /** `TRS-2026-001`; the number widens past 999 (`TRS-2026-1000`). */
 export const requisitionIdParams = z.strictObject({
   id: z.string().regex(/^TRS-\d{4}-\d{3,}$/, "Invalid application number."),
@@ -84,4 +111,7 @@ export type TripInput = z.output<typeof tripInputSchema>;
 export type TransportUserInput = z.output<typeof transportUserSchema>;
 export type CreateRequisitionBody = z.output<typeof createRequisitionBody>;
 export type UpdateDraftBody = z.output<typeof updateDraftBody>;
+export type RecommendBody = z.output<typeof recommendBody>;
+export type RejectBody = z.output<typeof rejectBody>;
+export type SendBackBody = z.output<typeof sendBackBody>;
 export type SubmitDraftBody = z.output<typeof submitDraftBody>;
