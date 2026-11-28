@@ -196,7 +196,7 @@ export async function reject(
 /**
  * `POST /requisitions/:id/send-back-to-applicant`, the Department Head variant: a note is
  * required, the requisition must be `Pending Recommendation`, and the trips go back to `Pending`.
- * (Step 14 adds the Transport In-Charge variant to the same endpoint.)
+ * (The Transport In-Charge variant of the same endpoint is in `inCharge.service.ts`.)
  */
 export async function sendBackByHead(
   ctx: RequestContext,

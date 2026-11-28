@@ -37,7 +37,10 @@ import {
   reserveApplicationNumber,
 } from "./applicationNumber.js";
 import { claimIdempotencyKey, completeIdempotencyKey, type StoredResponse } from "./idempotency.js";
-import { notifyRequisitionSubmitted } from "./requisition.notifications.js";
+import {
+  notifyRequisitionResubmitted,
+  notifyRequisitionSubmitted,
+} from "./requisition.notifications.js";
 import {
   toRequisitionDto,
   type RequisitionDto,
@@ -54,11 +57,13 @@ import {
   listRequisitionRowsByRequester,
   listTripRows,
   replaceTrips,
+  updateAndStampResubmitted,
   updateRequisitionRow,
   type RequisitionRow,
 } from "./requisition.repository.js";
 import type {
   CreateRequisitionBody,
+  ResubmitBody,
   SubmitDraftBody,
   UpdateDraftBody,
 } from "./requisition.schemas.js";
@@ -421,6 +426,71 @@ export async function submitDraft(
       requisitionType: row.requisition_type,
       department: snapshot.department,
       tripCount: tripRows.length,
+      needsRecommendation: status === "Pending Recommendation",
+    });
+    return loadDto(id, viewerOf(user), trx);
+  });
+}
+
+/**
+ * `PUT /requisitions/:id/resubmit` (Part 1 §11.4): the owner corrects a requisition that was sent
+ * back and sends it again. Same validation as a submission. A requisition a head already
+ * recommended goes straight to the Transport Office; otherwise the normal rule (§11.3) applies.
+ * The number and `created_at` stay; the send-back note and the Administrator's remarks are cleared.
+ */
+export async function resubmit(
+  ctx: RequestContext,
+  user: AuthUser,
+  id: string,
+  body: ResubmitBody,
+): Promise<RequisitionDto> {
+  const now = new Date();
+  return withTransaction(async (trx) => {
+    const row = await lockOwnRequisition(trx, user, id);
+    assertTransition("resubmit", row.status);
+
+    const requester = await loadRequester(user.id, trx);
+    assertProfileComplete(requester);
+    const prepared = prepareSubmission({ ...body, mode: "submit" }, today(now));
+
+    const status = resolveSubmissionStatus({
+      profile: requester.applicantProfile,
+      requisitionType: body.requisitionType,
+      role: requester.role,
+      hasRecommender: row.recommender_id !== null,
+    });
+    const snapshot = snapshotRequester(requester, body.transportUser);
+    const firstDate = prepared.trips[0]?.date ?? null;
+
+    await updateAndStampResubmitted(trx, id, {
+      ...snapshot,
+      requisition_type: body.requisitionType,
+      purpose: prepared.purpose,
+      start_date: firstDate,
+      end_date: firstDate,
+      status,
+      send_back_note: null,
+      sent_back_by: null,
+      sent_back_at: null,
+      transport_office_remarks: null,
+    });
+    await replaceTrips(trx, id, prepared.trips);
+
+    await audit.log(trx, {
+      ...ctx,
+      action: "requisition.resubmitted",
+      entityType: "requisition",
+      entityId: id,
+      before: { status: row.status, sendBackNote: row.send_back_note, sentBackBy: row.sent_back_by },
+      after: { status, tripCount: prepared.trips.length },
+    });
+    await notifyRequisitionResubmitted(trx, {
+      id,
+      requesterId: requester.id,
+      requesterName: snapshot.requester_name,
+      requisitionType: body.requisitionType,
+      department: snapshot.department,
+      tripCount: prepared.trips.length,
       needsRecommendation: status === "Pending Recommendation",
     });
     return loadDto(id, viewerOf(user), trx);

@@ -2,11 +2,13 @@ import type { Request, Response } from "express";
 import { validation } from "../../errors/AppError.js";
 import { auditContext } from "../../services/audit.js";
 import { IDEMPOTENCY_HEADER, hashRequest, parseIdempotencyKey } from "./idempotency.js";
+import * as inCharge from "./inCharge.service.js";
 import * as recommender from "./recommender.service.js";
 import type {
   CreateRequisitionBody,
   RecommendBody,
   RejectBody,
+  ResubmitBody,
   SendBackBody,
   SubmitDraftBody,
   UpdateDraftBody,
@@ -99,9 +101,21 @@ export async function reject(req: Request, res: Response): Promise<void> {
   res.json(await recommender.reject(context(req), req.user!, idOf(req), req.body as RejectBody));
 }
 
-/** Shared endpoint: the caller's role picks the rules (the In-Charge variant arrives in Step 14). */
+/** Shared endpoint: the caller's role picks the rules (head: note required, In-Charge: optional). */
 export async function sendBackToApplicant(req: Request, res: Response): Promise<void> {
+  const send =
+    req.user!.role === "TransportInCharge"
+      ? inCharge.sendBackByInCharge
+      : recommender.sendBackByHead;
+  res.json(await send(context(req), req.user!, idOf(req), req.body as SendBackBody));
+}
+
+export async function resubmit(req: Request, res: Response): Promise<void> {
   res.json(
-    await recommender.sendBackByHead(context(req), req.user!, idOf(req), req.body as SendBackBody),
+    await service.resubmit(context(req), req.user!, idOf(req), req.body as ResubmitBody),
   );
+}
+
+export async function forward(req: Request, res: Response): Promise<void> {
+  res.json(await inCharge.forward(context(req), req.user!, idOf(req)));
 }

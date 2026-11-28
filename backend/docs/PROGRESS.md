@@ -311,3 +311,18 @@ Deviations / notes:
 - **The default driver must be Active too** (`422 driverId` otherwise), not only an explicitly sent one.
 - **Item 6 of the step (`assertScheduleAllowed` before saving a schedule entry) was already done in Step 10**; the guard is still a stub until Step 18.
 - The eligibility check reads allocations on the trip's own date only (an overlap needs the same date), so past-dated trips are also checked against that date's allocations.
+
+## Step 14 — Forward, send-back (In-Charge), resubmit — 2026-11-28
+
+- `POST /requisitions/:id/forward` (Transport In-Charge) — from `Recommended` / `Pending on Transport Office`; every non-rejected trip needs an allocation, otherwise `409 INVALID_STATE` with `details.tripsMissingVehicle` (trip ids). Status → `Pending Administrator`, `transport_office_remarks` cleared, every active Transport Administrator notified (`Forwarded to Administrator`).
+- `POST /requisitions/:id/send-back-to-applicant` now accepts the Transport In-Charge as well; **the role in the token picks the rules**. In-Charge variant: note **optional** (blank → stored as `NULL`, still `200`), only from `Recommended` / `Pending on Transport Office`, releases **all allocations** (`allocation_history` `released_on_send_back`), trips → `Pending`, `sent_back_by = "Transport In-Charge"`, applicant notified with the with-note / without-note wording of §12.8.
+- `PUT /requisitions/:id/resubmit` (owner, status `Information Requested`) — same payload and validation as a submission. Routing per §11.4: a requisition with a `recommender_id` goes to `Pending on Transport Office`, otherwise §11.3. Keeps the number and `created_at`; trips replaced (ids reused where the client sends them); sets `resubmitted_at`; clears `send_back_note`, `sent_back_by`, `sent_back_at`, `transport_office_remarks`. Notifies the in-scope heads (or all active Transport In-Charge; Super Admins get `Configuration` when no head exists) with type `Resubmission`.
+- Code: `modules/requisitions/inCharge.service.ts` (forward, In-Charge send-back); `resubmit` in `requisition.service.ts`; `notifyRequisitionResubmitted` in `requisition.notifications.ts`; `updateAndStampResubmitted` in the repository.
+- Tests (`tests/integration/inCharge.test.ts`, 8): forward blocked/allowed + notifications + remarks cleared + state/role/draft checks; send-back without a note (allocations released, history, wording), blank note, with a note (owner sees it), wrong status / draft / role; resubmit routing (a) recommended → Transport Office, (b) head-sent-back → Pending Recommendation + head notified; resubmit validation / owner-only / status checks.
+
+Deviations / notes:
+
+- **Forward, send-back and resubmit notifications have no dedupe key**, because the same requisition can be forwarded, sent back and resubmitted several times; a key would silence the later ones.
+- **The In-Charge send-back leaves `transport_office_remarks` alone** (Part 1 does not say to clear it there); it is cleared on forward and on resubmit.
+- The note field is `note` for the In-Charge and `remarks` for the head (§12.8); either name is accepted from either role.
+- **Not run in the build sandbox:** it had no MySQL and no package access, so lint/typecheck/tests for this step were written but not executed there. Run `npm run lint && npm run typecheck && npm test` after applying.

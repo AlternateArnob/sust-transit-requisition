@@ -63,3 +63,38 @@ export async function notifyRequisitionSubmitted(
     dedupePrefix: `${dedupePrefix}:no-head`,
   });
 }
+
+/**
+ * Part 1 §13 "Applicant resubmits": the in-scope heads (when it is routed to them again) or every
+ * active Transport In-Charge. No dedupe key: a requisition can be resubmitted more than once.
+ */
+export async function notifyRequisitionResubmitted(
+  executor: DbExecutor,
+  requisition: SubmittedRequisition,
+): Promise<void> {
+  const link = { linkType: "requisition", linkId: requisition.id } as const;
+  const message = `${requisition.requesterName} resubmitted a corrected ${requisition.requisitionType} requisition (${tripsLabel(requisition.tripCount)}).`;
+
+  if (!requisition.needsRecommendation) {
+    await notifyUsers(executor, await findTransportInCharge(executor), {
+      type: "Resubmission",
+      message,
+      ...link,
+    });
+    return;
+  }
+  const heads = await findDepartmentHeadsForRequisition(
+    executor,
+    requisition.department,
+    requisition.requesterId,
+  );
+  if (heads.length > 0) {
+    await notifyUsers(executor, heads, { type: "Resubmission", message, ...link });
+    return;
+  }
+  await notifyUsers(executor, await findSuperAdmins(executor), {
+    type: "Configuration",
+    message: `No Department Head is configured for ${requisition.department ?? "this requester's department"}.`,
+    ...link,
+  });
+}

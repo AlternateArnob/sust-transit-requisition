@@ -9,6 +9,7 @@ import {
   recommendBody,
   rejectBody,
   requisitionIdParams,
+  resubmitBody,
   sendBackBody,
   submitDraftBody,
   updateDraftBody,
@@ -70,12 +71,28 @@ requisitionsRouter.post(
   validate({ params: requisitionIdParams, body: rejectBody }),
   controller.reject,
 );
-// Step 14 adds the Transport In-Charge to this endpoint.
+// Shared by the Department Head (note required) and the Transport In-Charge (note optional).
 requisitionsRouter.post(
   "/:id/send-back-to-applicant",
-  heads,
+  requireRole("DepartmentHead", "TransportInCharge"),
   validate({ params: requisitionIdParams, body: sendBackBody }),
   controller.sendBackToApplicant,
+);
+
+// The owner corrects a returned requisition and sends it again (Part 1 §11.4).
+requisitionsRouter.put(
+  "/:id/resubmit",
+  applicants,
+  validate({ params: requisitionIdParams, body: resubmitBody }),
+  controller.resubmit,
+);
+
+// Transport In-Charge: forward to the Administrator (Part 1 §12.9).
+requisitionsRouter.post(
+  "/:id/forward",
+  requireRole("TransportInCharge"),
+  params,
+  controller.forward,
 );
 
 /** `/recommender/*`: the Department Head's inbox, history and badge count. */

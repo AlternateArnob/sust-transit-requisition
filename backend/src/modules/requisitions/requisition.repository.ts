@@ -193,6 +193,10 @@ export type RequisitionChanges = Partial<
     | "end_date"
     | "status"
     | "supporting_document_file_id"
+    | "transport_office_remarks"
+    | "send_back_note"
+    | "sent_back_by"
+    | "sent_back_at"
   >
 >;
 
@@ -202,6 +206,17 @@ export async function updateRequisitionRow(
   changes: RequisitionChanges,
 ): Promise<void> {
   await executor("requisitions").where({ id }).update(changes);
+}
+
+/** Same as `updateRequisitionRow`, and stamps `resubmitted_at` with the database clock (UTC). */
+export async function updateAndStampResubmitted(
+  executor: DbExecutor,
+  id: string,
+  changes: RequisitionChanges,
+): Promise<void> {
+  await executor("requisitions")
+    .where({ id })
+    .update({ ...changes, resubmitted_at: executor.raw("CURRENT_TIMESTAMP(3)") });
 }
 
 export async function deleteRequisitionRow(executor: DbExecutor, id: string): Promise<void> {

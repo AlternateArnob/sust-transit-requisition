@@ -76,6 +76,9 @@ export const submitDraftBody = z.strictObject({
   declarationConfirmed: z.boolean().optional(),
 });
 
+/** Resubmitting a returned requisition: the same editable payload as editing a draft (§11.4). */
+export const resubmitBody = updateDraftBody;
+
 const note = (max: number) =>
   z
     .string()
@@ -111,6 +114,7 @@ export type TripInput = z.output<typeof tripInputSchema>;
 export type TransportUserInput = z.output<typeof transportUserSchema>;
 export type CreateRequisitionBody = z.output<typeof createRequisitionBody>;
 export type UpdateDraftBody = z.output<typeof updateDraftBody>;
+export type ResubmitBody = z.output<typeof resubmitBody>;
 export type RecommendBody = z.output<typeof recommendBody>;
 export type RejectBody = z.output<typeof rejectBody>;
 export type SendBackBody = z.output<typeof sendBackBody>;
