@@ -246,3 +246,155 @@ Deviations / notes:
 - **`PUT /transport-schedule` requires at least one weekday with a time** (`422`), matching the frontend form ("Select at least one weekday"). To make a vehicle free all day again, `DELETE` the entry.
 - No duplicate check on off-days (two identical rows for one vehicle are allowed): neither Part 1 nor the DB schema forbids it.
 - The tests mock the guard stubs to prove they run inside the transaction and that a guard failure rolls back the write and its audit row. Step 18 replaces the stubs and adds the real clash tests.
+
+## Step 11 — Create, draft, submit (applicant side) — 2026-11-28
+
+- `modules/requisitions/` mounted at `/api/v1/requisitions`, behind `authenticate()`:
+  - `GET /next-number` — `{ applicationNumber }`, a preview that uses no number (any role).
+  - `GET /mine` — `{ data }`, newest first, with trips and `mileageStatus` (Applicant, Department Head).
+  - `POST /` — `{ mode: "draft" | "submit", requisitionType, purpose?, declarationConfirmed?, transportUser?, trips }`. `201` with the stored requisition. Supports `Idempotency-Key`; a replay answers with the first response and `Idempotent-Replay: true`.
+  - `GET /:id` — owner, in-scope Department Head, or staff. Anybody else (and staff for drafts) gets `404`, never `403`.
+  - `PUT /:id` — replaces a draft's fields and trips (`mode` is accepted and ignored; `requisitionType` is required, as in the create body). `POST /:id/submit` — validates the stored draft in full and submits it. `DELETE /:id` — deletes a draft, its trips and its document (`204`).
+  - `POST /:id/supporting-document` — multipart field `file`, PDF/PNG/JPEG decided by magic bytes, only in `Draft` or `Information Requested`; replaces the previous file (removed from disk after commit).
+- The requester, snapshot (name, profile, department/office, contact), status (`resolveSubmissionStatus`) and application number are decided by the server. Client-supplied `status`, `requesterId`, `id` or any other unknown key → `422`.
+- Application numbers `TRS-<year in Asia/Dhaka>-NNN`: counter row created outside the transaction (`INSERT IGNORE`), then `UPDATE +1` and `SELECT … FOR UPDATE` inside it, so numbers are gap-free (a failed submission uses none) and 50 parallel creates give 1..50.
+- Validation on submit reports every error at once with paths such as `trips.0.endTime`: purpose, declaration, passenger name/mobile, trip count (Personal exactly 1, others 1–20), required date and times, route (≥2 stops, ≤600 characters), past date, 3-hour hold limit (own message when the end is before the start). Drafts are lenient: incomplete or impossible trips are dropped, but field formats are still checked.
+- `409 PROFILE_INCOMPLETE` with `details.missing` when a submission needs profile data that is not there (new error codes `PROFILE_INCOMPLETE`, `IDEMPOTENCY_KEY_REUSED`).
+- Notifications and audit rows are written inside the same transaction: on submit, in-scope active Department Heads (needs recommendation), otherwise every active Transport In-Charge; when nobody can recommend, the Super Admins get a `Configuration` notification. Audit: `requisition.created|submitted|deleted|document_uploaded`.
+- New migration `008_idempotency_keys` (table `idempotency_keys`, 22 tables in total); `notifyUsers`, `findTransportInCharge`, `findTransportAdministrators`, `findSuperAdmins`, `findDepartmentHeadsForRequisition` added to `services/notify.ts`; `acceptDocument()` added to `middleware/upload.ts`.
+- Tests: 128 new (1,304 in total): 63 create/submit, 45 draft/submit/delete/access/idempotency/document integration tests and 20 unit tests. A bug the tests caught: concurrent requests with the same key deadlocked (waiting duplicate inserts each held a shared lock and all tried to upgrade it); `claimIdempotencyKey` now uses `INSERT … ON DUPLICATE KEY UPDATE` as a no-op so waiters queue on the exclusive lock.
+
+Deviations / notes:
+
+- **`idempotency_keys` table is not in Part 1 §10.2** (it lists 21 tables); Part 1 §7.5 requires the key behaviour, so the table was added. Keys expire after 24 hours; an expired key is reused as new.
+- **A failed request frees its key**, because the key row commits only together with the requisition.
+- **`PUT` ignores `mode`** (Part 1 §12.7); submitting a draft is only via `POST /:id/submit`.
+- **A multipart upload with no `file` but another field answers `400`** (the upload limit of 0 fields); one with no body parts at all answers `422`.
+- The Super Admin `Configuration` notification when no Department Head is in scope is an addition, so that a requisition cannot wait for a recommender nobody is told about.
+
+## Step 12 — Department Head recommender workflow — 2026-11-28
+
+- `GET /recommender/inbox` (oldest first), `GET /recommender/inbox/count` → `{ count }`, `GET /recommender/history` ("Recommended by me", latest first). Department Head only. Inbox = `Pending Recommendation`, scope match (case-insensitive, trimmed department/office), **never the head's own requisitions**.
+- `POST /requisitions/:id/recommend` `{ message? }` → `Recommended`; stamps recommender id/name/message/time; notifies every active Transport In-Charge (`New Requisition`) and the applicant (`Recommendation`).
+- `POST /requisitions/:id/reject` `{ reason, remarks? }` → `Rejected`; only the applicant is notified.
+- `POST /requisitions/:id/send-back-to-applicant` (Department Head variant) → `Information Requested`; note required (`422` on `remarks`); trips reset to `Pending`; stores `send_back_note`, `sent_back_by` (head's name), `sent_back_at`; only the applicant is notified (`Sent Back to Applicant`). The Transport In-Charge variant is added to the same endpoint in Step 14 (until then a TIC gets `403`).
+- Every action locks the row (`FOR UPDATE`), then: draft, other department, the head's own requisition or unknown number → `404`; wrong status → `409 INVALID_STATE`. Change, notifications and audit row (`requisition.recommended|rejected|sent_back`) commit together.
+- Code: `modules/requisitions/recommender.service.ts`; routes added to `requisition.routes.ts` (`recommenderRouter` mounted at `/recommender`).
+- Tests: 15 in `tests/integration/recommender.test.ts` (scope isolation incl. office scope, own requisition, only-pending inbox, counts, history, role access, recommend → TIC, second call `409`, two-head race, reject, send-back). Kept to the cases that guard behaviour later steps build on.
+
+Fix found along the way (affects Step 11 too): **the pool never set the MySQL session time zone.** `timezone: "Z"` only converts JS dates, so `DEFAULT CURRENT_TIMESTAMP(3)` and `NOW()` used the server's zone while `db/time.ts` reads every DATETIME as UTC. On a server not set to UTC, `created_at`, `recommended_at`, `sent_back_at` would be shifted. `db/config.ts` now runs `SET time_zone = '+00:00'` on every new connection. (It showed up as a failing idempotency-expiry test once the sandbox's MySQL moved to +06.)
+
+Deviations / notes:
+
+- **A head's rejection reason and remarks are stored on the trips** (every trip becomes `Rejected` with them), because `requisitions` has no rejection columns (Part 1 §10.2) and the applicant's screen reads `rejectionReason`/`rejectionRemarks` from the trips.
+- **The head's send-back field is `remarks`** (Part 1 §12.8; the step plan calls it "note"). `note` is accepted as an alias, so both names work.
+- **Notification wording** for send-back has no separate "reason": `Your requisition was sent back by {head}: {note}`.
+- Inbox, count and history are not paginated (a head's queue is small); add paging in Step 24 if needed.
+
+## Step 13 — Transport Office listing, vehicle options and allocation — 2026-11-28
+
+- `GET /admin/requisitions?tab&type&status&from&to&q&page&pageSize` (In-Charge, Administrator, Super Admin): `tab=queue` (default) is the caller's queue — In-Charge: `Recommended` + `Pending on Transport Office`; Administrator: `Pending Administrator` + `Partially Approved` **only while a trip is still `Pending`**; Super Admin: both. `approved` = `Approved`/`Completed`/`Ready for Accounts`; `rejected`; `all` = everything except `Draft`. A Draft is never returned by any tab or filter. Queues sort oldest first, the other tabs newest first. Response `{ data, meta }`; each item has trips, allocations (vehicle + driver) and `mileageStatus`.
+- `GET /admin/requisitions/:id` — the requisition plus `mileageEntries` and `slips: { confirmationSlips, dutySlips }` (summary only; Step 16 fills the tables). Draft/unknown → `404`.
+- `GET /trips/:tripId/vehicle-options` (In-Charge) → `{ data: [{ vehicle (with permanentDriver), eligible, blockers, warnings }] }`, eligible first then by registration number, computed from fresh data with `getVehicleEligibility`; the trip's own allocation does not block itself.
+- `PUT /trips/:tripId/allocation` `{ vehicleId, driverId? }` (In-Charge) → `{ requisition, warnings }`. §11.6 algorithm: lock driver (if sent) → lock vehicle → lock requisition → require In-Charge queue (`409 INVALID_STATE`) and a non-rejected trip → eligibility → `409 VEHICLE_NOT_ELIGIBLE` with `details: { blockers, warnings }` → insert or replace the allocation (date/times copied from the trip; driver defaults to the vehicle's permanent driver) → `allocation_history` `assigned`/`reassigned` + audit. Sending the allocation that already exists changes nothing and writes no history.
+- `DELETE /trips/:tripId/allocation` (In-Charge) → `204`, history `removed`; `404` when the trip has no vehicle.
+- Unknown vehicle/driver → `422` (paths `vehicleId`/`driverId`); an inactive driver → `422`; drafts and unknown trips → `404`.
+- Code: `modules/allocations/*`, `modules/requisitions/adminRequisition.*`.
+- **Double-booking safety.** InnoDB's snapshot starts at the first plain read in a transaction. Every read before the vehicle lock is therefore a _locking_ read (driver, vehicle, requisition, trip, allocation), and the trip is pre-read outside the transaction; the eligibility reads come after the lock is granted, so they see what the previous holder committed. Lock order driver → vehicle matches the vehicle API (Step 8).
+- Tests (30): `allocation.test.ts` (22) — each blocker, back-to-back, reassign, no-op reassign, warning only, driver/vehicle validation, roles, queue/rejected-trip states, drafts, delete, vehicle options; the concurrency case runs 5 rounds per test and **passed 20 of 20 repeated runs**; with the vehicle lock removed it fails every time. `adminRequisitions.test.ts` (8) — queues per role, no drafts, tabs, filters (incl. `%` in search), paging, content, detail, roles.
+
+Deviations / notes:
+
+- **Response of `PUT /allocation` is `{ requisition, warnings }`** (Part 1 does not give a shape): the screen refreshes from the requisition, and the category-mismatch warning has to travel somewhere.
+- **`from`/`to` filter on the requisition's `start_date`** (the first trip's date); Part 1 only names the parameters.
+- **`q` searches** application number, requester name, purpose and department (case-insensitive, `%`/`_` literal).
+- **The default driver must be Active too** (`422 driverId` otherwise), not only an explicitly sent one.
+- **Item 6 of the step (`assertScheduleAllowed` before saving a schedule entry) was already done in Step 10**; the guard is still a stub until Step 18.
+- The eligibility check reads allocations on the trip's own date only (an overlap needs the same date), so past-dated trips are also checked against that date's allocations.
+
+## Step 14 — Forward, send-back (In-Charge), resubmit — 2026-11-28
+
+- `POST /requisitions/:id/forward` (Transport In-Charge) — from `Recommended` / `Pending on Transport Office`; every non-rejected trip needs an allocation, otherwise `409 INVALID_STATE` with `details.tripsMissingVehicle` (trip ids). Status → `Pending Administrator`, `transport_office_remarks` cleared, every active Transport Administrator notified (`Forwarded to Administrator`).
+- `POST /requisitions/:id/send-back-to-applicant` now accepts the Transport In-Charge as well; **the role in the token picks the rules**. In-Charge variant: note **optional** (blank → stored as `NULL`, still `200`), only from `Recommended` / `Pending on Transport Office`, releases **all allocations** (`allocation_history` `released_on_send_back`), trips → `Pending`, `sent_back_by = "Transport In-Charge"`, applicant notified with the with-note / without-note wording of §12.8.
+- `PUT /requisitions/:id/resubmit` (owner, status `Information Requested`) — same payload and validation as a submission. Routing per §11.4: a requisition with a `recommender_id` goes to `Pending on Transport Office`, otherwise §11.3. Keeps the number and `created_at`; trips replaced (ids reused where the client sends them); sets `resubmitted_at`; clears `send_back_note`, `sent_back_by`, `sent_back_at`, `transport_office_remarks`. Notifies the in-scope heads (or all active Transport In-Charge; Super Admins get `Configuration` when no head exists) with type `Resubmission`.
+- Code: `modules/requisitions/inCharge.service.ts` (forward, In-Charge send-back); `resubmit` in `requisition.service.ts`; `notifyRequisitionResubmitted` in `requisition.notifications.ts`; `updateAndStampResubmitted` in the repository.
+- Tests (`tests/integration/inCharge.test.ts`, 8): forward blocked/allowed + notifications + remarks cleared + state/role/draft checks; send-back without a note (allocations released, history, wording), blank note, with a note (owner sees it), wrong status / draft / role; resubmit routing (a) recommended → Transport Office, (b) head-sent-back → Pending Recommendation + head notified; resubmit validation / owner-only / status checks.
+
+Deviations / notes:
+
+- **Forward, send-back and resubmit notifications have no dedupe key**, because the same requisition can be forwarded, sent back and resubmitted several times; a key would silence the later ones.
+- **The In-Charge send-back leaves `transport_office_remarks` alone** (Part 1 does not say to clear it there); it is cleared on forward and on resubmit.
+- The note field is `note` for the In-Charge and `remarks` for the head (§12.8); either name is accepted from either role.
+- **Not run in the build sandbox:** it had no MySQL and no package access, so lint/typecheck/tests for this step were written but not executed there. Run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 15 — Administrator decisions — 2026-11-28
+
+- `POST /trips/:tripId/approve` — status must be `Pending Administrator` / `Partially Approved` and the trip `Pending`. **Re-runs the §11.6 eligibility check** on the trip's allocation (own allocation excluded); blockers → `409 VEHICLE_NOT_ELIGIBLE` with `details.blockers`; a trip with no allocation → `409 INVALID_STATE`. Trip → `Approved`, requisition status recomputed (`computeApplicationStatus`), applicant notified (`Trip Approved`).
+- `POST /trips/:tripId/reject` `{ reason, remarks? }` — trip must be `Pending`; trip → `Rejected` with reason/remarks; **its allocation is deleted** (history `released_on_reject`); status recomputed; applicant notified (`Trip Rejected`: `One of your trips was rejected — {reason}: {remarks}.`).
+- `POST /trips/:tripId/reset-decision` — trip `Approved`/`Rejected` → `Pending`, rejection fields cleared, **allocation kept**, status recomputed, no notification.
+- `POST /requisitions/:id/send-back-to-in-charge` `{ remarks }` (required, `422` on `remarks`) — from the Administrator's queue (`Pending Administrator`, or `Partially Approved` while a trip is still `Pending`); status → `Pending on Transport Office`, `transport_office_remarks` stored (visible to staff), all trips → `Pending` with rejection fields cleared, **all allocations deleted** (`released_on_send_back`), every active Transport In-Charge notified.
+- Only the Transport Administrator may call these (`403` for In-Charge, Super Admin, applicants). Every action locks the requisition (then the trip), and the change, notifications and audit row (`trip.approved|rejected|decision_reset`, `requisition.sent_back_to_in_charge`) commit together.
+- Code: `modules/requisitions/administrator.{service,controller,routes}.ts` (trip routes mounted at `/trips` beside the In-Charge's); `findVehicle` added to the allocation repository; `loadContext`/`toVehicleLike`/`tripLike` exported from `allocation.service.ts`.
+- Tests (`tests/integration/administrator.test.ts`, 7): approve all → `Approved` + notifications + audit; roles / queue state / unknown trip; approve blocked when the vehicle became unavailable; reject (validation, allocation released, history, wording) and the mixed result leaving the Administrator queue; reject-all → `Rejected`; reset keeps the allocation; send-back (remarks required, allocations released, trips reset, In-Charge notified, forward again notifies again, wrong state/role).
+
+Deviations / notes:
+
+- **Reset is allowed only in `Pending Administrator` / `Partially Approved`** (the §11.2 table), not from `Approved` or `Rejected`. Otherwise a head-rejected requisition (all trips `Rejected`) could be revived by an Administrator.
+- **Reset does not require a Pending trip** (a finished mixed `Partially Approved` requisition may still be reset, which puts it back in the queue); approve/reject do, which is what puts them in the queue per §11.5.
+- **Send-back is refused (`409`) when a trip is already `Completed`**, so a completed trip's allocation (needed for mileage) is never released. Part 1 does not cover this case.
+- **A trip reset to `Pending` after a rejection has no allocation**, so approving it answers `409` ("send the requisition back to the In-Charge"); the Administrator cannot allocate.
+- No dedupe keys on these notifications (a requisition can be decided, reset and sent back repeatedly).
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 16 — Slips (confirmation and driver/duty slips) — 2026-11-28
+
+- `GET /requisitions/:id/confirmation-slip` (owner Applicant/Department Head, or Transport Administrator) — builds the JSON of Part 1 §15 from **current** data (`applicationNo`, `requisition`, `requester`, `trips` with vehicle/driver only for `Approved`/`Completed` trips, rejection reasons, `signatureUrl`) and stores a `confirmation_slips` snapshot on **every** call. `409` until `canGenerateSlips` (a draft is `409` for its owner), `404` for anyone else's requisition, `403` for In-Charge / Super Admin.
+- `GET /requisitions/:id/duty-slips` (In-Charge, Administrator, Super Admin) — per driver: `eligibleTrips` (`Approved` trips with that driver, sorted by date/time) and the slip history, newest first; older slips `superseded` (+ `supersededById`), the current one `stale` when a trip it lists now has another vehicle or none (`isDutySlipStale`).
+- `POST /requisitions/:id/duty-slips` `{ driverId }` (**Administrator only**) → `201` with the slip data. Snapshots driver name/designation and, per trip, vehicle registration/category, date, times and route into `duty_slips` / `duty_slip_trips`; sets `superseded_by_id` on the driver's previous active slip. Locks the requisition, so two concurrent generations cannot both stay active. `409` before approval, `404` when the driver has no approved trip.
+- `GET /requisitions/:id/duty-slips/:driverId/data` (**In-Charge and Administrator**) — the data to draw the PDF from the **current** allocation. **Creates no row and supersedes nothing.** `409` before approval, `404` for a driver without approved trips, `403` for applicants, Department Heads and Super Admin.
+- Duty-slip payload: `{ slipId (null for a download), applicationNo, status, generatedAt, purpose, driver {id,name,designation,phone}, trips [{ tripId, date, startTime, endTime, route, reportingLocation, reportingTime, vehicle }] }`. `reportingLocation` is the first stop of the route (`Campus` for Personal).
+- Code: `modules/slips/slip.{service,controller,routes,schemas}.ts`, mounted inside the requisitions router. Test helper `tests/helpers/workflow.ts` (forwarded / approved requisition) is shared with the Step 15 test.
+- Tests (`tests/integration/slips.test.ts`, 7): In-Charge download 409 → 200 with **zero** new `duty_slips` rows and 404/403 cases; generate + regenerate supersede + history order; snapshot survives a vehicle edit, `stale` after the vehicle changes; generate role/state/driver checks; confirmation slip 409 / 404 / owner + Administrator + a recorded row per download / 403.
+
+Deviations / notes:
+
+- **The driver's phone is not snapshotted** (the table has no column for it); it is read live. Name, designation and all trip/vehicle fields are snapshots.
+- **A download reads current data even when a slip exists**, because its whole point is "no record, no change"; the stored (possibly older) slips are in the list endpoint.
+- **`reportingLocation`** is derived from the stored route (first `→` stop), since no separate column holds it.
+- `GET /duty-slips` is allowed for a requisition in any non-draft status (it is simply empty before approval).
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 17 — Trip completion and mileage — 2026-11-28
+
+- `POST /trips/:tripId/complete` (In-Charge, Administrator) — requisition must be `Approved` / `Partially Approved` / `Completed`, the trip `Approved` → `Completed`. The requisition becomes `Completed` once no trip is left `Approved` or `Pending` (`computeStatusAfterTripCompletion`; never back from `Ready for Accounts`). Independent of mileage. Audit `trip.completed`.
+- `POST /trips/:tripId/mileage` `{ distanceKm }` (In-Charge, Administrator) → `201` with the requisition. Requirements: mileage-eligible requisition (Personal + Teacher/Officer, else `409 INVALID_STATE`), trip `Completed` with an allocation, no entry yet (`409 MILEAGE_ALREADY_RECORDED`), `distanceKm` a number ≥ 0.01 and ≤ 999999.99, rounded to 2 decimals (`422` otherwise). When every `Completed` trip has an entry the requisition becomes `Ready for Accounts`. The applicant gets a `Mileage Recorded` notification. Audit `mileage.recorded`.
+- `GET /mileage/awaiting` (In-Charge, Administrator): eligible + `Completed` + allocated trips without an entry, oldest first, paged (`{ data, meta }`). `GET /mileage` (In-Charge, Administrator, Super Admin): entries newest first, paged, with `recordedByName`. `GET /mileage/mine` (Applicant, Department Head): own mileage-eligible, non-draft requisitions with `mileageStatus` (`not-ready | awaiting | recorded(distanceKm)`) and their entries.
+- `mileageStatus` on the requisition DTO already existed from Step 11 (it uses `getMileageColumnStatus`); nothing to add there.
+- Code: `modules/requisitions/completion.service.ts`; `modules/mileage/mileage.{service,controller,routes,schemas}.ts`; new error code `MILEAGE_ALREADY_RECORDED`.
+- Tests (`tests/integration/mileage.test.ts`, 8): complete (open sibling keeps it `Approved`, last one makes it `Completed`, a rejected sibling does not block, state/role/unknown checks); record (rounding, `Ready for Accounts`, notification, audit, duplicate `409`); validation and "not completed" guard; students / non-personal / wrong roles; awaiting → recorded across the three list endpoints with per-role visibility.
+
+Fix found along the way: **`administratorTripsRouter` (Step 15) applied its Administrator-only check to the whole router**, so any later router mounted at `/trips` (such as completion, which the In-Charge may call) would have been answered with `403` first. The check is now per route; Step 15's behaviour is unchanged.
+
+Deviations / notes:
+
+- **`Ready for Accounts` follows Part 1 §11.8 literally** (all `Completed` trips have an entry). That cannot strand an unfinished trip, because a mileage-eligible requisition is Personal and a Personal requisition has exactly one trip.
+- A successful mileage entry answers **`201`** (a record is created) and returns the updated requisition.
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 18 — Allocation guards — 2026-11-28
+
+- `allocationGuardService` (`modules/allocationGuards/allocationGuard.service.ts`) is real now; the three stubs from Steps 9, 10 and 13 are gone. The call sites were already in place, inside each transaction after the vehicle row is locked `FOR UPDATE`; assigning a vehicle (Step 13) locks the same row, so a guard and a concurrent assignment cannot both pass.
+  - `assertVehicleCanBecomeUnavailable` → `409 VEHICLE_HAS_UPCOMING_ALLOCATIONS` (vehicle set to `Under Maintenance` / `Out-of-Service` / not available for requisition).
+  - `assertOffDayAllowed` → `409 OFFDAY_CLASHES_WITH_ALLOCATIONS` (a one-time date, or a recurring weekday, that holds an upcoming allocation; on create and on update).
+  - `assertScheduleAllowed` → `409 SCHEDULE_CLASHES_WITH_ALLOCATIONS` (an upcoming allocation starts before the new "free after" time on a scheduled weekday).
+  - Every `409` carries `details.allocations: [{ allocationId, requisitionId, tripId, date, startTime, endTime }]` and a message listing the clashing slots. The decision logic is the pure functions of `domain/allocationGuards.ts` (Step 3); the service only loads the vehicle's allocations.
+- "Upcoming" = `alloc_date >= today` in `Asia/Dhaka`. Past allocations never block.
+- The assignment rules (status/availability, off-day, double-booking, student transport → `409 VEHICLE_NOT_ELIGIBLE`) were already enforced and tested in Step 13; nothing to change.
+- Tests (`tests/integration/allocationGuards.test.ts`, 8): vehicle unavailable (three ways, `details.allocations` content, vehicle unchanged, other edits still fine); off-day (one-time, recurring, create and update, other date/weekday allowed); schedule (clash, free at exactly the start time, other weekday); no allocations / past allocation / completed trip never block; one concurrency test (assign vs. out-of-service: exactly one `200` and one `409`, never both). The earlier spy tests in the vehicle, off-day and schedule suites still hold.
+- Message wording is not specified in Part 1; the codes and `details` are.
+
+Deviations / notes:
+
+- **An allocation whose trip is already `Completed` does not count as upcoming**, even when dated today or later (it is history; a vehicle should not be stuck because of a trip that has been driven). Part 1 only says "upcoming allocation".
+- The guards do not lock the vehicle themselves; they rely on the caller's `FOR UPDATE` as the stub's contract already stated.
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying, and run the concurrency test several times (`npx vitest run tests/integration/allocationGuards.test.ts` in a loop).

@@ -31,6 +31,7 @@ const EXPECTED_TABLES = [
   "duty_slip_trips",
   "duty_slips",
   "files",
+  "idempotency_keys",
   "mileage_entries",
   "notifications",
   "otp_challenges",
@@ -50,9 +51,9 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("creates all 21 tables from Part 1 §10.2", async () => {
+  it("creates all 22 tables (the 21 of Part 1 §10.2 plus idempotency_keys)", async () => {
     expect(await listAppTables()).toEqual(EXPECTED_TABLES);
-    expect(EXPECTED_TABLES).toHaveLength(21);
+    expect(EXPECTED_TABLES).toHaveLength(22);
   });
 
   it("migrates down to nothing and up again (up -> down -> up)", async () => {
@@ -76,7 +77,7 @@ describe("migrations", () => {
          FROM information_schema.tables
         WHERE table_schema = DATABASE() AND table_name NOT LIKE 'knex\\_%'`,
     )) as [{ name: string; engine: string; collation: string }[], unknown];
-    expect(rows).toHaveLength(21);
+    expect(rows).toHaveLength(22);
     for (const row of rows) {
       expect(row.engine, row.name).toBe("InnoDB");
       expect(row.collation, row.name).toBe("utf8mb4_0900_ai_ci");

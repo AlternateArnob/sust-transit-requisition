@@ -18,15 +18,15 @@ The SUST Transport Requisition System manages the complete transport requisition
 
 The system shall support the following roles:
 
-* Student  
-* Teacher  
-* Officer  
-* Department Head  
-* Transport Administrator  
-* Transport in Charge  
-* Super Admin  
-* Club Account  
-* Society Account
+- Student
+- Teacher
+- Officer
+- Department Head
+- Transport Administrator
+- Transport in Charge
+- Super Admin
+- Club Account
+- Society Account
 
 Administrative roles are appointed internally.
 
@@ -42,16 +42,16 @@ Applicants shall register using an approved SUST institutional email address.
 
 The system shall:
 
-1. Validate the institutional email domain.  
-2. Send an OTP to the registered email.  
-3. Verify the OTP.  
+1. Validate the institutional email domain.
+2. Send an OTP to the registered email.
+3. Verify the OTP.
 4. Create the account after successful verification.
 
 OTP verification shall support:
 
-* Pending  
-* Verified  
-* Expired
+- Pending
+- Verified
+- Expired
 
 Passwords shall be securely hashed.
 
@@ -59,9 +59,9 @@ Passwords shall be securely hashed.
 
 All applicants shall provide:
 
-* Full name  
-* Mobile number  
-* Signature image
+- Full name
+- Mobile number
+- Signature image
 
 Applicant type is determined automatically from the email verification.
 
@@ -69,22 +69,22 @@ Applicant type is determined automatically from the email verification.
 
 Students shall additionally provide:
 
-* Department  
-* Student registration number
+- Department
+- Student registration number
 
 ### **Teachers**
 
 Teachers shall additionally provide:
 
-* Department  
-* Designation
+- Department
+- Designation
 
 ### **Officers**
 
 Officers shall additionally provide:
 
-* Office  
-* Designation
+- Office
+- Designation
 
 # **4\. Applicant Profile**
 
@@ -94,10 +94,10 @@ Requester information used in a requisition shall be automatically populated fro
 
 The following requester information shall be shown:
 
-* Name  
-* Mobile number  
-* Designation, where applicable  
-* Department/Office
+- Name
+- Mobile number
+- Designation, where applicable
+- Department/Office
 
 ---
 
@@ -109,15 +109,15 @@ Applicants may create transport requisitions.
 
 A requisition shall contain:
 
-* Purpose  
-* Start date  
-* End date, where applicable  
-* Schedule type, where applicable  
-* Requested/start/end time  
-* Route  
-* Ordered stoppage sequence (A single input box)   
-* Reason  
-* Supporting document, where applicable
+- Purpose
+- Start date
+- End date, where applicable
+- Schedule type, where applicable
+- Requested/start/end time
+- Route
+- Ordered stoppage sequence (A single input box)
+- Reason
+- Supporting document, where applicable
 
 The standard journey shall follow:
 
@@ -131,17 +131,17 @@ The requester may specify a transport user who is different from the requester.
 
 Transport user information shall include:
 
-* Name  
-* Designation, optional  
-* Mobile number (Mandatory)
+- Name
+- Designation, optional
+- Mobile number (Mandatory)
 
 ## **5.3 Purpose**
 
 Supported purposes are 3 types:
 
-* Personal Use  
-* Departmental / Official Use  
-* Club
+- Personal Use
+- Departmental / Official Use
+- Club
 
 Students,clubs can not select Personal Use.
 
@@ -151,9 +151,9 @@ A requisition may contain multiple trips on different dates.
 
 Each trip shall have:
 
-* One vehicle category  
-* One requested time  
-* One route
+- One vehicle category
+- One requested time
+- One route
 
 Each trip shall be treated as a separate allocation requirement.
 
@@ -165,9 +165,9 @@ This field is optional to fill up.
 
 Passenger groups may be associated with a route or schedule, such as:
 
-* Department Students  
-* Contestants  
-* Judges and Guests
+- Department Students
+- Contestants
+- Judges and Guests
 
 Passenger groups shall be displayed to administrators and on confirmation slips but shall not determine vehicle allocation.
 
@@ -181,22 +181,22 @@ Applicants may save a requisition as a draft before submission.
 
 Recommendation is required according to the following rules:
 
-| Applicant / Purpose | Recommendation |
-| ----- | ----- |
-| Teacher/Officer — Personal | Not required |
-| Teacher/Officer — Official | Department/Office Head |
-| Student — Official | Department Head |
-| Department/Office Head — Personal | Not required |
-| Club \- Club | Teacher |
+| Applicant / Purpose               | Recommendation         |
+| --------------------------------- | ---------------------- |
+| Teacher/Officer — Personal        | Not required           |
+| Teacher/Officer — Official        | Department/Office Head |
+| Student — Official                | Department Head        |
+| Department/Office Head — Personal | Not required           |
+| Club \- Club                      | Teacher                |
 
 Where required, the applicant shall select the appropriate recommender.
 
 A recommender may:
 
-* Recommend with a short optional message  
-* Reject/Cancel  
-* Request additional information  
-* Attach digitally signed documents or notes where required
+- Recommend with a short optional message
+- Reject/Cancel
+- Request additional information
+- Attach digitally signed documents or notes where required
 
 Rejection or return may include a reason.
 
@@ -208,22 +208,22 @@ Applicants shall be able to track their requisition status.
 
 Possible states include:
 
-* Draft  
-* Pending Recommendation  
-* Information Requested  
-* Recommended  
-* Pending on Transport Office  
-* Pending Administrator  
-* Partially Approved  
-* Approved  
-* Rejected  
-* Completed(After the approved applications trip occurs)
+- Draft
+- Pending Recommendation
+- Information Requested
+- Recommended
+- Pending on Transport Office
+- Pending Administrator
+- Partially Approved
+- Approved
+- Rejected
+- Completed(After the approved applications trip occurs)
 
 For multiple-trip applications, each trip may have its own:
 
-* Approved  
-* Rejected  
-* Pending
+- Approved
+- Rejected
+- Pending
 
 status.
 
@@ -237,9 +237,9 @@ The Transport Office manages vehicle availability, drivers, scheduling, requisit
 
 The main Transport Office roles are:
 
-* 'Transport In Charge'  
-* Transport Administrator  
-* Super Admin
+- 'Transport In Charge'
+- Transport Administrator
+- Super Admin
 
 ---
 
@@ -251,10 +251,10 @@ The 'Transport In Charge' shall receive applications.
 
 The 'Transport In Charge' may:
 
-* Approve and forward applications to the Transport Administrator after selecting the vehicle.  
-* Send applications back with a reason (goes to the applicant. When he sends that application again it goes to the recommender if needed)  
-* Reject where permitted  
-* A vehicle must be assigned before an application is forwarded to the Transport Administrator.
+- Approve and forward applications to the Transport Administrator after selecting the vehicle.
+- Send applications back with a reason (goes to the applicant. When he sends that application again it goes to the recommender if needed)
+- Reject where permitted
+- A vehicle must be assigned before an application is forwarded to the Transport Administrator.
 
 The assignment shall reserve the corresponding booking slot.
 
@@ -262,18 +262,18 @@ The assignment shall reserve the corresponding booking slot.
 
 The Transport Office shall maintain a Driver directory containing:
 
-* Name  
-* Designation  
-* Employment type  
-* Contact number  
-* Active/Inactive status
+- Name
+- Designation
+- Employment type
+- Contact number
+- Active/Inactive status
 
 Supported driver designations include:
 
-* Senior Driver  
-* Driver  
-* Driver (Grade-1)  
-* Driver (Outsourced)
+- Senior Driver
+- Driver
+- Driver (Grade-1)
+- Driver (Outsourced)
 
 ---
 
@@ -281,32 +281,32 @@ Supported driver designations include:
 
 The Transport Office shall maintain a centralized vehicle inventory containing:
 
-* Registration number(Unique)  
-* Category  
-* Fuel type, where applicable  
-* Operational status  
-* Vehicle User , where applicable  
-* Requisition eligibility
+- Registration number(Unique)
+- Category
+- Fuel type, where applicable
+- Operational status
+- Vehicle User , where applicable
+- Requisition eligibility
 
 Supported vehicle categories:
 
-* Jeep  
-* Car  
-* Mitsubishi Bus  
-* Hino Bus  
-* Tata Bus  
-* Minibus  
-* Minibus A/C  
-* Microbus  
-* Pickup
+- Jeep
+- Car
+- Mitsubishi Bus
+- Hino Bus
+- Tata Bus
+- Minibus
+- Minibus A/C
+- Microbus
+- Pickup
 
 Ambulances are outside the requisition system.
 
 Vehicle statuses:
 
-* Active  
-* Under Maintenance  
-* Out-of-Service
+- Active
+- Under Maintenance
+- Out-of-Service
 
 Only Active and requisition-eligible vehicles may be allocated.
 
@@ -314,10 +314,10 @@ Maintenance, out-of-service, and restricted vehicles remain visible but cannot b
 
 Administrators may search/filter vehicles by:
 
-* Registration number  
-* Category  
-* Status  
-* Driver
+- Registration number
+- Category
+- Status
+- Driver
 
 Passenger capacity shall not be automatically validated.
 
@@ -327,16 +327,16 @@ A vehicle may be deleted unless an active/relevant allocation prevents deletion.
 
 # **13\. Driver Assignment**
 
-###  **Driver Information**
+### **Driver Information**
 
 Each driver record shall contain:
 
-* Name  
-* Designation  
-* Employment type  
-* Contact number  
-* Assigned Vehicle  
-* Active/Inactive status
+- Name
+- Designation
+- Employment type
+- Contact number
+- Assigned Vehicle
+- Active/Inactive status
 
 Each vehicle may have zero or one driver.
 
@@ -348,13 +348,13 @@ A vehicle without an assigned driver shall display:
 
 The system shall prevent assigning:
 
-* A driver already assigned to another vehicle  
-* An inactive driver
+- A driver already assigned to another vehicle
+- An inactive driver
 
 When a driver is replaced:
 
-* The new driver becomes assigned.  
-* The previous driver becomes unassigned.
+- The new driver becomes assigned.
+- The previous driver becomes unassigned.
 
 During requisition allocation, the administrator selects the vehicle only. The system automatically uses the vehicle's current assigned driver.
 
@@ -384,11 +384,11 @@ For each scheduled vehicle, the administrator shall be able to specify a **Free 
 
 Example:
 
-| Vehicle Number | Category | Free After |
-| ----- | ----- | ----- |
-| Sylhet Metro-Gha 11-0012 | Hino Bus | 6:50 PM |
-| Sylhet Metro-Gha 11-0015 | Hino Bus | 7:10 PM |
-| Sylhet Metro-Gha 11-0021 | Minibus | 5:30 PM |
+| Vehicle Number           | Category | Free After |
+| ------------------------ | -------- | ---------- |
+| Sylhet Metro-Gha 11-0012 | Hino Bus | 6:50 PM    |
+| Sylhet Metro-Gha 11-0015 | Hino Bus | 7:10 PM    |
+| Sylhet Metro-Gha 11-0021 | Minibus  | 5:30 PM    |
 
 ### **FR-41 — Schedule-Based Availability**
 
@@ -424,9 +424,9 @@ All eligible requisitions shall appear in a unified allocation queue.
 
 Each request shall identify its type:
 
-* Club  
-* Departmental /Official  
-* Personal
+- Club
+- Departmental /Official
+- Personal
 
 Requests shall normally be processed according to arrival order.
 
@@ -444,34 +444,34 @@ The Administrator shall approve or reject requested trips independently, allowin
 
 For each trip, the applicant shall see:
 
-* Approved  
-* Rejected  
-* Pending
+- Approved
+- Rejected
+- Pending
 
 Every rejection shall include:
 
-* Rejection reason
+- Rejection reason
 
 Supported rejection categories:
 
-* Vehicle unavailable  
-* Driver unavailable  
-* Schedule conflict  
-* Other
+- Vehicle unavailable
+- Driver unavailable
+- Schedule conflict
+- Other
 
 The rejection information shall be visible to the applicant.
 
 The Administrator may:
 
-* Approve  
-* Reject  
-* Send the application back to the 'Transport In Charge' with a reason
+- Approve
+- Reject
+- Send the application back to the 'Transport In Charge' with a reason
 
 When an application is sent back, permitted editable information includes:
 
-* Transport user information  
-* Journey details  
-* Requisition details
+- Transport user information
+- Journey details
+- Requisition details
 
 Requester information remains locked.
 
@@ -481,21 +481,21 @@ Requester information remains locked.
 
 Approved applications shall generate a confirmation slip containing:
 
-* Official Transport Office header  
-* Trip purpose  
-* Approved schedule  
-* Passenger groups  
-* Vehicle registration  
-* Vehicle category  
-* Driver name  
-* Driver contact  
-* Ordered route/stoppage sequence
+- Official Transport Office header
+- Trip purpose
+- Approved schedule
+- Passenger groups
+- Vehicle registration
+- Vehicle category
+- Driver name
+- Driver contact
+- Ordered route/stoppage sequence
 
 For partially approved applications, each trip shall show:
 
-* Approved  
-* Rejected  
-* Pending
+- Approved
+- Rejected
+- Pending
 
 Rejected trips shall show the rejection reason.
 
@@ -511,12 +511,12 @@ A consolidated duty slip may contain multiple assigned days within the same appl
 
 The duty slip shall contain:
 
-* Driver name and designation  
-* Vehicle registration and category  
-* Reporting location and time  
-* Route/stoppage sequence for each assigned day  
-* Application reference  
-* Trip purpose
+- Driver name and designation
+- Vehicle registration and category
+- Reporting location and time
+- Route/stoppage sequence for each assigned day
+- Application reference
+- Trip purpose
 
 If an approved vehicle is reassigned, the previous duty slip shall be marked:
 
@@ -540,8 +540,8 @@ For approved personal-use Teacher requisitions, authorized Driver/Administrator 
 
 Mileage shall contain:
 
-* Distance in kilometers  
-* Entry timestamp
+- Distance in kilometers
+- Entry timestamp
 
 The system shall provide an **Awaiting Mileage** list for approved personal-use Teacher/Officer trips without mileage.
 
@@ -563,10 +563,10 @@ Per-vehicle kilometer rollups for maintenance are outside the current scope.
 
 The system shall provide in-app notifications containing:
 
-* Notification type  
-* Timestamp  
-* Link to the relevant requisition/conflict  
-* Read/unread status
+- Notification type
+- Timestamp
+- Link to the relevant requisition/conflict
+- Read/unread status
 
 Opening a notification marks it as read.
 
@@ -574,13 +574,13 @@ The Administrator shall see an unread notification badge.
 
 Notifications shall cover relevant events including:
 
-* New eligible requisition  
-* Registration approval/rejection  
-* Recommendation request/decision  
-* 'Transport In Charge' actions  
-* Final approval/rejection  
-* Send-back  
-* Account activation/deactivation
+- New eligible requisition
+- Registration approval/rejection
+- Recommendation request/decision
+- 'Transport In Charge' actions
+- Final approval/rejection
+- Send-back
+- Account activation/deactivation
 
 Email, SMS, and browser push notifications are not required.
 
@@ -590,12 +590,12 @@ Email, SMS, and browser push notifications are not required.
 
 The system shall preserve historical:
 
-* Requisitions  
-* Allocations  
-* Drivers  
-* Vehicle assignments  
-* Completion records  
-* Mileage records
+- Requisitions
+- Allocations
+- Drivers
+- Vehicle assignments
+- Completion records
+- Mileage records
 
 Deactivating users or changing/removing vehicle-driver assignments shall not alter historical records.
 
@@ -607,14 +607,13 @@ Each allocation shall retain a reference to its originating requisition/trip.
 
 The following are excluded from the current version:
 
-1. Driver overtime and detailed shift-clock tracking.  
-2. QR-code or verification-hash functionality on slips.  
-3. Reporting and data-export functionality.  
-4. Ambulance management.  
-5. Recommender workflow implementation inside the Administrator module.  
-6. Automatic reassignment of in-flight applications when a reviewer is deactivated.  
-7. Per-vehicle kilometer rollups for maintenance.  
-8. Temporary replacement-driver management.  
-9. Per-kilometer billing-rate storage.  
+1. Driver overtime and detailed shift-clock tracking.
+2. QR-code or verification-hash functionality on slips.
+3. Reporting and data-export functionality.
+4. Ambulance management.
+5. Recommender workflow implementation inside the Administrator module.
+6. Automatic reassignment of in-flight applications when a reviewer is deactivated.
+7. Per-vehicle kilometer rollups for maintenance.
+8. Temporary replacement-driver management.
+9. Per-kilometer billing-rate storage.
 10. Automatic passenger-capacity validation.
-

@@ -69,3 +69,31 @@ export function acceptSignature(): RequestHandler {
     );
   };
 }
+
+export const DOCUMENT_FIELD = "file";
+
+/**
+ * Reads a supporting document sent as `multipart/form-data` (field `file`, one file, no other
+ * fields). Held in memory and capped at `MAX_DOCUMENT_BYTES`; the route checks the bytes before
+ * anything is stored. Run it after `authenticate`.
+ */
+export function acceptDocument(): RequestHandler {
+  const multipart = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: env.MAX_DOCUMENT_BYTES, files: 1, fields: 0 },
+  }).single(DOCUMENT_FIELD);
+
+  return (req, res, next) => {
+    if (!req.is("multipart/form-data")) {
+      next(
+        new AppError(
+          415,
+          "UNSUPPORTED_MEDIA_TYPE",
+          `Send the document as multipart/form-data (field "${DOCUMENT_FIELD}").`,
+        ),
+      );
+      return;
+    }
+    multipart(req, res, (error?: unknown) => next(error ? toUploadError(error) : undefined));
+  };
+}
