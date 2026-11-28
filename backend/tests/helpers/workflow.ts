@@ -65,7 +65,6 @@ export async function allocate(tic: Row, tripId: string): Promise<Row> {
   return vehicle;
 }
 
-
 /** A forwarded requisition whose trips the Administrator has all approved. */
 export async function approvedRequisition(tripCount = 1, options: WorkflowOptions = {}) {
   const setup = await forwardedRequisition(tripCount, options);

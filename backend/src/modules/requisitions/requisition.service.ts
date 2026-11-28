@@ -481,7 +481,11 @@ export async function resubmit(
       action: "requisition.resubmitted",
       entityType: "requisition",
       entityId: id,
-      before: { status: row.status, sendBackNote: row.send_back_note, sentBackBy: row.sent_back_by },
+      before: {
+        status: row.status,
+        sendBackNote: row.send_back_note,
+        sentBackBy: row.sent_back_by,
+      },
       after: { status, tripCount: prepared.trips.length },
     });
     await notifyRequisitionResubmitted(trx, {

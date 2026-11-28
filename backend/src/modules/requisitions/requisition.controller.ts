@@ -111,9 +111,7 @@ export async function sendBackToApplicant(req: Request, res: Response): Promise<
 }
 
 export async function resubmit(req: Request, res: Response): Promise<void> {
-  res.json(
-    await service.resubmit(context(req), req.user!, idOf(req), req.body as ResubmitBody),
-  );
+  res.json(await service.resubmit(context(req), req.user!, idOf(req), req.body as ResubmitBody));
 }
 
 export async function forward(req: Request, res: Response): Promise<void> {

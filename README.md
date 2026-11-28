@@ -2,11 +2,11 @@
 
 Vehicle requisition and allocation system for SUST Transit.
 
-| Folder | Contents |
-| --- | --- |
+| Folder      | Contents                                                        |
+| ----------- | --------------------------------------------------------------- |
 | `frontend/` | React + TypeScript + Vite web app (currently uses localStorage) |
-| `backend/` | Node.js + Express + MySQL API (planned) |
-| `docs/` | Requirements and backend implementation plans |
+| `backend/`  | Node.js + Express + MySQL API (planned)                         |
+| `docs/`     | Requirements and backend implementation plans                   |
 
 ## Quick start
 

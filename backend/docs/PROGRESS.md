@@ -300,7 +300,7 @@ Deviations / notes:
 - `DELETE /trips/:tripId/allocation` (In-Charge) → `204`, history `removed`; `404` when the trip has no vehicle.
 - Unknown vehicle/driver → `422` (paths `vehicleId`/`driverId`); an inactive driver → `422`; drafts and unknown trips → `404`.
 - Code: `modules/allocations/*`, `modules/requisitions/adminRequisition.*`.
-- **Double-booking safety.** InnoDB's snapshot starts at the first plain read in a transaction. Every read before the vehicle lock is therefore a *locking* read (driver, vehicle, requisition, trip, allocation), and the trip is pre-read outside the transaction; the eligibility reads come after the lock is granted, so they see what the previous holder committed. Lock order driver → vehicle matches the vehicle API (Step 8).
+- **Double-booking safety.** InnoDB's snapshot starts at the first plain read in a transaction. Every read before the vehicle lock is therefore a _locking_ read (driver, vehicle, requisition, trip, allocation), and the trip is pre-read outside the transaction; the eligibility reads come after the lock is granted, so they see what the previous holder committed. Lock order driver → vehicle matches the vehicle API (Step 8).
 - Tests (30): `allocation.test.ts` (22) — each blocker, back-to-back, reassign, no-op reassign, warning only, driver/vehicle validation, roles, queue/rejected-trip states, drafts, delete, vehicle options; the concurrency case runs 5 rounds per test and **passed 20 of 20 repeated runs**; with the vehicle lock removed it fails every time. `adminRequisitions.test.ts` (8) — queues per role, no drafts, tabs, filters (incl. `%` in search), paging, content, detail, roles.
 
 Deviations / notes:
