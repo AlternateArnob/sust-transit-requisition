@@ -246,3 +246,28 @@ Deviations / notes:
 - **`PUT /transport-schedule` requires at least one weekday with a time** (`422`), matching the frontend form ("Select at least one weekday"). To make a vehicle free all day again, `DELETE` the entry.
 - No duplicate check on off-days (two identical rows for one vehicle are allowed): neither Part 1 nor the DB schema forbids it.
 - The tests mock the guard stubs to prove they run inside the transaction and that a guard failure rolls back the write and its audit row. Step 18 replaces the stubs and adds the real clash tests.
+
+## Step 11 — Create, draft, submit (applicant side) — 2026-11-28
+
+- `modules/requisitions/` mounted at `/api/v1/requisitions`, behind `authenticate()`:
+  - `GET /next-number` — `{ applicationNumber }`, a preview that uses no number (any role).
+  - `GET /mine` — `{ data }`, newest first, with trips and `mileageStatus` (Applicant, Department Head).
+  - `POST /` — `{ mode: "draft" | "submit", requisitionType, purpose?, declarationConfirmed?, transportUser?, trips }`. `201` with the stored requisition. Supports `Idempotency-Key`; a replay answers with the first response and `Idempotent-Replay: true`.
+  - `GET /:id` — owner, in-scope Department Head, or staff. Anybody else (and staff for drafts) gets `404`, never `403`.
+  - `PUT /:id` — replaces a draft's fields and trips (`mode` is accepted and ignored; `requisitionType` is required, as in the create body). `POST /:id/submit` — validates the stored draft in full and submits it. `DELETE /:id` — deletes a draft, its trips and its document (`204`).
+  - `POST /:id/supporting-document` — multipart field `file`, PDF/PNG/JPEG decided by magic bytes, only in `Draft` or `Information Requested`; replaces the previous file (removed from disk after commit).
+- The requester, snapshot (name, profile, department/office, contact), status (`resolveSubmissionStatus`) and application number are decided by the server. Client-supplied `status`, `requesterId`, `id` or any other unknown key → `422`.
+- Application numbers `TRS-<year in Asia/Dhaka>-NNN`: counter row created outside the transaction (`INSERT IGNORE`), then `UPDATE +1` and `SELECT … FOR UPDATE` inside it, so numbers are gap-free (a failed submission uses none) and 50 parallel creates give 1..50.
+- Validation on submit reports every error at once with paths such as `trips.0.endTime`: purpose, declaration, passenger name/mobile, trip count (Personal exactly 1, others 1–20), required date and times, route (≥2 stops, ≤600 characters), past date, 3-hour hold limit (own message when the end is before the start). Drafts are lenient: incomplete or impossible trips are dropped, but field formats are still checked.
+- `409 PROFILE_INCOMPLETE` with `details.missing` when a submission needs profile data that is not there (new error codes `PROFILE_INCOMPLETE`, `IDEMPOTENCY_KEY_REUSED`).
+- Notifications and audit rows are written inside the same transaction: on submit, in-scope active Department Heads (needs recommendation), otherwise every active Transport In-Charge; when nobody can recommend, the Super Admins get a `Configuration` notification. Audit: `requisition.created|submitted|deleted|document_uploaded`.
+- New migration `008_idempotency_keys` (table `idempotency_keys`, 22 tables in total); `notifyUsers`, `findTransportInCharge`, `findTransportAdministrators`, `findSuperAdmins`, `findDepartmentHeadsForRequisition` added to `services/notify.ts`; `acceptDocument()` added to `middleware/upload.ts`.
+- Tests: 128 new (1,304 in total): 63 create/submit, 45 draft/submit/delete/access/idempotency/document integration tests and 20 unit tests. A bug the tests caught: concurrent requests with the same key deadlocked (waiting duplicate inserts each held a shared lock and all tried to upgrade it); `claimIdempotencyKey` now uses `INSERT … ON DUPLICATE KEY UPDATE` as a no-op so waiters queue on the exclusive lock.
+
+Deviations / notes:
+
+- **`idempotency_keys` table is not in Part 1 §10.2** (it lists 21 tables); Part 1 §7.5 requires the key behaviour, so the table was added. Keys expire after 24 hours; an expired key is reused as new.
+- **A failed request frees its key**, because the key row commits only together with the requisition.
+- **`PUT` ignores `mode`** (Part 1 §12.7); submitting a draft is only via `POST /:id/submit`.
+- **A multipart upload with no `file` but another field answers `400`** (the upload limit of 0 fields); one with no body parts at all answers `422`.
+- The Super Admin `Configuration` notification when no Department Head is in scope is an addition, so that a requisition cannot wait for a recommender nobody is told about.

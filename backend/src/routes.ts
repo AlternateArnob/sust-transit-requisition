@@ -5,6 +5,7 @@ import { driversRouter } from "./modules/drivers/driver.routes.js";
 import { filesRouter } from "./modules/files/file.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { offDaysRouter } from "./modules/offDays/offDay.routes.js";
+import { requisitionsRouter } from "./modules/requisitions/requisition.routes.js";
 import {
   scheduleLookupRouter,
   transportScheduleRouter,
@@ -27,3 +28,4 @@ apiRouter.use("/vehicles", vehiclesRouter);
 apiRouter.use("/off-days", offDaysRouter);
 apiRouter.use("/transport-schedule", transportScheduleRouter);
 apiRouter.use("/schedule", scheduleLookupRouter);
+apiRouter.use("/requisitions", requisitionsRouter);

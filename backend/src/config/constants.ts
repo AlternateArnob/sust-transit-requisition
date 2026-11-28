@@ -116,6 +116,18 @@ export const APP_TIME_ZONE = "Asia/Dhaka";
 /** A trip may hold a vehicle for at most this many hours (and may not cross midnight). */
 export const MAX_TRIP_HOURS = 3;
 
+// --- Requisition input limits (Part 1 §8.5: "validate lengths") ---
+export const MAX_PURPOSE_LENGTH = 2000;
+/** `trips.route` is VARCHAR(600). */
+export const MAX_ROUTE_LENGTH = 600;
+export const MAX_NAME_LENGTH = 150;
+/** Not in Part 1: a guard against absurd payloads (the JSON body is capped at 100 kb anyway). */
+export const MAX_TRIPS_PER_REQUISITION = 20;
+
+/** Part 1 §7.5: an `Idempotency-Key` and its stored response are kept this long. */
+export const IDEMPOTENCY_TTL_HOURS = 24;
+export const IDEMPOTENCY_KEY_MAX_LENGTH = 100;
+
 /** Part 1 §8.1: after this many consecutive wrong passwords the account is locked for a while. */
 export const LOGIN_MAX_FAILED_ATTEMPTS = 5;
 export const LOGIN_LOCKOUT_MINUTES = 15;

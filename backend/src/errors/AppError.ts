@@ -28,7 +28,9 @@ export type ErrorCode =
   | "DRIVER_IN_USE"
   | "DRIVER_ALREADY_ASSIGNED"
   | "LAST_SUPER_ADMIN"
-  | "USER_HAS_HISTORY";
+  | "USER_HAS_HISTORY"
+  | "PROFILE_INCOMPLETE"
+  | "IDEMPOTENCY_KEY_REUSED";
 
 export interface ErrorDetail {
   path?: string;
