@@ -30,6 +30,7 @@ export type ErrorCode =
   | "LAST_SUPER_ADMIN"
   | "USER_HAS_HISTORY"
   | "PROFILE_INCOMPLETE"
+  | "MILEAGE_ALREADY_RECORDED"
   | "IDEMPOTENCY_KEY_REUSED";
 
 export interface ErrorDetail {

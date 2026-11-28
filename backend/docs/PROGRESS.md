@@ -363,3 +363,20 @@ Deviations / notes:
 - **`reportingLocation`** is derived from the stored route (first `→` stop), since no separate column holds it.
 - `GET /duty-slips` is allowed for a requisition in any non-draft status (it is simply empty before approval).
 - Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
+
+## Step 17 — Trip completion and mileage — 2026-11-28
+
+- `POST /trips/:tripId/complete` (In-Charge, Administrator) — requisition must be `Approved` / `Partially Approved` / `Completed`, the trip `Approved` → `Completed`. The requisition becomes `Completed` once no trip is left `Approved` or `Pending` (`computeStatusAfterTripCompletion`; never back from `Ready for Accounts`). Independent of mileage. Audit `trip.completed`.
+- `POST /trips/:tripId/mileage` `{ distanceKm }` (In-Charge, Administrator) → `201` with the requisition. Requirements: mileage-eligible requisition (Personal + Teacher/Officer, else `409 INVALID_STATE`), trip `Completed` with an allocation, no entry yet (`409 MILEAGE_ALREADY_RECORDED`), `distanceKm` a number ≥ 0.01 and ≤ 999999.99, rounded to 2 decimals (`422` otherwise). When every `Completed` trip has an entry the requisition becomes `Ready for Accounts`. The applicant gets a `Mileage Recorded` notification. Audit `mileage.recorded`.
+- `GET /mileage/awaiting` (In-Charge, Administrator): eligible + `Completed` + allocated trips without an entry, oldest first, paged (`{ data, meta }`). `GET /mileage` (In-Charge, Administrator, Super Admin): entries newest first, paged, with `recordedByName`. `GET /mileage/mine` (Applicant, Department Head): own mileage-eligible, non-draft requisitions with `mileageStatus` (`not-ready | awaiting | recorded(distanceKm)`) and their entries.
+- `mileageStatus` on the requisition DTO already existed from Step 11 (it uses `getMileageColumnStatus`); nothing to add there.
+- Code: `modules/requisitions/completion.service.ts`; `modules/mileage/mileage.{service,controller,routes,schemas}.ts`; new error code `MILEAGE_ALREADY_RECORDED`.
+- Tests (`tests/integration/mileage.test.ts`, 8): complete (open sibling keeps it `Approved`, last one makes it `Completed`, a rejected sibling does not block, state/role/unknown checks); record (rounding, `Ready for Accounts`, notification, audit, duplicate `409`); validation and "not completed" guard; students / non-personal / wrong roles; awaiting → recorded across the three list endpoints with per-role visibility.
+
+Fix found along the way: **`administratorTripsRouter` (Step 15) applied its Administrator-only check to the whole router**, so any later router mounted at `/trips` (such as completion, which the In-Charge may call) would have been answered with `403` first. The check is now per route; Step 15's behaviour is unchanged.
+
+Deviations / notes:
+
+- **`Ready for Accounts` follows Part 1 §11.8 literally** (all `Completed` trips have an entry). That cannot strand an unfinished trip, because a mileage-eligible requisition is Personal and a Personal requisition has exactly one trip.
+- A successful mileage entry answers **`201`** (a record is created) and returns the updated requisition.
+- Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying.
