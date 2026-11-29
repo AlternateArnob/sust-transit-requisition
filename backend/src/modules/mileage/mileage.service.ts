@@ -44,6 +44,11 @@ export async function recordMileage(
   return withTransaction(async (trx) => {
     const row = await findRequisitionRow(known.requisition_id, trx, { forUpdate: true });
     if (!row || row.status === "Draft") throw requisitionNotFound();
+    // Checked before the status rule: the last entry moves the requisition to `Ready for Accounts`,
+    // and a repeat after that must still answer "already recorded", not a generic wrong-status error.
+    if (await trx("mileage_entries").where({ trip_id: tripId }).first()) {
+      throw conflict("MILEAGE_ALREADY_RECORDED", "Mileage was already recorded for this trip.");
+    }
     assertTransition("record_mileage", row.status);
     if (
       !isMileageEligibleRequisition({
@@ -63,9 +68,6 @@ export async function recordMileage(
     }
     if (!(await findAllocationForTrip(tripId, trx))) {
       throw invalidState("This trip has no vehicle assigned.");
-    }
-    if (await trx("mileage_entries").where({ trip_id: tripId }).first()) {
-      throw conflict("MILEAGE_ALREADY_RECORDED", "Mileage was already recorded for this trip.");
     }
 
     await trx("mileage_entries").insert({

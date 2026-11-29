@@ -398,3 +398,9 @@ Deviations / notes:
 - **An allocation whose trip is already `Completed` does not count as upcoming**, even when dated today or later (it is history; a vehicle should not be stuck because of a trip that has been driven). Part 1 only says "upcoming allocation".
 - The guards do not lock the vehicle themselves; they rely on the caller's `FOR UPDATE` as the stub's contract already stated.
 - Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying, and run the concurrency test several times (`npx vitest run tests/integration/allocationGuards.test.ts` in a loop).
+
+## Fix — get the quality gate green — 2026-11-29
+
+- `recordMileage` checked the requisition status (`assertTransition("record_mileage", …)`) **before** looking for an existing entry. Once the first entry made the requisition `Ready for Accounts`, a repeat on the same trip got a generic `409 INVALID_STATE` instead of the specified `409 MILEAGE_ALREADY_RECORDED` (Part 2, Step 17). The duplicate check now runs first (still inside the transaction, after the requisition is locked).
+- Found by running the whole suite against a real MySQL 8: `tests/integration/mileage.test.ts` › "records a Completed personal trip…" was the only failing test of 1386.
+- Also removed an unused import (`createOnboardedUser`) from `tests/integration/administrator.test.ts` that made `npm run lint` fail.

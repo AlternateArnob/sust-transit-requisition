@@ -5,7 +5,7 @@ import { createApp } from "../../src/app.js";
 import { env } from "../../src/config/env.js";
 import { resetRateLimitStores } from "../../src/middleware/rateLimit.js";
 import { db, truncateAll } from "../helpers/db.js";
-import { createOnboardedUser, createStaff, submitBody } from "../helpers/requisitions.js";
+import { createStaff, submitBody } from "../helpers/requisitions.js";
 import { bearer } from "../helpers/session.js";
 import { allocate, forwardedRequisition, post } from "../helpers/workflow.js";
 
