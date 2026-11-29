@@ -36,7 +36,7 @@ const administratorQueue = (query: Knex.QueryBuilder) =>
   );
 
 /** The queue of the caller's role; a Super Admin sees both. */
-function roleQueue(query: Knex.QueryBuilder, user: AuthUser): void {
+export function roleQueue(query: Knex.QueryBuilder, user: AuthUser): void {
   if (isTransportInCharge(user.role)) inChargeQueue(query);
   else if (isTransportAdministrator(user.role)) administratorQueue(query);
   else {

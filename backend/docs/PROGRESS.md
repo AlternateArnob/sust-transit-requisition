@@ -441,3 +441,25 @@ Deviations / notes:
 
 - Part 2 says "all 15 rows of §13", but the §13 table has 14 rows. The catalogue test covers all 14 and splits the rows with two variants (resubmit to heads vs. to the In-Charge, send-back with vs. without a note), plus the "reset decision notifies nobody" rule.
 - `recommendationsCount` is returned as `0` for non-heads rather than omitted (§12.15 marks it optional), so the client can read it unconditionally.
+
+## Step 20 — Dashboards — 2026-11-29
+
+- New module `modules/dashboard/` (service, controller, routes), mounted at `/dashboard` in `routes.ts`. Every number is an aggregate query (`COUNT … GROUP BY`, or one `COUNT(*)`); the only row lists are today's allocations (one calendar day) and the five newest requisitions. "Today" is `todayString(new Date())`, i.e. the `Asia/Dhaka` date.
+  - `GET /dashboard/operations` (Transport In-Charge, Transport Administrator, Super Admin; anyone else `403`) → `{ totalVehicles, activeVehicles, underMaintenance, activeDrivers, todaysAllocations, pendingRequisitions, unreadNotifications, accounts? }`.
+    - `todaysAllocations`: today's allocations ordered by start time, each with its vehicle (`vehicleRegistrationNumber`, `vehicleCategory`), driver (`driverId`/`driverName`, omitted when none), `date`, `startTime`/`endTime` (`HH:mm`), and the requisition context (`requisitionId`, `tripId`, `requesterName`, `purpose`, `requestedVehicleCategory`).
+    - `pendingRequisitions` is the size of the caller's own queue, reusing the `/admin/requisitions` queue rule (`roleQueue`, now exported): In-Charge = `Recommended` + `Pending on Transport Office`; Administrator = `Pending Administrator` + `Partially Approved` while a trip still waits; Super Admin = both. Drafts are never counted.
+    - `unreadNotifications` is the caller's own unread count (same query as `/notifications/unread-count`).
+  - `GET /dashboard/applicant` (Applicant, Department Head; anyone else `403`) → `{ total, byStatus, tripCounts, pendingMileage, recent }`, always about the caller's **own** requisitions (`requester_id = me`), so a Department Head never sees their department's requisitions here.
+    - `byStatus` has one key for every application status (zero-filled); `total` is their sum (drafts included, as on the current page). `tripCounts` has the four trip statuses, zero-filled.
+    - `pendingMileage` = Completed trips that have an allocation and no mileage entry, on the caller's mileage-eligible requisitions (Personal, Teacher/Officer). It counts trips, matching `/mileage/awaiting`.
+    - `recent` = the five newest requisitions as `RequisitionDto`, identical to the first five of `GET /requisitions/mine`.
+- Small reuse changes: `roleQueue` (adminRequisition.service) and `ELIGIBLE_PROFILES` (mileage.service) are exported; `listRequisitionRowsByRequester` takes an optional `limit` so "recent" does not load every requisition of the user.
+- Tests: `tests/integration/dashboard.test.ts` (11): role matrix for both endpoints, 401/403 for no token / onboarding token, fleet and driver counts, today's allocations across the UTC/Dhaka date boundary (20:30 UTC is already the next day in Dhaka) with driver and no-driver rows, queue counts per role (incl. a `Partially Approved` with nothing left to decide), own-only unread count, `accounts` for Super Admin only, applicant status/trip counts and the five newest, mileage-pending rules, Department Head sees only own requisitions.
+
+Deviations / notes:
+
+- §12.16 lists no fields for Super Admin, but the frontend's Super Admin dashboard shows Transport Office account counts (total, per role, deactivated). To keep "matches what the frontend shows today", `/dashboard/operations` adds `accounts: { total, byRole, deactivated }` for a Super Admin only (omitted for the other two roles).
+- The frontend today counts **both** queues as "Pending Requisitions" for the In-Charge and the Administrator. §12.16 says "in role queue", so the API counts only the caller's own queue. The numbers differ from today's pages whenever the other queue is non-empty; Step 23 should use the API value.
+- Applicant `tripCounts` follows the current page: it counts the trips of drafts too (a draft's trips are `Pending`) and also reports `Completed`, which the current page does not show.
+- The frontend currently renders the Transport In-Charge dashboard for a Department Head; the plan routes Department Heads to the applicant dashboard (`/dashboard/applicant`). Step 23 must change that route.
+- `todaysAllocations` is not capped (the current page shows the first five but counts all). One day's allocations are naturally small (at most vehicles × trips that day); the client can slice.

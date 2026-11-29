@@ -29,7 +29,7 @@ import type { MileageListQuery, RecordMileageBody } from "./mileage.schemas.js";
 // Mileage (Part 1 §11.8, §12.14). Only Personal requisitions of a Teacher or Officer are eligible
 // (a snapshot on the requisition). One entry per completed trip.
 
-const ELIGIBLE_PROFILES = ["Teacher", "Officer"];
+export const ELIGIBLE_PROFILES = ["Teacher", "Officer"];
 
 /** `POST /trips/:tripId/mileage`. Becomes `Ready for Accounts` when every Completed trip has one. */
 export async function recordMileage(

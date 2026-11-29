@@ -3,6 +3,7 @@ import { administratorTripsRouter } from "./modules/requisitions/administrator.r
 import { adminRequisitionsRouter } from "./modules/requisitions/adminRequisition.routes.js";
 import { tripsRouter } from "./modules/allocations/allocation.routes.js";
 import { authRouter } from "./modules/auth/auth.routes.js";
+import { dashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import { directoryRouter } from "./modules/directory/directory.routes.js";
 import { driversRouter } from "./modules/drivers/driver.routes.js";
 import { filesRouter } from "./modules/files/file.routes.js";
@@ -44,3 +45,4 @@ apiRouter.use("/trips", mileageTripsRouter);
 apiRouter.use("/mileage", mileageRouter);
 apiRouter.use("/admin/requisitions", adminRequisitionsRouter);
 apiRouter.use("/notifications", notificationsRouter);
+apiRouter.use("/dashboard", dashboardRouter);

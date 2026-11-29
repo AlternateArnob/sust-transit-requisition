@@ -102,15 +102,18 @@ const withDocumentName = (executor: DbExecutor) =>
     .leftJoin("files as f", "f.id", "r.supporting_document_file_id")
     .select<RequisitionRow[]>("r.*", "f.original_name as document_name");
 
-/** A user's own requisitions, newest first. */
+/** A user's own requisitions, newest first (`limit` keeps only the newest few). */
 export async function listRequisitionRowsByRequester(
   requesterId: string,
   executor: DbExecutor = db,
+  limit?: number,
 ): Promise<RequisitionRow[]> {
-  return withDocumentName(executor)
+  const query = withDocumentName(executor)
     .where("r.requester_id", requesterId)
     .orderBy("r.created_at", "desc")
     .orderBy("r.id", "desc");
+  if (limit !== undefined) query.limit(limit);
+  return query;
 }
 
 export async function listTripRows(
