@@ -10,7 +10,7 @@ import {
   type ErrorDetail,
 } from "../../errors/AppError.js";
 import { audit, type AuditEntry } from "../../services/audit.js";
-import { deleteStoredFile } from "../../services/fileStorage.js";
+import { getFileStore } from "../../services/fileStore.js";
 import { notifyUser } from "../../services/notify.js";
 import { assertPasswordPolicy, hashPassword } from "../../services/password.js";
 import { revokeAllForUser } from "../../services/tokens.js";
@@ -292,5 +292,5 @@ export async function remove(ctx: RequestContext, targetId: string): Promise<voi
   });
 
   // Disk files go only after the commit, so a rollback never leaves rows pointing at nothing.
-  await Promise.all(diskFiles.map((name) => deleteStoredFile(name)));
+  await Promise.all(diskFiles.map((name) => getFileStore().discard(name)));
 }

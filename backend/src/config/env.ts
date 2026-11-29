@@ -58,6 +58,8 @@ const baseSchema = z.object({
   DB_POOL_MIN: z.coerce.number().int().min(0).default(2),
   DB_POOL_MAX: positiveInt.default(10),
   DB_TIMEZONE: z.string().min(1).default("Z"),
+  /** TLS to the database. TiDB Cloud (and most hosted MySQL) refuses plain connections. */
+  DB_SSL: booleanString.default(false),
 
   // --- Auth ---
   JWT_ACCESS_SECRET: z.string().min(1),
@@ -79,7 +81,10 @@ const baseSchema = z.object({
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
   OTP_DEV_ECHO: booleanString.default(true),
 
-  // --- Email (SMTP) ---
+  // --- Email ---
+  /** `smtp` = Nodemailer (development, Mailhog); `brevo` = Brevo's HTTPS API (production). */
+  MAIL_DRIVER: z.enum(["smtp", "brevo"]).default("smtp"),
+  BREVO_API_KEY: z.string().default(""),
   SMTP_HOST: z.string().min(1).default("localhost"),
   SMTP_PORT: port.default(1025),
   SMTP_USER: z.string().default(""),
@@ -87,6 +92,8 @@ const baseSchema = z.object({
   MAIL_FROM: z.string().min(1).default("SUST Transport <no-reply@sust.edu>"),
 
   // --- Files ---
+  /** `disk` = files in UPLOAD_DIR; `db` = file bytes in the `file_blobs` table (hosts with a throw-away disk). */
+  STORAGE_DRIVER: z.enum(["disk", "db"]).default("disk"),
   UPLOAD_DIR: z.string().min(1).default("./uploads"),
   MAX_SIGNATURE_BYTES: positiveInt.default(1_048_576),
   MAX_DOCUMENT_BYTES: positiveInt.default(5_242_880),
@@ -101,6 +108,13 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
       code: "custom",
       path: ["DB_POOL_MIN"],
       message: "must not be greater than DB_POOL_MAX",
+    });
+  }
+  if (cfg.MAIL_DRIVER === "brevo" && cfg.BREVO_API_KEY.trim() === "") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["BREVO_API_KEY"],
+      message: "is required when MAIL_DRIVER=brevo",
     });
   }
   if (cfg.COOKIE_SAMESITE === "none" && !cfg.COOKIE_SECURE) {

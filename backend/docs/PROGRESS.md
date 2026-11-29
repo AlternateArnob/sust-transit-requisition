@@ -398,3 +398,31 @@ Deviations / notes:
 - **An allocation whose trip is already `Completed` does not count as upcoming**, even when dated today or later (it is history; a vehicle should not be stuck because of a trip that has been driven). Part 1 only says "upcoming allocation".
 - The guards do not lock the vehicle themselves; they rely on the caller's `FOR UPDATE` as the stub's contract already stated.
 - Not run in the build sandbox (no MySQL, no package access); run `npm run lint && npm run typecheck && npm test` after applying, and run the concurrency test several times (`npx vitest run tests/integration/allocationGuards.test.ts` in a loop).
+
+## Fix — get the quality gate green — 2026-11-29
+
+- `recordMileage` checked the requisition status (`assertTransition("record_mileage", …)`) **before** looking for an existing entry. Once the first entry made the requisition `Ready for Accounts`, a repeat on the same trip got a generic `409 INVALID_STATE` instead of the specified `409 MILEAGE_ALREADY_RECORDED` (Part 2, Step 17). The duplicate check now runs first (still inside the transaction, after the requisition is locked).
+- Found by running the whole suite against a real MySQL 8: `tests/integration/mileage.test.ts` › "records a Completed personal trip…" was the only failing test of 1386.
+- Also removed an unused import (`createOnboardedUser`) from `tests/integration/administrator.test.ts` that made `npm run lint` fail.
+
+## Deployment readiness — FileStore, mail driver and TLS config — 2026-11-29
+
+Changes for the free-tier deployment (Vercel + Render + TiDB Cloud + Brevo). **No API shape changes**; existing behaviour is the default (`DB_SSL=false`, `MAIL_DRIVER=smtp`, `STORAGE_DRIVER=disk`).
+
+| Step  | Change                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `env.ts`: `DB_SSL`, `MAIL_DRIVER` (`smtp` \| `brevo`), `BREVO_API_KEY` (required when `brevo`), `STORAGE_DRIVER` (`disk` \| `db`). `.env.example` and README updated.                                                                                                                                                                                                                                                        |
+| 2     | `db/config.ts`: `ssl` from `DB_SSL` (TLS 1.2+, certificate verified), TCP keep-alive, and a pool connection lifetime of 5 minutes (+ 30 s jitter) through Knex's `maxConnectionLifetimeMillis`.                                                                                                                                                                                                                              |
+| 4     | `services/mailer.ts`: `MAIL_DRIVER` switch. `brevo` posts to `https://api.brevo.com/v3/smtp/email` (10 s timeout, key only in the `api-key` header, never in errors). `MAIL_FROM` (`Name <addr>` or a bare address) is split into Brevo's `sender`.                                                                                                                                                                          |
+| 6, 11 | `services/fileStore.ts`: `FileStore` with a `disk` and a `db` driver. Signature and supporting-document uploads, draft deletion and account deletion go through it. New migration `009_file_blobs.ts` (`file_blobs(file_id PK, content LONGBLOB)`, FK to `files` with `ON DELETE CASCADE`, so no orphan blob can exist). `GET /files/:id` reads through the store, so Step 21's authorisation changes apply to both drivers. |
+
+How the database driver stays transactional: `stage()` runs before the transaction (disk writes the file; db only computes name and hash), `persist()` runs inside it right after the `files` row is inserted (db stores the bytes, so they commit or roll back with the row), `discard()` runs after a rollback or after the commit of a replaced/deleted file (disk deletes the file; db does nothing because the cascade already removed the bytes).
+
+Tests: `tests/unit/deploymentEnv.test.ts` (new env values, pool lifetime, TLS options), `tests/unit/mailer.test.ts` (sender parsing; Brevo request, failure and no key leak), `tests/integration/fileStore.test.ts` (db driver end to end: nothing on disk, same download headers, survives a wiped upload directory, replace/delete leave no blob, access rules unchanged, disk driver unchanged), `tests/integration/migrations.test.ts` (now 23 tables).
+
+Deviations / notes:
+
+- **Not verified against TiDB.** The build sandbox cannot reach TiDB Cloud. Before deploying, run `npm run migrate` against a free TiDB Cloud Starter instance with `DB_HOST`, `DB_PORT=4000`, `DB_SSL=true` and check `utf8mb4_0900_ai_ci`, `CHECK`, the foreign keys (including `file_blobs`) and `FOR UPDATE`. If TiDB refuses the collation, replace `utf8mb4_0900_ai_ci` with `utf8mb4_general_ci` in every migration (and in `tests/integration/migrations.test.ts`).
+- The CI workflow keeps its name `server-ci.yml` (renaming it to `backend-ci.yml` was optional).
+- A file's bytes are read fully into memory for the db driver. Uploads are capped at 5 MB (`MAX_DOCUMENT_BYTES`), so this is fine; TiDB's default single-row limit is larger than that.
+- Step 21 (`purgeOrphanFiles`) only has disk files to purge; the db driver cannot orphan bytes. Step 24's backup script must dump `file_blobs` (it does, as it is an ordinary table) and only tar `uploads/` when `STORAGE_DRIVER=disk`.

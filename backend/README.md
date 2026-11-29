@@ -38,3 +38,18 @@ npm run dev                   # http://localhost:4000/api/v1/health
 
 `src/modules/*` (routes → controller → service), `src/domain/` (pure business rules, no DB or Express),
 `src/services/`, `src/middleware/`, `src/config/`, `migrations/`, `seeds/`, `tests/`.
+
+## Settings for free-tier hosting (Render + TiDB Cloud + Brevo)
+
+Local development needs none of these (the defaults are the local behaviour). On a host whose disk is
+wiped on restart, whose outgoing SMTP is blocked and whose database requires TLS, set:
+
+| Variable         | Local default | Hosted value | Why                                                                                    |
+| ---------------- | ------------- | ------------ | -------------------------------------------------------------------------------------- |
+| `DB_SSL`         | `false`       | `true`       | TLS 1.2+ with certificate verification (TiDB Cloud refuses plain connections).         |
+| `MAIL_DRIVER`    | `smtp`        | `brevo`      | Sends OTP mail through Brevo's HTTPS API. Needs `BREVO_API_KEY` and a verified sender. |
+| `BREVO_API_KEY`  | empty         | your key     | Required when `MAIL_DRIVER=brevo`; the app refuses to start without it.                |
+| `STORAGE_DRIVER` | `disk`        | `db`         | Keeps uploaded file bytes in the `file_blobs` table instead of `UPLOAD_DIR`.           |
+
+Pooled connections are also recycled after about five minutes, so a database that silently drops
+idle connections does not hand the app a dead one.
