@@ -426,3 +426,18 @@ Deviations / notes:
 - The CI workflow keeps its name `server-ci.yml` (renaming it to `backend-ci.yml` was optional).
 - A file's bytes are read fully into memory for the db driver. Uploads are capped at 5 MB (`MAX_DOCUMENT_BYTES`), so this is fine; TiDB's default single-row limit is larger than that.
 - Step 21 (`purgeOrphanFiles`) only has disk files to purge; the db driver cannot orphan bytes. Step 24's backup script must dump `file_blobs` (it does, as it is an ordinary table) and only tar `uploads/` when `STORAGE_DRIVER=disk`.
+
+## Step 19 — Notifications API — 2026-11-29
+
+- New module `modules/notifications/` (schemas, service, controller, routes), mounted at `/notifications` in `routes.ts`. Every route needs a full-scope login (`authenticate()`); a person only ever sees and changes their own rows.
+  - `GET /notifications`: own, newest first (`created_at`, then `id`), paged (`page`, `pageSize` ≤ 100), `unreadOnly=true|false`. DTO `{ id, type, message, timestamp, linkType, linkId, recipientUserId, isRead }`, `timestamp` = `created_at` as ISO-8601 UTC.
+  - `GET /notifications/unread-count` → `{ count, recommendationsCount }`. `recommendationsCount` = unread `New Requisition` / `Resubmission` for a Department Head; always `0` for every other role.
+  - `POST /notifications/:id/read` → the updated DTO; someone else's or an unknown id → `404`, a malformed id → `422`. Marking an already-read row keeps its first `read_at`.
+  - `POST /notifications/read-all` → `204`; only the caller's unread rows change.
+- `services/notify.ts` was already final (`notifyUser`, `notifyUsers` with per-recipient dedupe keys, recipient finders, all taking the caller's transaction). **Call-site audit against §13:** every producer (submit, resubmit, recommend, reject, send-back by head / In-Charge, forward, approve, reject trip, send-back to In-Charge, account status change, no-head configuration, mileage) already writes inside the transaction of its event with the specified recipients, type, link and wording; reset-decision writes nothing, as specified. No call-site needed changing.
+- Tests: `tests/integration/notifications.test.ts` (8: own-only listing and shape, paging, unread filter, query validation, auth and onboarding-token rejection, counts incl. the head-only `recommendationsCount`, mark one read, 404/422, read-all) and `tests/integration/notificationCatalogue.test.ts` (18, table-style: one test per §13 row, comparing the complete set of rows an event writes — recipients, type, message, link — so a missing or extra row fails; inactive and out-of-scope accounts get nothing; also reset-decision = nothing and a failed event writes nothing).
+
+Deviations / notes:
+
+- Part 2 says "all 15 rows of §13", but the §13 table has 14 rows. The catalogue test covers all 14 and splits the rows with two variants (resubmit to heads vs. to the In-Charge, send-back with vs. without a note), plus the "reset decision notifies nobody" rule.
+- `recommendationsCount` is returned as `0` for non-heads rather than omitted (§12.15 marks it optional), so the client can read it unconditionally.

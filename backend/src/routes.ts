@@ -8,6 +8,7 @@ import { driversRouter } from "./modules/drivers/driver.routes.js";
 import { filesRouter } from "./modules/files/file.routes.js";
 import { healthRouter } from "./modules/health/health.routes.js";
 import { mileageRouter, mileageTripsRouter } from "./modules/mileage/mileage.routes.js";
+import { notificationsRouter } from "./modules/notifications/notification.routes.js";
 import { offDaysRouter } from "./modules/offDays/offDay.routes.js";
 import {
   recommenderRouter,
@@ -42,3 +43,4 @@ apiRouter.use("/trips", administratorTripsRouter);
 apiRouter.use("/trips", mileageTripsRouter);
 apiRouter.use("/mileage", mileageRouter);
 apiRouter.use("/admin/requisitions", adminRequisitionsRouter);
+apiRouter.use("/notifications", notificationsRouter);
