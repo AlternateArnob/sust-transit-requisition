@@ -21,12 +21,8 @@ import {
   validation,
 } from "../../errors/AppError.js";
 import { audit, type AuditEntry } from "../../services/audit.js";
-import {
-  deleteStoredFile,
-  detectFileType,
-  sanitizeOriginalName,
-  writeStoredFile,
-} from "../../services/fileStorage.js";
+import { detectFileType, sanitizeOriginalName } from "../../services/fileStorage.js";
+import { getFileStore } from "../../services/fileStore.js";
 import type { AuthUser } from "../../middleware/auth.js";
 import { deleteFileRow, findFileById, insertFile } from "../files/file.repository.js";
 import { findUserById, type UserRecord } from "../users/user.repository.js";
@@ -525,7 +521,7 @@ export async function deleteDraft(ctx: RequestContext, user: AuthUser, id: strin
       before: summary(row, tripCount),
     });
   });
-  if (storageName) await deleteStoredFile(storageName);
+  if (storageName) await getFileStore().discard(storageName);
 }
 
 // --- supporting document -------------------------------------------------------------------------
@@ -557,7 +553,8 @@ export async function uploadSupportingDocument(
     throw validation([{ path: "file", message: "The document must be a PDF, PNG or JPEG file." }]);
   }
 
-  const written = await writeStoredFile(upload.buffer, detected);
+  const store = getFileStore();
+  const written = await store.stage(upload.buffer, detected);
   const fileId = uuid();
   const replaced: { storageName?: string } = {};
 
@@ -583,6 +580,7 @@ export async function uploadSupportingDocument(
         },
         trx,
       );
+      await store.persist(trx, fileId, written);
       // Point at the new file first, then delete the old row (ON DELETE SET NULL would clear it).
       await updateRequisitionRow(trx, id, { supporting_document_file_id: fileId });
       if (row.supporting_document_file_id) {
@@ -601,10 +599,10 @@ export async function uploadSupportingDocument(
       });
       return loadDto(id, viewerOf(user), trx);
     });
-    if (replaced.storageName) await deleteStoredFile(replaced.storageName);
+    if (replaced.storageName) await store.discard(replaced.storageName);
     return dto;
   } catch (error) {
-    await deleteStoredFile(written.storageName);
+    await store.discard(written.storageName);
     throw error;
   }
 }

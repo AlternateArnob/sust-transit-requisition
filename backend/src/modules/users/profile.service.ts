@@ -8,12 +8,8 @@ import {
   pickAffiliation,
   type AffiliationField,
 } from "../../domain/onboarding.js";
-import {
-  deleteStoredFile,
-  detectFileType,
-  sanitizeOriginalName,
-  writeStoredFile,
-} from "../../services/fileStorage.js";
+import { detectFileType, sanitizeOriginalName } from "../../services/fileStorage.js";
+import { getFileStore } from "../../services/fileStore.js";
 import {
   checkPasswordPolicy,
   hashPassword,
@@ -176,7 +172,8 @@ export async function replaceSignature(
     throw validation([{ path: "file", message: "The signature must be a PNG or JPEG image." }]);
   }
 
-  const written = await writeStoredFile(upload.buffer, detected);
+  const store = getFileStore();
+  const written = await store.stage(upload.buffer, detected);
   const fileId = uuid();
   const replaced: { storageName?: string } = {};
 
@@ -199,6 +196,7 @@ export async function replaceSignature(
         },
         trx,
       );
+      await store.persist(trx, fileId, written);
       // Point the user at the new file first: deleting the old row first would trigger the
       // foreign key's ON DELETE SET NULL on `users.signature_file_id`.
       await setSignatureFileId(user.id, fileId, trx);
@@ -211,11 +209,11 @@ export async function replaceSignature(
       }
     });
   } catch (error) {
-    await deleteStoredFile(written.storageName);
+    await store.discard(written.storageName);
     throw error;
   }
 
-  if (replaced.storageName) await deleteStoredFile(replaced.storageName);
+  if (replaced.storageName) await store.discard(replaced.storageName);
   return { hasSignature: true, signatureUrl: signatureUrlFor(fileId) };
 }
 
