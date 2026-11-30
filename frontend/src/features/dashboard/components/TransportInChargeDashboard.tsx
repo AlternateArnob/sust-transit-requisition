@@ -3,7 +3,7 @@ import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
 import { allocationsOf } from "@/features/requisitions/utils/allocationUtils";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
+import { useUnreadCount } from "@/features/notifications/hooks/useNotifications";
 import StatCard from "@/shared/ui/StatCard";
 import { isInActiveQueue } from "@/features/requisitions/utils/requisitionUtils";
 import { todayString } from "@/features/fleet/utils/scheduleUtils";
@@ -14,7 +14,7 @@ export default function TransportInChargeDashboard() {
   const { drivers } = useDrivers();
   const { requisitions } = useRequisitions();
   const allocations = allocationsOf(requisitions);
-  const { unreadCount } = useNotifications();
+  const { unreadCount } = useUnreadCount();
 
   const today = todayString();
 

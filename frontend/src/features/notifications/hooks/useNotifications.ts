@@ -1,91 +1,61 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { STORAGE_KEYS } from "@/shared/config/storageKeys";
 import useAuth from "@/features/auth/hooks/useAuth";
+import * as api from "@/shared/api/notifications";
 
-import type { AppNotification } from "@/types";
+const KEYS = {
+  all: ["notifications"] as const,
+  list: ["notifications", "list"] as const,
+  unread: ["notifications", "unread-count"] as const,
+};
 
-const STORAGE_KEY = STORAGE_KEYS.notifications;
+const POLL_MS = 30_000;
 
-/**
- * Global notification store with per-user filtering.
- *
- * Notifications are still stored as a single array under one
- * localStorage key, but each entry now carries an optional
- * `recipientUserId`. Entries without one are treated as "global" (shown
- * to everyone — kept this way so legacy data saved before recipient routing still appears
- * for both Admins and DepartmentHeads during the upgrade). New
- * notifications must always set `recipientUserId` so they only show up
- * for the intended recipient.
- *
- * This hook MUST be called from a component that's already inside an
- * `useAuth` provider. NotificationBell is, so the indirection is fine.
- */
-export default function useNotifications() {
+/** Notifications need a finished sign-in; the onboarding token is not accepted on these endpoints. */
+function useNotificationsEnabled(): boolean {
   const { currentUser } = useAuth();
+  return Boolean(currentUser && !currentUser.nextStep);
+}
 
-  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
-    const stored = localStorage.getItem(STORAGE_KEY);
+/** The unread counts, polled. Callers share one query, so the bell and a dashboard cost one request. */
+export function useUnreadCount() {
+  const enabled = useNotificationsEnabled();
+  const result = useQuery({
+    queryKey: KEYS.unread,
+    queryFn: api.getUnreadCount,
+    enabled,
+    refetchInterval: POLL_MS,
+    staleTime: POLL_MS / 2,
+  });
+  return {
+    unreadCount: result.data?.count ?? 0,
+    recommendationsCount: result.data?.recommendationsCount ?? 0,
+  };
+}
 
-    if (!stored) {
-      return [];
-    }
+/** The signed-in user's notifications (newest first, as the server sorts them) and read actions. */
+export default function useNotifications(options: { listEnabled?: boolean } = {}) {
+  const { listEnabled = true } = options;
+  const enabled = useNotificationsEnabled();
+  const queryClient = useQueryClient();
+  const { unreadCount } = useUnreadCount();
 
-    try {
-      const parsed: AppNotification[] = JSON.parse(stored);
-      // Conflict notifications were removed; drop any saved ones so they
-      // don't show up as links to a page that no longer exists.
-      return parsed.filter((notification) => (notification.linkType as string) !== "conflict");
-    } catch {
-      return [];
-    }
+  const list = useQuery({
+    queryKey: KEYS.list,
+    queryFn: () => api.listNotifications(1, 50),
+    enabled: enabled && listEnabled,
+    refetchInterval: listEnabled ? POLL_MS : false,
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(notifications));
-  }, [notifications]);
-
-  const visibleNotifications: AppNotification[] = useMemo(() => {
-    if (!currentUser) return [];
-    const userId = currentUser.id;
-    return notifications.filter(
-      (notification) => !notification.recipientUserId || notification.recipientUserId === userId,
-    );
-  }, [notifications, currentUser]);
-
-  const unreadCount = visibleNotifications.filter((notification) => !notification.isRead).length;
-
-  function addNotification(notification: AppNotification) {
-    setNotifications((current) => [notification, ...current]);
-  }
-
-  function markAsRead(notificationId: string) {
-    setNotifications((current) =>
-      current.map((notification) =>
-        notification.id === notificationId ? { ...notification, isRead: true } : notification,
-      ),
-    );
-  }
-
-  function markAllAsRead() {
-    if (!currentUser) return;
-    const userId = currentUser.id;
-    setNotifications((current) =>
-      current.map((notification) => {
-        // Don't touch notifications addressed to someone else.
-        if (notification.recipientUserId && notification.recipientUserId !== userId) {
-          return notification;
-        }
-        return { ...notification, isRead: true };
-      }),
-    );
-  }
+  const refresh = () => queryClient.invalidateQueries({ queryKey: KEYS.all });
+  const markOne = useMutation({ mutationFn: api.markNotificationRead, onSuccess: refresh });
+  const markAll = useMutation({ mutationFn: api.markAllNotificationsRead, onSuccess: refresh });
 
   return {
-    notifications: visibleNotifications,
-    addNotification,
-    markAsRead,
-    markAllAsRead,
+    notifications: list.data?.data ?? [],
+    isLoading: list.isLoading,
     unreadCount,
+    markAsRead: (id: string) => markOne.mutate(id),
+    markAllAsRead: () => markAll.mutate(),
   };
 }

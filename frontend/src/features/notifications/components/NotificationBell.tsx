@@ -3,17 +3,18 @@ import { useNavigate } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
+import { notificationTarget } from "@/features/notifications/utils/notificationUtils";
 
 import type { AppNotification } from "@/types";
 
 export default function NotificationBell() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotifications();
-  const { requisitions } = useRequisitions();
-
   const [isOpen, setIsOpen] = useState(false);
+  // The list is read only while the panel is open; the badge count is polled on its own.
+  const { notifications, markAsRead, markAllAsRead, unreadCount } = useNotifications({
+    listEnabled: isOpen,
+  });
   const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -27,56 +28,13 @@ export default function NotificationBell() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const sorted = [...notifications].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  const recent = sorted.slice(0, 8);
+  const recent = notifications.slice(0, 8);
 
   function handleClick(notification: AppNotification) {
-    markAsRead(notification.id);
+    if (!notification.isRead) markAsRead(notification.id);
     setIsOpen(false);
-
-    // An Applicant has no /admin access at all, so their
-    // notifications must resolve to applicant-facing schedules instead of
-    // the admin ones below.
-    if (currentUser?.role === "Applicant") {
-      if (notification.linkType === "requisition") {
-        navigate(`/my-requisitions?open=${notification.linkId}`);
-        return;
-      }
-      if (notification.linkType === "user") {
-        navigate("/profile-setup");
-        return;
-      }
-      navigate("/dashboard");
-      return;
-    }
-
-    // DepartmentHeads go straight to the recommender detail
-    // page for requisition pings so they can act on the inbox directly.
-    // Admins land on the requisitions queue; everyone else still falls
-    // back to the requisitions list.
-    if (notification.linkType === "requisition") {
-      // A Department Head also applies for vehicles; a ping about their
-      // OWN requisition belongs in My Requisitions, not the recommender
-      // inbox.
-      const isOwnRequisition = requisitions.some(
-        (item) => item.id === notification.linkId && item.requesterId === currentUser?.id,
-      );
-      if (currentUser?.role === "DepartmentHead" && isOwnRequisition) {
-        navigate(`/my-requisitions?open=${notification.linkId}`);
-        return;
-      }
-      const target =
-        currentUser?.role === "DepartmentHead"
-          ? `/admin/recommender/${notification.linkId}`
-          : "/admin/requisitions";
-      navigate(target);
-      return;
-    }
-
-    // Account activation/deactivation/role-change pings.
-    if (notification.linkType === "user") {
-      navigate("/admin/users");
-    }
+    const target = currentUser ? notificationTarget(notification, currentUser.role) : null;
+    if (target) navigate(target);
   }
 
   return (

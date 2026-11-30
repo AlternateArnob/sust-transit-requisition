@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
 import useAuth from "@/features/auth/hooks/useAuth";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
+import { notificationTarget } from "@/features/notifications/utils/notificationUtils";
 import Button from "@/shared/ui/Button";
 import Card from "@/shared/ui/Card";
 import PageTitle from "@/shared/ui/PageTitle";
@@ -12,54 +12,14 @@ export default function NotificationsPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
   const { notifications, markAsRead, markAllAsRead } = useNotifications();
-  const { requisitions } = useRequisitions();
   const isApplicant = currentUser?.role === "Applicant";
 
-  const sorted = [...notifications].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+  const sorted = notifications;
 
   function handleClick(notification: AppNotification) {
-    markAsRead(notification.id);
-
-    // An Applicant reaching this page (via the new /notifications
-    // route) has no /admin access, so every link must resolve to an
-    // applicant-facing route instead of the admin routes below.
-    if (isApplicant) {
-      if (notification.linkType === "requisition") {
-        navigate(`/my-requisitions?open=${notification.linkId}`);
-        return;
-      }
-      if (notification.linkType === "user") {
-        navigate("/profile-setup");
-        return;
-      }
-      navigate("/dashboard");
-      return;
-    }
-
-    if (notification.linkType === "requisition") {
-      // Department/Office Heads have no /admin/requisitions page: their
-      // pings go to the request detail, or to My Requisitions when it is
-      // their own application (same rule as the notification bell).
-      if (currentUser?.role === "DepartmentHead") {
-        const isOwn = requisitions.some(
-          (item) => item.id === notification.linkId && item.requesterId === currentUser.id,
-        );
-        navigate(
-          isOwn
-            ? `/my-requisitions?open=${notification.linkId}`
-            : `/admin/recommender/${notification.linkId}`,
-        );
-        return;
-      }
-      navigate("/admin/requisitions");
-      return;
-    }
-
-    // Account activation/deactivation/role-change pings.
-    // Routes the same way NotificationBell.tsx does.
-    if (notification.linkType === "user") {
-      navigate("/admin/users");
-    }
+    if (!notification.isRead) markAsRead(notification.id);
+    const target = currentUser ? notificationTarget(notification, currentUser.role) : null;
+    if (target) navigate(target);
   }
 
   const body = (

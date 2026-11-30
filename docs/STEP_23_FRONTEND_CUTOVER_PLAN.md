@@ -124,7 +124,7 @@ schedule) the backend source is the reference.
 | 23.7     | Allocation, forward, approvals | done        |
 | 23.8     | Slips and mileage             | done        |
 | 23.9     | Allocation guards             | done        |
-| 23.10    | Notifications                 | not started |
+| 23.10    | Notifications                 | done        |
 | 23.11    | Dashboards                    | not started |
 | 23.12    | Clean-up and browser journeys | not started |
 
