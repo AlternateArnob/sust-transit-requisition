@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { env } from "../../config/env.js";
 import { AppError, validation } from "../../errors/AppError.js";
+import { auditContext } from "../../services/audit.js";
 import { decodeImageDataUrl } from "../../services/fileStorage.js";
 import type { ChangePasswordBody, UpdateProfileBody } from "./profile.schemas.js";
 import { signatureJsonBody } from "./profile.schemas.js";
@@ -15,7 +16,11 @@ export function getMe(req: Request, res: Response): void {
 }
 
 export async function updateProfile(req: Request, res: Response): Promise<void> {
-  const user = await profileService.updateProfile(req.user!.id, req.body as UpdateProfileBody);
+  const user = await profileService.updateProfile(
+    req.user!.id,
+    req.body as UpdateProfileBody,
+    auditContext(req),
+  );
   res.json(toMeResponse(user));
 }
 
@@ -49,6 +54,10 @@ export async function uploadSignature(req: Request, res: Response): Promise<void
 }
 
 export async function changePassword(req: Request, res: Response): Promise<void> {
-  await profileService.changePassword(req.user!.id, req.body as ChangePasswordBody);
+  await profileService.changePassword(
+    req.user!.id,
+    req.body as ChangePasswordBody,
+    auditContext(req),
+  );
   res.status(204).end();
 }

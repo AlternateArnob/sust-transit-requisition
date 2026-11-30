@@ -14,6 +14,7 @@ import {
   rateLimited,
   unauthenticated,
 } from "../../errors/AppError.js";
+import { logAuditNow, type AuditEntry } from "../../services/audit.js";
 import { sendOtpEmail } from "../../services/mailer.js";
 import {
   issueOtp,
@@ -57,6 +58,9 @@ export interface SessionResult {
   user: PublicUser;
   refresh: IssuedRefreshToken;
 }
+
+/** Where a request came from, for the audit trail (`auditContext(req)` supplies it). */
+export type AuditRequestContext = Pick<AuditEntry, "ip" | "requestId">;
 
 export type LoginResult =
   | { kind: "session"; session: SessionResult }
@@ -201,23 +205,41 @@ export async function login(
   email: string,
   password: string,
   meta: RefreshMeta,
+  context: AuditRequestContext = {},
 ): Promise<LoginResult> {
   const now = new Date();
   const user = await findUserByEmail(email);
 
+  // Part 1 §19.2: every failed attempt is recorded. The row never holds the password; the typed
+  // email is kept (it is what an admin needs to see who is being guessed at).
+  const failed = (reason: string, extra: Record<string, unknown> = {}) =>
+    logAuditNow({
+      ...context,
+      actor: null,
+      action: "auth.login_failed",
+      entityType: "user",
+      entityId: user?.id ?? "unknown",
+      after: { email: email.slice(0, 254), reason, ...extra },
+    });
+
   if (!user) {
     await burnPasswordCheck(password); // keep unknown-email timing close to wrong-password timing
+    await failed("unknown_email");
     throw invalidCredentials();
   }
 
   const lockedUntil = fromDbDateTime(user.lockedUntil);
   if (lockedUntil && lockedUntil.getTime() > now.getTime()) {
+    await failed("account_locked");
     throw rateLimited("Too many failed login attempts. Please try again later.", {
       retryAfterSeconds: Math.max(1, Math.ceil((lockedUntil.getTime() - now.getTime()) / 1000)),
     });
   }
 
-  if (!user.isActive) throw accountDeactivated();
+  if (!user.isActive) {
+    await failed("account_deactivated");
+    throw accountDeactivated();
+  }
 
   if (!user.isVerified || !user.passwordHash) {
     const dispatch = await dispatchOtp(user.email, user.isVerified ? "resume" : "registration");
@@ -225,14 +247,22 @@ export async function login(
   }
 
   if (!(await verifyPassword(user.passwordHash, password))) {
-    await recordFailedLogin(user.id, {
+    const { locked } = await recordFailedLogin(user.id, {
       maxAttempts: LOGIN_MAX_FAILED_ATTEMPTS,
       lockUntil: new Date(now.getTime() + LOGIN_LOCKOUT_MINUTES * 60_000),
     });
+    await failed("wrong_password", locked ? { lockedOut: true } : {});
     throw invalidCredentials();
   }
 
   await recordSuccessfulLogin(user.id, now);
+  await logAuditNow({
+    ...context,
+    actor: { id: user.id, role: user.role },
+    action: "auth.login_succeeded",
+    entityType: "user",
+    entityId: user.id,
+  });
   return { kind: "session", session: await startSession(user, meta) };
 }
 
@@ -255,6 +285,20 @@ export async function refreshSession(rawToken: string, meta: RefreshMeta): Promi
 }
 
 /** Logout: revokes this browser session's refresh-token family. A missing token is fine. */
-export async function logout(rawToken: string | null): Promise<void> {
-  if (rawToken) await revokeByToken(rawToken);
+export async function logout(
+  rawToken: string | null,
+  context: AuditRequestContext = {},
+): Promise<void> {
+  if (!rawToken) return;
+  const userId = await revokeByToken(rawToken);
+  if (!userId) return; // an unknown or already-removed cookie: nothing was logged out
+  const user = await findUserById(userId);
+  if (!user) return;
+  await logAuditNow({
+    ...context,
+    actor: { id: user.id, role: user.role },
+    action: "auth.logout",
+    entityType: "user",
+    entityId: user.id,
+  });
 }

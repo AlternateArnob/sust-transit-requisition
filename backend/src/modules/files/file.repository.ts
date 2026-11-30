@@ -29,3 +29,40 @@ export async function findFileById(id: string, executor: DbExecutor = db): Promi
 export async function deleteFileRow(id: string, executor: DbExecutor = db): Promise<void> {
   await executor("files").where({ id }).delete();
 }
+
+/** The part of a requisition that decides who may read its supporting document. */
+export interface DocumentRequisitionRef {
+  status: string;
+  department: string | null;
+}
+
+/**
+ * The requisition a supporting document is attached to, or `null` when no requisition uses it
+ * (a replaced or never-attached file). The owner check happens in the service.
+ */
+export async function findRequisitionByDocument(
+  fileId: string,
+  executor: DbExecutor = db,
+): Promise<DocumentRequisitionRef | null> {
+  const row = await executor("requisitions")
+    .where({ supporting_document_file_id: fileId })
+    .first<DocumentRequisitionRef | undefined>("status", "department");
+  return row ?? null;
+}
+
+/**
+ * The departments of every requisition `userId` has submitted. Drafts are left out on purpose:
+ * a draft is private to its owner (Part 2, Appendix C rule 2), so it can never make someone else
+ * eligible to see the owner's files.
+ */
+export async function listSubmittedDepartmentsOf(
+  userId: string,
+  executor: DbExecutor = db,
+): Promise<Array<string | null>> {
+  const rows = await executor("requisitions")
+    .where({ requester_id: userId })
+    .whereNot({ status: "Draft" })
+    .distinct("department")
+    .select<Array<{ department: string | null }>>();
+  return rows.map((row) => row.department);
+}

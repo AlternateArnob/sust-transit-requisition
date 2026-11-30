@@ -8,6 +8,7 @@ import {
   pickAffiliation,
   type AffiliationField,
 } from "../../domain/onboarding.js";
+import { audit, type AuditEntry } from "../../services/audit.js";
 import { detectFileType, sanitizeOriginalName } from "../../services/fileStorage.js";
 import { getFileStore } from "../../services/fileStore.js";
 import {
@@ -32,6 +33,9 @@ import type { ChangePasswordBody, UpdateProfileBody } from "./profile.schemas.js
 // Own-profile use cases (Part 1 §12.3): complete or update the profile, upload the signature and
 // change the password. Each one runs in a single transaction with the user row locked, so two
 // parallel submissions cannot interleave.
+
+/** Who is acting and from where, for the audit rows (`auditContext(req)`). Optional for direct callers. */
+export type ProfileAuditContext = Pick<AuditEntry, "actor" | "ip" | "requestId">;
 
 const notVerified = () =>
   new AppError(403, "ACCOUNT_NOT_VERIFIED", "Verify your email to continue.");
@@ -64,7 +68,11 @@ const pick = (provided: string | undefined, stored: string | null): string | nul
  * Admin accounts may only change name and mobile. A password may be set here only while the
  * account has none (first-time completion); afterwards `PUT /me/password` is the only way.
  */
-export async function updateProfile(userId: string, input: UpdateProfileBody): Promise<UserRecord> {
+export async function updateProfile(
+  userId: string,
+  input: UpdateProfileBody,
+  context: ProfileAuditContext = {},
+): Promise<UserRecord> {
   // The slow hash is computed before the transaction so the user row is not locked meanwhile.
   const newPassword = input.password ? input.password : undefined;
   const passwordProblem = newPassword ? checkPasswordPolicy(newPassword) : null;
@@ -141,6 +149,15 @@ export async function updateProfile(userId: string, input: UpdateProfileBody): P
       },
       trx,
     );
+    // Choosing the first password is a credential change, so it is on the record (never the value).
+    if (passwordHash) {
+      await audit.log(trx, {
+        ...context,
+        action: "user.password_set",
+        entityType: "user",
+        entityId: user.id,
+      });
+    }
     const updated = await findUserById(user.id, trx);
     if (!updated) throw new Error("User row vanished during a profile update");
     return updated;
@@ -222,7 +239,11 @@ export async function replaceSignature(
  * devices (and an attacker holding a stolen cookie) are signed out; the access token in use
  * keeps working until it expires, at most `JWT_ACCESS_TTL`.
  */
-export async function changePassword(userId: string, input: ChangePasswordBody): Promise<void> {
+export async function changePassword(
+  userId: string,
+  input: ChangePasswordBody,
+  context: ProfileAuditContext = {},
+): Promise<void> {
   assertPasswordPolicy(input.newPassword, "newPassword");
 
   await withTransaction(async (trx) => {
@@ -243,5 +264,11 @@ export async function changePassword(userId: string, input: ChangePasswordBody):
 
     await setPasswordHash(user.id, await hashPassword(input.newPassword), trx);
     await revokeAllForUser(user.id, { trx });
+    await audit.log(trx, {
+      ...context,
+      action: "user.password_changed",
+      entityType: "user",
+      entityId: user.id,
+    });
   });
 }

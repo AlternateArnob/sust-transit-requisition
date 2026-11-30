@@ -463,3 +463,33 @@ Deviations / notes:
 - Applicant `tripCounts` follows the current page: it counts the trips of drafts too (a draft's trips are `Pending`) and also reports `Completed`, which the current page does not show.
 - The frontend currently renders the Transport In-Charge dashboard for a Department Head; the plan routes Department Heads to the applicant dashboard (`/dashboard/applicant`). Step 23 must change that route.
 - `todaysAllocations` is not capped (the current page shows the first five but counts all). One day's allocations are naturally small (at most vehicles × trips that day); the client can slice.
+
+## Step 21 — Files authorisation and audit-log API — 2026-11-30
+
+- **`GET /files/:id` authorisation** (`modules/files/file.service.ts`). The owner always reads their own file. A Transport Office role (In-Charge, Administrator, Super Admin) reads every signature and the supporting document of every submitted requisition. A Department Head reads a signature only when its owner has a submitted requisition in the head's scope, and a supporting document only when the requisition it is attached to is submitted and in scope (`departmentScopeMatches`, §11.11). Anything else is the same `404` as a missing file. Headers unchanged (`nosniff`, `Cache-Control: private, max-age=0, must-revalidate`).
+- **Drafts stay private.** A draft's supporting document is closed to everyone but its owner, and a draft alone never lets a head read the owner's signature (Appendix C rule 2).
+- **`purgeOrphanFiles({ now?, minAgeHours? })`** (`modules/files/orphanFiles.ts`, for the Step 24 job). Deletes `files` rows older than 24 h that no `users.signature_file_id` / `requisitions.supporting_document_file_id` points at (each delete repeats the test, so a file attached meanwhile is kept), then the bytes: `file_blobs` goes by `ON DELETE CASCADE`, a disk file is unlinked after its row is gone whichever driver is configured. A second pass removes server-named files in `UPLOAD_DIR` with no row at all and an old mtime; other files are never touched. Returns `{ deletedRows, deletedStrayFiles }`.
+- **`GET /audit-logs`** (new `modules/audit/`, mounted in `routes.ts`): Super Admin only, no write routes. Filters `entityType`, `entityId`, `actorId`, `from`, `to` (+ `action`), paged (`page`, `pageSize`), newest first. `from`/`to` accept `YYYY-MM-DD` (a whole Asia/Dhaka day, UTC+6) or an ISO instant with an offset. DTO `{ id (string), actorUserId, actorRole, action, entityType, entityId, before, after, ip, requestId, createdAt }`.
+- **Audit events added** (they were the only §19.2 gaps): `auth.login_succeeded`, `auth.login_failed` (reason `unknown_email` / `wrong_password` (+ `lockedOut`) / `account_locked` / `account_deactivated`; entity id is the user id, or `unknown`), `auth.logout`, `user.password_changed`, `user.password_set` (first password during onboarding). No row ever holds a password, hash or token. All other §19.2 events already had `audit.log` calls; `auditEvents.test.ts` proves it.
+- Tests: `filesAccess.test.ts` (15: full matrix owner / other applicant / in-scope head / out-of-scope head / In-Charge / Administrator / Super Admin for both purposes, drafts, office heads, unscoped head), `orphanFiles.test.ts` (8), `auditLogs.test.ts` (10: access, read-only, shape, paging, filters, Dhaka day boundaries, 422s), `auditEvents.test.ts` (10: auth events, password events, one journey per event class of §19.2).
+
+Deviations / notes:
+
+- Super Admin may read every signature and submitted-requisition document ("Transport Office roles" in §12.17 is read as the three admin roles, matching `isAdminRole`).
+- Failed-login rows are written outside any transaction (there is none), and a failed audit insert makes the login return 500 rather than skip the record.
+- Added an `action` filter to `GET /audit-logs`; not in the plan, harmless.
+
+## Step 22 — OpenAPI document and contract tests — 2026-11-30
+
+- **`docs/openapi.yaml`** (OpenAPI 3.1, 80 operations = every route the server registers). It is **generated**: `npm run openapi` runs `scripts/generate-openapi.ts`, which holds one table row per route (method, path, roles, auth, success responses, extra error statuses).
+  - **Requests come from the server's own Zod schemas** (`z.toJSONSchema`), so body fields, enums, limits and query filters cannot drift. Path and query parameters are derived the same way.
+  - **Responses** use the hand-written schemas in `scripts/openapi/schemas.ts` (users, vehicles, drivers, off-days, schedule, requisitions with trips/allocations/mileage status, notifications, audit log, dashboards, vehicle options, errors). The standard error responses (401, 403, 422, plus the 404/409/413/429 each route can return) point at the one `Error` schema.
+  - Rules Zod expresses only as refinements (for example "a one-time off-day needs a date") are not visible in the generated JSON Schema; the 422 `details` explain them at run time.
+- **Tests** (`tests/integration/openapi.test.ts`, 7): the file validates as OpenAPI 3.1 (`@apidevtools/swagger-parser`); the set of registered Express routes equals the set of documented operations in both directions (a new route without an entry fails, and so does a documented route that no longer exists); the committed file equals what the generator produces (so a schema change without `npm run openapi` fails); and real responses validate against the documented schemas with Ajv (health, login, me, error bodies for 401/404/422, requisition create/list/admin detail/admin list/vehicle options/trip completion, vehicles, users, notifications, unread count, both dashboards, audit log, schedule lookup).
+- `tests/helpers/routes.ts` lists the routes of an Express 5 router (used by the coverage test).
+- New dev dependencies: `yaml`, `ajv`, `@apidevtools/swagger-parser`. The plan names `swagger-cli validate`; it only supports OpenAPI 3.0 and is deprecated, so `swagger-parser` does the same job in the test run.
+
+Deviations / notes:
+
+- Responses of the slip endpoints and the three mileage lists are documented only as "an object" (`Slip`, `MileageList`); their payloads follow §15 and are not pinned field by field here. Tighten them when the frontend cut-over (Step 23) needs typed slips.
+- Not generated from `zod-to-openapi` (not Zod 4 ready); `z.toJSONSchema` from Zod itself is used instead.
