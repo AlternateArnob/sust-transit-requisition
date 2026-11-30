@@ -125,7 +125,7 @@ schedule) the backend source is the reference.
 | 23.8     | Slips and mileage             | done        |
 | 23.9     | Allocation guards             | done        |
 | 23.10    | Notifications                 | done        |
-| 23.11    | Dashboards                    | not started |
+| 23.11    | Dashboards                    | done        |
 | 23.12    | Clean-up and browser journeys | not started |
 
 When 23.12 is done, a short Step 23 entry (with deviations) is added to `backend/docs/PROGRESS.md`.

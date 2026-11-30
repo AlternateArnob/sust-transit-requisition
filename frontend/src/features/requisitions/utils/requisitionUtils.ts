@@ -24,10 +24,6 @@ export function isInTransportAdministratorQueue(requisition: Requisition): boole
   );
 }
 
-export function isInActiveQueue(requisition: Requisition): boolean {
-  return isInTransportInChargeQueue(requisition) || isInTransportAdministratorQueue(requisition);
-}
-
 export function getTripStatusCounts(trips: Trip[]) {
   return {
     approved: trips.filter((trip) => trip.status === "Approved").length,

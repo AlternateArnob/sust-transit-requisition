@@ -9,7 +9,6 @@ export { WEEKDAYS } from "./schedule";
 export type { Weekday, StudentTransportVehicle, StudentTransportSchedule } from "./schedule";
 export type { MileageStatus } from "./mileage";
 export type { OffDayType, VehicleOffDay } from "./offday";
-export type { Allocation } from "./allocation";
 export type { NotificationType, AppNotification } from "./notification";
 
 export { REQUISITION_TYPES, REJECTION_REASONS } from "./requisition";

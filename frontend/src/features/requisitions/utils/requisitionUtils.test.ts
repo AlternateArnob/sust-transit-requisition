@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Requisition, Trip } from "@/types";
-import {
-  isInActiveQueue,
-  isInTransportAdministratorQueue,
-  isInTransportInChargeQueue,
-} from "./requisitionUtils";
+import { isInTransportAdministratorQueue, isInTransportInChargeQueue } from "./requisitionUtils";
 
 const requisition = (status: Requisition["status"], tripStatuses: Trip["status"][]) =>
   ({ status, trips: tripStatuses.map((tripStatus) => ({ status: tripStatus })) }) as Requisition;
@@ -38,13 +34,6 @@ describe("queues", () => {
       isInTransportInChargeQueue(requisition("Pending on Transport Office", ["Pending"])),
     ).toBe(true);
     expect(isInTransportInChargeQueue(requisition("Pending Administrator", ["Pending"]))).toBe(
-      false,
-    );
-  });
-
-  it("the active queue is both, and a finished mixed requisition is in neither", () => {
-    expect(isInActiveQueue(requisition("Recommended", ["Pending"]))).toBe(true);
-    expect(isInActiveQueue(requisition("Partially Approved", ["Approved", "Rejected"]))).toBe(
       false,
     );
   });

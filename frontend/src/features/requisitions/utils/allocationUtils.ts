@@ -1,4 +1,4 @@
-import type { Allocation, Requisition, Trip } from "@/types";
+import type { Requisition, Trip } from "@/types";
 
 /**
  * Trips that still need a vehicle before the In-Charge can forward the requisition. A rejected trip
@@ -11,30 +11,4 @@ export function getTripsMissingVehicleAssignment(requisition: Requisition): Trip
 
 export function canForwardToAdministrator(requisition: Requisition): boolean {
   return getTripsMissingVehicleAssignment(requisition).length === 0;
-}
-
-/**
- * TEMPORARY. The API embeds the allocation in each trip; two dashboards still read a flat list of
- * allocations. This builds that list from the trips, so they keep working until the dashboards step
- * (23.11) moves them onto the API. Deleted together with the last caller.
- */
-export function allocationsOf(requisitions: Requisition[]): Allocation[] {
-  return requisitions.flatMap((requisition) =>
-    requisition.trips.flatMap((trip): Allocation[] =>
-      trip.allocation
-        ? [
-            {
-              id: trip.allocation.id,
-              requisitionId: requisition.id,
-              tripId: trip.id,
-              vehicleId: trip.allocation.vehicleId,
-              ...(trip.allocation.driverId ? { driverId: trip.allocation.driverId } : {}),
-              date: trip.date,
-              startTime: trip.startTime,
-              endTime: trip.endTime,
-            },
-          ]
-        : [],
-    ),
-  );
 }

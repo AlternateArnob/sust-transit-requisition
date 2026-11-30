@@ -1,26 +1,22 @@
 import useAuth from "@/features/auth/hooks/useAuth";
 import { isTransportAdministrator, isSuperAdmin } from "@/shared/utils/permissions";
 
+import { ApplicantDashboardContent } from "@/features/dashboard/pages/ApplicantDashboardPage";
 import SuperAdminDashboard from "@/features/dashboard/components/SuperAdminDashboard";
 import TransportAdministratorDashboard from "@/features/dashboard/components/TransportAdministratorDashboard";
 import TransportInChargeDashboard from "@/features/dashboard/components/TransportInChargeDashboard";
 
 /**
- * This used to be one dashboard computing
- * vehicle/driver/requisition stats unconditionally for every
- * role. Now branches by role: each one only computes and shows what
- * that role can actually act on, rather than e.g. running vehicle/
- * driver queries for a Super Admin who can no longer see vehicles or
- * drivers at all.
- *
- * Transport In Charge's scope is unchanged from before this step, so
- * it's also the fallback for any role not explicitly Super Admin or
- * Transport Administrator (DepartmentHead lands here too, exactly as
- * it always has — splitting DepartmentHead's own dashboard wasn't part
- * of this correction, so it's deliberately left alone).
+ * One landing page under /admin, by role. The Transport Office roles read `/dashboard/operations`,
+ * a Department Head reads `/dashboard/applicant` (their own requisitions, as an Applicant does).
  */
 export default function DashboardPage() {
   const { currentUser } = useAuth();
+
+  // A Department Head also applies for vehicles; their dashboard shows their own requisitions.
+  if (currentUser?.role === "DepartmentHead") {
+    return <ApplicantDashboardContent />;
+  }
 
   if (isSuperAdmin(currentUser?.role)) {
     return <SuperAdminDashboard />;

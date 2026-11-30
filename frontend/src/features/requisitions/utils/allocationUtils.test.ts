@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Requisition, Trip } from "@/types";
-import {
-  allocationsOf,
-  canForwardToAdministrator,
-  getTripsMissingVehicleAssignment,
-} from "./allocationUtils";
+import { canForwardToAdministrator, getTripsMissingVehicleAssignment } from "./allocationUtils";
 
 const allocation = (vehicleId: string) => ({
   id: `A-${vehicleId}`,
@@ -37,25 +33,5 @@ describe("canForwardToAdministrator", () => {
   it("does not wait for a rejected trip", () => {
     const ready = requisitionWith([trip("T1", "Pending", true), trip("T2", "Rejected", false)]);
     expect(canForwardToAdministrator(ready)).toBe(true);
-  });
-});
-
-describe("allocationsOf", () => {
-  it("lists the allocation embedded in each trip with its requisition and time", () => {
-    const list = allocationsOf([
-      requisitionWith([trip("T1", "Pending", true), trip("T2", "Pending", false)]),
-    ]);
-    expect(list).toEqual([
-      {
-        id: "A-V-T1",
-        requisitionId: "TRS-2026-001",
-        tripId: "T1",
-        vehicleId: "V-T1",
-        driverId: "D1",
-        date: "2026-03-10",
-        startTime: "09:00",
-        endTime: "11:00",
-      },
-    ]);
   });
 });
