@@ -1,4 +1,6 @@
 import { errorMessage } from "@/shared/api/client";
+import type { GuardConflict } from "@/shared/api/guardConflict";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import { useVehicleOptions } from "@/features/requisitions/hooks/useAdminRequisitions";
 import type { Trip } from "@/types";
 import { buttonClass } from "@/shared/ui/buttonStyles";
@@ -8,6 +10,8 @@ interface AllocationPickerProps {
   trip: Trip;
   /** A refusal from the last attempt (e.g. the vehicle was taken in the meantime). */
   error?: string | null;
+  /** The same refusal when it was an allocation guard: its blockers are shown with it. */
+  conflict?: GuardConflict | null;
   isSaving?: boolean;
   onSelect: (vehicleId: string) => void;
   onCancel: () => void;
@@ -21,6 +25,7 @@ interface AllocationPickerProps {
 export default function AllocationPicker({
   trip,
   error,
+  conflict = null,
   isSaving = false,
   onSelect,
   onCancel,
@@ -38,13 +43,17 @@ export default function AllocationPicker({
         <p className="mt-1 text-text-muted">{trip.route}</p>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
-        >
-          {error}
-        </p>
+      {conflict ? (
+        <GuardConflictNotice conflict={conflict} />
+      ) : (
+        error && (
+          <p
+            role="alert"
+            className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
+          >
+            {error}
+          </p>
+        )
       )}
 
       <div className="max-h-96 space-y-2 overflow-y-auto">

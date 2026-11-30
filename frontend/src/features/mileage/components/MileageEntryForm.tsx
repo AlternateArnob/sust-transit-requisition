@@ -14,9 +14,18 @@ interface MileageEntryFormProps {
   trips: Trip[];
   onSubmit: (tripId: string, distanceKm: number) => void;
   onCancel: () => void;
+  /** The server's refusal of the last submit (for example "already recorded"), shown as it is. */
+  error?: string | null | undefined;
+  isSaving?: boolean | undefined;
 }
 
-export default function MileageEntryForm({ trips, onSubmit, onCancel }: MileageEntryFormProps) {
+export default function MileageEntryForm({
+  trips,
+  onSubmit,
+  onCancel,
+  error: serverError,
+  isSaving = false,
+}: MileageEntryFormProps) {
   const [selectedTripId, setSelectedTripId] = useState(trips[0]?.id ?? "");
   const [distanceKm, setDistanceKm] = useState("");
   const [error, setError] = useState("");
@@ -36,6 +45,7 @@ export default function MileageEntryForm({ trips, onSubmit, onCancel }: MileageE
       return;
     }
 
+    setError("");
     onSubmit(selectedTrip.id, Number(distanceKm));
   }
 
@@ -81,7 +91,7 @@ export default function MileageEntryForm({ trips, onSubmit, onCancel }: MileageE
           id="distanceKm"
           type="number"
           min="0"
-          step="0.1"
+          step="0.01"
           value={distanceKm}
           onChange={(event) => setDistanceKm(event.target.value)}
           className={FULL_WIDTH_INPUT_CLASS}
@@ -89,6 +99,12 @@ export default function MileageEntryForm({ trips, onSubmit, onCancel }: MileageE
 
         {error && <p className="mt-1 text-xs text-error">{error}</p>}
       </div>
+
+      {serverError && (
+        <p role="alert" className="text-sm text-error">
+          {serverError}
+        </p>
+      )}
 
       <p className="text-xs text-text-muted">
         Billing rate is calculated separately by the Accounts Department — only distance is recorded
@@ -100,7 +116,7 @@ export default function MileageEntryForm({ trips, onSubmit, onCancel }: MileageE
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
+        <button type="submit" disabled={isSaving} className={buttonClass("primary")}>
           Record Mileage
         </button>
       </div>

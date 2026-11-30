@@ -1,9 +1,4 @@
-import type {
-  VehicleOffDay,
-  Weekday,
-  StudentTransportVehicle,
-  StudentTransportSchedule,
-} from "@/types";
+import type { Weekday, StudentTransportSchedule } from "@/types";
 
 const WEEKDAY_INDEX: Weekday[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -19,80 +14,6 @@ export function todayString(): string {
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-export function getOffDayForVehicleOnDate(
-  vehicleId: string,
-  dateString: string,
-  offDays: VehicleOffDay[],
-): VehicleOffDay | undefined {
-  const weekday = getWeekdayFromDate(dateString);
-
-  return offDays.find((offDay) => {
-    if (offDay.vehicleId !== vehicleId) {
-      return false;
-    }
-
-    if (offDay.type === "One-time") {
-      return offDay.date === dateString;
-    }
-
-    return offDay.weekday === weekday;
-  });
-}
-
-export function isVehicleOnOffDay(
-  vehicleId: string,
-  dateString: string,
-  offDays: VehicleOffDay[],
-): boolean {
-  return Boolean(getOffDayForVehicleOnDate(vehicleId, dateString, offDays));
-}
-
-function toMinutes(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-export function getStudentTransportEntry(
-  vehicleId: string,
-  schedules: StudentTransportVehicle[],
-): StudentTransportVehicle | undefined {
-  return schedules.find((entry) => entry.vehicleId === vehicleId);
-}
-
-/*
- * Returns the free-after time for a vehicle on a specific date,
- * or undefined when the vehicle has no schedule entry on that weekday.
- */
-export function getStudentTransportTimeForDate(
-  vehicleId: string,
-  dateString: string,
-  schedules: StudentTransportVehicle[],
-): string | undefined {
-  const entry = getStudentTransportEntry(vehicleId, schedules);
-
-  if (!entry) {
-    return undefined;
-  }
-
-  const weekday = getWeekdayFromDate(dateString);
-  return entry.schedule[weekday];
-}
-
-export function isVehicleFreeAtTime(
-  vehicleId: string,
-  dateString: string,
-  requestedTime: string,
-  schedules: StudentTransportVehicle[],
-): boolean {
-  const freeAfter = getStudentTransportTimeForDate(vehicleId, dateString, schedules);
-
-  if (!freeAfter) {
-    return true;
-  }
-
-  return toMinutes(requestedTime) >= toMinutes(freeAfter);
 }
 
 export function formatTimeDisplay(time: string): string {

@@ -115,15 +115,15 @@ schedule) the backend source is the reference.
 
 | Sub-step | Title                         | Status      |
 | -------- | ----------------------------- | ----------- |
-| 23.1     | Foundation and Auth           | not started |
-| 23.2     | Directory and Profile         | not started |
-| 23.3     | Users                         | not started |
-| 23.4     | Fleet                         | not started |
-| 23.5     | Requisitions (applicant)      | not started |
-| 23.6     | Recommender                   | not started |
-| 23.7     | Allocation, forward, approvals | not started |
-| 23.8     | Slips and mileage             | not started |
-| 23.9     | Allocation guards             | not started |
+| 23.1     | Foundation and Auth           | done        |
+| 23.2     | Directory and Profile         | done        |
+| 23.3     | Users                         | done        |
+| 23.4     | Fleet                         | done        |
+| 23.5     | Requisitions (applicant)      | done        |
+| 23.6     | Recommender                   | done        |
+| 23.7     | Allocation, forward, approvals | done        |
+| 23.8     | Slips and mileage             | done        |
+| 23.9     | Allocation guards             | done        |
 | 23.10    | Notifications                 | not started |
 | 23.11    | Dashboards                    | not started |
 | 23.12    | Clean-up and browser journeys | not started |

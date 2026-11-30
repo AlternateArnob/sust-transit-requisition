@@ -14,8 +14,12 @@ interface TripCardProps {
   onRemoveVehicle: () => void;
   onApprove: () => void;
   onStartReject: () => void;
-  /** Marking a trip completed arrives with the slips and mileage step; no button without it. */
+  /** Transport Office: marks an Approved trip Completed. No button without it. */
   onComplete?: () => void;
+  /** Transport Office: opens the mileage form for a Completed trip that has none. */
+  onRecordMileage?: () => void;
+  /** The distance already recorded for this trip, when there is one. */
+  recordedMileageKm?: number | undefined;
   onResetDecision: () => void;
   /** Rendered at the bottom of the card, e.g. the reject form. */
   children?: React.ReactNode;
@@ -31,6 +35,8 @@ export default function TripCard({
   onApprove,
   onStartReject,
   onComplete,
+  onRecordMileage,
+  recordedMileageKm,
   onResetDecision,
   children,
 }: TripCardProps) {
@@ -135,10 +141,9 @@ export default function TripCard({
         </div>
       )}
 
-      {/* Transport Administrator — mark an approved trip
-                    Completed once it's actually happened (FRD §22),
-                    independent of approve/reject and of mileage */}
-      {mode === "transportAdministrator" && trip.status === "Approved" && (
+      {/* Transport Office — mark an approved trip Completed once it has happened (FRD §22),
+          independent of approve/reject and of mileage. A role decision, not a queue stage. */}
+      {trip.status === "Approved" && (onComplete || mode === "transportAdministrator") && (
         <div className="mt-3 flex items-center gap-3">
           {onComplete && (
             <button type="button" onClick={onComplete} className={SMALL_ACTION_BUTTON_CLASS}>
@@ -146,12 +151,29 @@ export default function TripCard({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => onResetDecision()}
-            className="text-xs font-medium text-secondary hover:underline"
-          >
-            Undo decision
+          {mode === "transportAdministrator" && (
+            <button
+              type="button"
+              onClick={() => onResetDecision()}
+              className="text-xs font-medium text-secondary hover:underline"
+            >
+              Undo decision
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Mileage (FRD §23): one entry per completed trip of an eligible requisition. */}
+      {trip.status === "Completed" && recordedMileageKm !== undefined && (
+        <p className="mt-2 text-xs font-medium text-success">
+          Mileage recorded — {recordedMileageKm} km
+        </p>
+      )}
+
+      {trip.status === "Completed" && recordedMileageKm === undefined && onRecordMileage && (
+        <div className="mt-3">
+          <button type="button" onClick={onRecordMileage} className={SMALL_ACTION_BUTTON_CLASS}>
+            Record Mileage
           </button>
         </div>
       )}

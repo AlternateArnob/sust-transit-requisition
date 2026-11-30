@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import type { VehicleInput } from "@/shared/api/vehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 
@@ -64,6 +66,7 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [submitError, setSubmitError] = useState("");
+  const [submitConflict, setSubmitConflict] = useState<GuardConflict | null>(null);
 
   function validate(): boolean {
     const newErrors: FormErrors = {};
@@ -91,6 +94,7 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
     event.preventDefault();
 
     setSubmitError("");
+    setSubmitConflict(null);
 
     if (!validate()) {
       return;
@@ -107,6 +111,7 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
         permanentDriverId: permanentDriverId || null,
       });
     } catch (error) {
+      setSubmitConflict(guardConflict(error));
       setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
       setBusy(false);
     }
@@ -346,17 +351,21 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
       </div>
 
       {/* Submit Error */}
-      {submitError && (
-        <div
-          className="
+      {submitConflict ? (
+        <GuardConflictNotice conflict={submitConflict} />
+      ) : (
+        submitError && (
+          <div
+            className="
           rounded-md
           border border-error/30
           bg-error-bg/50
           px-3 py-2
         "
-        >
-          <p className="text-sm text-error">{submitError}</p>
-        </div>
+          >
+            <p className="text-sm text-error">{submitError}</p>
+          </div>
+        )
       )}
 
       {/* Buttons */}

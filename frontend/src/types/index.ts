@@ -7,11 +7,10 @@ export type { DriverDesignation, Driver, DriverStatus } from "./driver";
 export { WEEKDAYS } from "./schedule";
 
 export type { Weekday, StudentTransportVehicle, StudentTransportSchedule } from "./schedule";
-export type { MileageEntry } from "./mileage";
+export type { MileageStatus } from "./mileage";
 export type { OffDayType, VehicleOffDay } from "./offday";
 export type { Allocation } from "./allocation";
 export type { NotificationType, AppNotification } from "./notification";
-export type { DutySlip, DutySlipTripSnapshot } from "./dutySlip";
 
 export { REQUISITION_TYPES, REJECTION_REASONS } from "./requisition";
 

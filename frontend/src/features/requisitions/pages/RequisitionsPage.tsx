@@ -6,9 +6,7 @@ import {
   useAdminRequisitionActions,
   useAdminRequisitions,
 } from "@/features/requisitions/hooks/useAdminRequisitions";
-import useVehicles from "@/features/fleet/hooks/useVehicles";
-import useDrivers from "@/features/fleet/hooks/useDrivers";
-import useDutySlips from "@/features/slips/hooks/useDutySlips";
+import { useSlipActions } from "@/features/slips/hooks/useSlips";
 import useLegacyUsers from "@/features/users/hooks/useLegacyUsers";
 
 import Modal from "@/shared/ui/Modal";
@@ -23,11 +21,12 @@ import {
   isInTransportInChargeQueue,
   isInTransportAdministratorQueue,
 } from "@/features/requisitions/utils/requisitionUtils";
-import { allocationsOf } from "@/features/requisitions/utils/allocationUtils";
-import { getEligibleDutySlipGroups, canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
-import { generateConfirmationSlip } from "@/features/slips/utils/pdf/confirmationSlip";
-import { generateDutySlipPdf } from "@/features/slips/utils/pdf/dutySlip";
-import { isTransportInCharge, isTransportAdministrator } from "@/shared/utils/permissions";
+import {
+  canMarkTripCompleted,
+  canRecordMileage,
+  isTransportInCharge,
+  isTransportAdministrator,
+} from "@/shared/utils/permissions";
 
 import type { Requisition, RequisitionType } from "@/types";
 import { REQUISITION_TYPES } from "@/types";
@@ -46,11 +45,9 @@ const TABS: [AdminTab, string][] = [
 
 export default function RequisitionsPage() {
   const { currentUser } = useAuth();
-  const { vehicles } = useVehicles();
-  const { drivers } = useDrivers();
-  const { dutySlips, addDutySlip } = useDutySlips();
   const { findById: findUserById } = useLegacyUsers();
   const actions = useAdminRequisitionActions();
+  const slips = useSlipActions();
 
   const [tab, setTab] = useState<AdminTab>("queue");
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("All");
@@ -101,53 +98,22 @@ export default function RequisitionsPage() {
   }
 
   // --- Slips -----------------------------------------------------------------------------------
-  // Still drawn on the client from the trips' embedded allocations; the slips and mileage step
-  // (23.8) moves them onto the API.
+  // The server decides who may do what and answers with the data the PDF is drawn from. The
+  // Administrator generates (and regenerates) a duty slip whatever stage the requisition is in; the
+  // In-Charge downloads a copy of the current one, which is not recorded.
 
-  function handleGenerateConfirmationSlip() {
-    if (!selected) return;
+  const role = currentUser?.role;
 
-    // Mirror the same conditions RequisitionDetail uses to decide whether to even show the button.
-    if (modeFor(selected) !== "transportAdministrator") return;
-    if (!canGenerateSlips(selected)) return;
-
-    generateConfirmationSlip(selected, allocationsOf([selected]), vehicles, drivers);
+  async function handleGenerateConfirmationSlip() {
+    if (selected) await slips.downloadConfirmationSlip(selected.id);
   }
 
-  function handleGenerateDutySlip(driverId: string) {
-    if (!selected) return;
-    // The Transport Administrator generates/regenerates duty slips; the
-    // Transport In-Charge may download them once the requisition is approved.
-    const role = currentUser?.role;
-    const allowed =
-      modeFor(selected) === "transportAdministrator" ||
-      (isTransportInCharge(role) && canGenerateSlips(selected));
-    if (!allowed) return;
+  async function handleGenerateDutySlip(driverId: string) {
+    if (selected) await slips.generateDutySlip(selected.id, driverId);
+  }
 
-    const group = getEligibleDutySlipGroups(selected, allocationsOf([selected])).find(
-      (item) => item.driverId === driverId,
-    );
-    const driverMember = drivers.find((member) => member.id === driverId);
-
-    if (!group || !driverMember) return;
-
-    generateDutySlipPdf(selected, driverMember, group.trips, vehicles);
-
-    // A Transport In-Charge download is a copy of the current slip, so it
-    // is not recorded in the slip history (that belongs to the
-    // Administrator's generate/regenerate action).
-    if (modeFor(selected) !== "transportAdministrator") return;
-
-    addDutySlip({
-      id: crypto.randomUUID(),
-      requisitionId: selected.id,
-      driverId,
-      trips: group.trips.map(({ trip, allocation }) => ({
-        tripId: trip.id,
-        vehicleId: allocation.vehicleId,
-      })),
-      generatedAt: new Date().toISOString(),
-    });
+  async function handleDownloadDriverSlip(driverId: string) {
+    if (selected) await slips.downloadDriverSlip(selected.id, driverId);
   }
 
   const total = list.meta?.total ?? 0;
@@ -252,17 +218,14 @@ export default function RequisitionsPage() {
           {selected ? (
             <RequisitionDetail
               requisition={selected}
-              drivers={drivers}
-              dutySlips={dutySlips}
               requester={findUserById(selected.requesterId)}
               mode={selectedMode}
               onAssignVehicle={actions.assignVehicle}
               onRemoveVehicleAssignment={actions.removeAllocation}
               onForwardToAdministrator={() => actions.forward(selected.id)}
               onSendBackToApplicant={(note) => actions.sendBackToApplicant(selected.id, note)}
-              canDownloadDriverSlip={
-                isTransportInCharge(currentUser?.role) && canGenerateSlips(selected)
-              }
+              canDownloadDriverSlip={isTransportInCharge(role)}
+              canGenerateSlips={isTransportAdministrator(role)}
               onApproveTrip={actions.approveTrip}
               onRejectTrip={actions.rejectTrip}
               onResetTripDecision={actions.resetTripDecision}
@@ -271,6 +234,10 @@ export default function RequisitionsPage() {
               }
               onGenerateConfirmationSlip={handleGenerateConfirmationSlip}
               onGenerateDutySlip={handleGenerateDutySlip}
+              onDownloadDriverSlip={handleDownloadDriverSlip}
+              {...(canMarkTripCompleted(role) ? { onCompleteTrip: actions.completeTrip } : {})}
+              {...(canRecordMileage(role) ? { onRecordMileage: actions.recordMileage } : {})}
+              mileageEntries={detail.requisition?.mileageEntries ?? []}
             />
           ) : detail.error ? (
             <p role="alert" className="text-sm text-error">

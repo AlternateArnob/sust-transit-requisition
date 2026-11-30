@@ -13,7 +13,7 @@ import PageTitle from "@/shared/ui/PageTitle";
 import { ApplicationStatusBadge } from "@/shared/ui/StatusBadge";
 
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
-import { generateConfirmationSlip } from "@/features/slips/utils/pdf/confirmationSlip";
+import { downloadConfirmationSlip } from "@/features/slips/utils/pdf/downloadSlips";
 
 /**
  * Applicant-facing "My Requisitions" page (spec §6, Post-Approval).
@@ -70,9 +70,15 @@ export default function MyRequisitionsPage() {
 
   const selected = myRequisitions.find((requisition) => requisition.id === selectedId);
 
-  function handleDownloadConfirmationSlip() {
+  async function handleDownloadConfirmationSlip() {
     if (!selected) return;
-    generateConfirmationSlip(selected);
+    setActionError(undefined);
+    try {
+      // The server builds the slip from the current data and records the download.
+      await downloadConfirmationSlip(selected.id);
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    }
   }
 
   async function handleDeleteDraft(id: string) {
@@ -190,7 +196,7 @@ export default function MyRequisitionsPage() {
           <ApplicantRequisitionDetail
             requisition={selected}
             requester={currentUser}
-            onDownloadConfirmationSlip={handleDownloadConfirmationSlip}
+            onDownloadConfirmationSlip={() => void handleDownloadConfirmationSlip()}
             onEditAndResubmit={() => navigate(`/apply?resubmit=${selected.id}`)}
           />
         </Modal>

@@ -2,6 +2,8 @@ import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import type { OffDayInput } from "@/shared/api/offDays";
 
 import { WEEKDAYS, type OffDayType, type Weekday } from "@/types";
@@ -31,11 +33,13 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState("");
+  const [submitConflict, setSubmitConflict] = useState<GuardConflict | null>(null);
 
   function changeType(next: OffDayType) {
     setType(next);
     setErrors({});
     setSubmitError("");
+    setSubmitConflict(null);
   }
 
   function validate(): boolean {
@@ -64,6 +68,7 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
     event.preventDefault();
 
     setSubmitError("");
+    setSubmitConflict(null);
 
     if (!validate()) {
       return;
@@ -78,6 +83,7 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
         ...(reason.trim() ? { reason: reason.trim() } : {}),
       });
     } catch (error) {
+      setSubmitConflict(guardConflict(error));
       setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
       setBusy(false);
     }
@@ -193,10 +199,14 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
       </div>
 
       {/* Submit Error */}
-      {submitError && (
-        <div className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2">
-          <p className="text-sm text-error">{submitError}</p>
-        </div>
+      {submitConflict ? (
+        <GuardConflictNotice conflict={submitConflict} />
+      ) : (
+        submitError && (
+          <div className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2">
+            <p className="text-sm text-error">{submitError}</p>
+          </div>
+        )
       )}
 
       {/* Buttons */}

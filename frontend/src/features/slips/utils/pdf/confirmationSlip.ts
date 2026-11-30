@@ -9,78 +9,50 @@ import {
   drawSectionHeading,
   tableStyle,
 } from "./pdfTheme";
-import type { Requisition, Allocation, Vehicle, Driver } from "@/types";
+import type { PdfImage } from "./pdfImages";
+import type { ConfirmationSlip } from "@/shared/api/slips";
+
+const SIGNATURE_W = 44;
+const SIGNATURE_H = 18;
 
 /**
- * A trip's own `allocation` (embedded by the API) wins; the lists are the fallback for the
- * Transport Office pages that still read local data. Step 23.8 draws this slip from the API payload.
+ * Draws the confirmation slip from what the server returned. Nothing is looked up or worked out
+ * here: the vehicles and drivers, the statuses and the requester are the server's.
  */
-export function generateConfirmationSlip(
-  requisition: Requisition,
-  allocations: Allocation[] = [],
-  vehicles: Vehicle[] = [],
-  driver: Driver[] = [],
-) {
+export function buildConfirmationSlip(slip: ConfirmationSlip, signature?: PdfImage): jsPDF {
   const doc = new jsPDF();
+  const { requisition, requester } = slip;
 
-  let y = drawHeader(doc, "Confirmation Slip", requisition.id);
+  let y = drawHeader(doc, "Confirmation Slip", slip.applicationNo);
 
   y = drawSectionHeading(doc, "Requester Information", y);
 
   const infoLines: [string, string][] = [
-    ["Requester", requisition.requesterName],
-    ["Department / Organization", requisition.department ?? "—"],
+    ["Requester", requester.name],
+    ["Department / Organization", requester.department ?? "—"],
     ["Requisition Type", requisition.requisitionType],
     ["Purpose", requisition.purpose],
-    ["Date Range", `${requisition.startDate} to ${requisition.endDate}`],
+    ["Date Range", `${requisition.startDate ?? "—"} to ${requisition.endDate ?? "—"}`],
   ];
-
-  const passengerGroups = [
-    ...new Set(requisition.trips.flatMap((trip) => trip.passengerGroups ?? [])),
-  ];
-
-  if (passengerGroups.length > 0) {
-    infoLines.push(["Target Passenger Group(s)", passengerGroups.join(", ")]);
-  }
+  if (requester.contact) infoLines.push(["Contact", requester.contact]);
 
   y = drawInfoRows(doc, infoLines, y);
   y += 5;
 
   y = drawSectionHeading(doc, "Journey Details", y);
 
-  const rows = requisition.trips.map((trip) => {
-    const allocation = allocations.find((item) => item.tripId === trip.id);
-    const vehicle = allocation
-      ? vehicles.find((item) => item.id === allocation.vehicleId)
-      : undefined;
-    const assignedDriver = allocation?.driverId
-      ? driver.find((item) => item.id === allocation.driverId)
-      : undefined;
-
-    const vehicleCell = trip.allocation
-      ? `${trip.allocation.vehicleRegistrationNumber}\n${trip.allocation.vehicleCategory}`
-      : vehicle
-        ? `${vehicle.registrationNumber}\n${vehicle.category}`
-        : "Not allocated";
-    const driverCell = trip.allocation?.driverName
-      ? `${trip.allocation.driverName}\n${trip.allocation.driverPhone ?? ""}`
-      : assignedDriver
-        ? `${assignedDriver.name}\n${assignedDriver.phone ?? ""}`
-        : "—";
-
-    return [
-      trip.date,
-      `${trip.startTime}–${trip.endTime}`,
-      vehicleCell,
-      driverCell,
-      (trip.stoppageSequence ?? []).join(" -> ") || trip.route,
-      trip.status === "Rejected"
-        ? `Rejected\n${trip.rejectionReason ?? ""}${
-            trip.rejectionRemarks ? `: ${trip.rejectionRemarks}` : ""
-          }`
-        : trip.status,
-    ];
-  });
+  const rows = slip.trips.map((trip) => [
+    trip.date,
+    `${trip.startTime}–${trip.endTime}`,
+    trip.vehicle ? `${trip.vehicle.registrationNumber}\n${trip.vehicle.category}` : "—",
+    trip.driver ? `${trip.driver.name}\n${trip.driver.phone ?? ""}` : "—",
+    (trip.stoppageSequence ?? []).join(" -> ") || trip.route,
+    trip.status === "Rejected"
+      ? `Rejected\n${trip.rejectionReason ?? ""}${
+          trip.rejectionRemarks ? `: ${trip.rejectionRemarks}` : ""
+        }`
+      : trip.status,
+  ]);
 
   autoTable(doc, {
     ...tableStyle(),
@@ -90,12 +62,29 @@ export function generateConfirmationSlip(
     didParseCell: (data) => {
       if (data.section !== "body" || data.column.index !== 5) return;
       const status = String(data.cell.raw).split("\n")[0];
-      if (status === "Approved") data.cell.styles.textColor = PDF_COLORS.success;
+      if (status === "Approved" || status === "Completed") {
+        data.cell.styles.textColor = PDF_COLORS.success;
+      }
       if (status === "Rejected") data.cell.styles.textColor = PDF_COLORS.error;
     },
   });
 
-  drawFooter(doc);
+  if (signature) {
+    const tableEnd = (doc as jsPDF & { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY;
+    let signatureY = (tableEnd ?? y) + 10;
+    // Keep the label and the image together: start a new page when they would not fit above the footer.
+    if (signatureY + SIGNATURE_H + 12 > doc.internal.pageSize.getHeight() - 20) {
+      doc.addPage();
+      signatureY = 20;
+    }
+    y = drawSectionHeading(doc, "Applicant Signature", signatureY);
+    doc.addImage(signature.dataUrl, signature.format, 14, y, SIGNATURE_W, SIGNATURE_H);
+  }
 
-  doc.save(`confirmation-slip-${requisition.id}.pdf`);
+  drawFooter(doc);
+  return doc;
+}
+
+export function generateConfirmationSlip(slip: ConfirmationSlip, signature?: PdfImage): void {
+  buildConfirmationSlip(slip, signature).save(`confirmation-slip-${slip.applicationNo}.pdf`);
 }

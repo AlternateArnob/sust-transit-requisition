@@ -5,13 +5,12 @@ import {
   type Requisition,
   type RejectionReason,
   type Trip,
-  type Driver,
-  type DutySlip,
   type UserAccount,
 } from "@/types";
 import { errorMessage } from "@/shared/api/client";
+import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import {
-  allocationsOf,
   getTripsMissingVehicleAssignment,
   canForwardToAdministrator,
 } from "@/features/requisitions/utils/allocationUtils";
@@ -20,6 +19,7 @@ import { buttonClass } from "@/shared/ui/buttonStyles";
 import AllocationPicker from "./AllocationPicker";
 import GovFormMasthead from "./application/GovFormMasthead";
 import { SECTION_TITLE, SECTION_WRAP } from "./application/formTheme";
+import MileageEntryForm from "@/features/mileage/components/MileageEntryForm";
 import DutySlipsSection from "./DutySlipsSection";
 import RejectTripForm from "./RejectTripForm";
 import RequesterSummary from "./RequesterSummary";
@@ -48,8 +48,6 @@ type Action<Args extends unknown[] = []> = (...args: Args) => Promise<unknown>;
 
 interface RequisitionDetailProps {
   requisition: Requisition;
-  drivers: Driver[];
-  dutySlips: DutySlip[];
   mode: RequisitionDetailMode;
   /** The requester's account, used to show their signature on file. */
   requester?: UserAccount;
@@ -62,21 +60,26 @@ interface RequisitionDetailProps {
   onSendBackToApplicant?: Action<[note: string]>;
   /** Transport In-Charge may download the driver slip once the requisition is approved. */
   canDownloadDriverSlip?: boolean;
+  /** Transport Administrator: generates the slips, whatever stage the requisition is in. */
+  canGenerateSlips?: boolean;
 
   // Transport Administrator stage (FRD §19) — omit in other modes.
   onApproveTrip?: Action<[tripId: string]>;
   onRejectTrip?: Action<[tripId: string, reason: RejectionReason, remarks?: string]>;
   onResetTripDecision?: Action<[tripId: string]>;
   onSendBackToTransportInCharge?: Action<[remarks: string]>;
-  onGenerateConfirmationSlip?: () => void;
-  onGenerateDutySlip?: (driverId: string) => void;
+  onGenerateConfirmationSlip?: Action;
+  onGenerateDutySlip?: Action<[driverId: string]>;
+  onDownloadDriverSlip?: Action<[driverId: string]>;
   /** (FRD §22) Transport Office marks a trip Completed once it actually happened. */
-  onCompleteTrip?: (tripId: string) => void;
+  onCompleteTrip?: Action<[tripId: string]>;
+  /** (FRD §23) Transport Office records the distance of a Completed trip. */
+  onRecordMileage?: Action<[tripId: string, distanceKm: number]>;
+  /** The mileage already recorded, from the server (`GET /admin/requisitions/:id`). */
+  mileageEntries?: { tripId: string; distanceKm: number }[];
 }
 export default function RequisitionDetail({
   requisition,
-  drivers,
-  dutySlips,
   mode,
   requester,
   onAssignVehicle,
@@ -84,27 +87,36 @@ export default function RequisitionDetail({
   onForwardToAdministrator,
   onSendBackToApplicant,
   canDownloadDriverSlip = false,
+  canGenerateSlips = false,
   onApproveTrip,
   onRejectTrip,
   onResetTripDecision,
   onSendBackToTransportInCharge,
   onGenerateConfirmationSlip,
   onGenerateDutySlip,
+  onDownloadDriverSlip,
   onCompleteTrip,
+  onRecordMileage,
+  mileageEntries = [],
 }: RequisitionDetailProps) {
   const [rejectingTripId, setRejectingTripId] = useState<string | null>(null);
   const [reason, setReason] = useState<RejectionReason>(REJECTION_REASONS[0]);
   const [remarks, setRemarks] = useState("");
   const [allocatingTrip, setAllocatingTrip] = useState<Trip | null>(null);
+  const [mileageTrip, setMileageTrip] = useState<Trip | null>(null);
   const [showSendBackToApplicant, setShowSendBackToApplicant] = useState(false);
   const [showSendBackToTIC, setShowSendBackToTIC] = useState(false);
   // The server's refusal of the last action, shown as it is (state, eligibility or scope errors).
   const [actionError, setActionError] = useState<string | null>(null);
+  // Set together with `actionError` when the refusal was an allocation guard (§11.9): the server's
+  // blockers say which rule the vehicle breaks, which its one-line message does not.
+  const [actionConflict, setActionConflict] = useState<GuardConflict | null>(null);
   const [isWorking, setIsWorking] = useState(false);
 
   /** Runs one action; true when the server accepted it, false (with the message shown) when not. */
   async function run(action: () => Promise<unknown> | undefined): Promise<boolean> {
     setActionError(null);
+    setActionConflict(null);
     setIsWorking(true);
     try {
       const pending = action();
@@ -113,6 +125,7 @@ export default function RequisitionDetail({
       return true;
     } catch (error) {
       setActionError(errorMessage(error));
+      setActionConflict(guardConflict(error));
       return false;
     } finally {
       setIsWorking(false);
@@ -127,13 +140,19 @@ export default function RequisitionDetail({
 
   const missingVehicle = getTripsMissingVehicleAssignment(requisition);
   const canForward = canForwardToAdministrator(requisition);
-  // The slip code still reads a flat allocation list until the slips step moves it to the API.
-  const allocations = allocationsOf([requisition]);
+  // The server says whether mileage applies; only then does a Completed trip offer the form.
+  const mileageAwaiting = requisition.mileageStatus?.kind === "awaiting";
+  const mileageOf = (tripId: string) =>
+    mileageEntries.find((entry) => entry.tripId === tripId)?.distanceKm;
 
   function startReject(tripId: string) {
     setRejectingTripId(tripId);
     setReason(REJECTION_REASONS[0]);
     setRemarks("");
+  }
+
+  async function handleMileageSubmit(tripId: string, distanceKm: number) {
+    if (await run(() => onRecordMileage?.(tripId, distanceKm))) setMileageTrip(null);
   }
 
   async function confirmReject(tripId: string) {
@@ -169,14 +188,19 @@ export default function RequisitionDetail({
         </div>
       )}
 
-      {actionError && !allocatingTrip && (
-        <p
-          role="alert"
-          className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
-        >
-          {actionError}
-        </p>
-      )}
+      {actionError &&
+        !allocatingTrip &&
+        !mileageTrip &&
+        (actionConflict ? (
+          <GuardConflictNotice conflict={actionConflict} />
+        ) : (
+          <p
+            role="alert"
+            className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
+          >
+            {actionError}
+          </p>
+        ))}
 
       {/* Trips */}
       <div className={SECTION_WRAP}>
@@ -200,7 +224,18 @@ export default function RequisitionDetail({
               onRemoveVehicle={() => void run(() => onRemoveVehicleAssignment?.(trip.id))}
               onApprove={() => void run(() => onApproveTrip?.(trip.id))}
               onStartReject={() => startReject(trip.id)}
-              {...(onCompleteTrip ? { onComplete: () => onCompleteTrip(trip.id) } : {})}
+              {...(onCompleteTrip
+                ? { onComplete: () => void run(() => onCompleteTrip(trip.id)) }
+                : {})}
+              {...(onRecordMileage && mileageAwaiting
+                ? {
+                    onRecordMileage: () => {
+                      setActionError(null);
+                      setMileageTrip(trip);
+                    },
+                  }
+                : {})}
+              recordedMileageKm={mileageOf(trip.id)}
               onResetDecision={() => void run(() => onResetTripDecision?.(trip.id))}
             >
               {rejectingTripId === trip.id && (
@@ -310,14 +345,24 @@ export default function RequisitionDetail({
       {mode !== "transportInCharge" && (
         <DutySlipsSection
           requisition={requisition}
-          mode={mode}
-          drivers={drivers}
-          allocations={allocations}
-          dutySlips={dutySlips}
+          canGenerate={canGenerateSlips}
           canDownloadDriverSlip={canDownloadDriverSlip}
-          onGenerateConfirmationSlip={onGenerateConfirmationSlip}
-          onGenerateDutySlip={onGenerateDutySlip}
+          {...(onGenerateConfirmationSlip ? { onGenerateConfirmationSlip } : {})}
+          {...(onGenerateDutySlip ? { onGenerateDutySlip } : {})}
+          {...(onDownloadDriverSlip ? { onDownloadDriverSlip } : {})}
         />
+      )}
+
+      {mileageTrip && (
+        <Modal title="Record Mileage" onClose={() => setMileageTrip(null)}>
+          <MileageEntryForm
+            trips={[mileageTrip]}
+            error={actionError}
+            isSaving={isWorking}
+            onSubmit={(tripId, distanceKm) => void handleMileageSubmit(tripId, distanceKm)}
+            onCancel={() => setMileageTrip(null)}
+          />
+        </Modal>
       )}
 
       {allocatingTrip && (
@@ -325,6 +370,7 @@ export default function RequisitionDetail({
           <AllocationPicker
             trip={allocatingTrip}
             error={actionError}
+            conflict={actionConflict}
             isSaving={isWorking}
             onSelect={(vehicleId) => void handleVehicleSelected(vehicleId)}
             onCancel={() => setAllocatingTrip(null)}

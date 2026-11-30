@@ -1,4 +1,5 @@
 import type { Trip } from "./trip";
+import type { MileageStatus } from "./mileage";
 import type { ApplicantProfile } from "./user";
 
 export type RequisitionType = "Personal" | "Departmental/Official" | "Club";
@@ -21,7 +22,7 @@ export const REQUISITION_TYPES: RequisitionType[] = ["Personal", "Departmental/O
  * left in Approved/Pending), the requisition itself is done. Mileage-
  * eligible requisitions have a further, more specific terminal state —
  * "Ready for Accounts" — that supersedes this once mileage is recorded;
- * see completeTrip() in useRequisitions.ts.
+ * the server moves the requisition to it.
  */
 export type ApplicationStatus =
   | "Draft"
@@ -40,7 +41,7 @@ export type ApplicationStatus =
  * "Completed" added for FRD §22: Transport Office marks a trip
  * Completed once it's actually happened, independently of mileage (FRD
  * is explicit that "completion status and mileage shall be stored
- * separately"). Only reachable from "Approved" — see completeTrip().
+ * separately"). Only reachable from "Approved".
  */
 export type TripStatus = "Pending" | "Approved" | "Rejected" | "Completed";
 
@@ -68,7 +69,7 @@ export interface Requisition {
    * submission time (RequisitionForm.tsx), not editable afterward.
    * Needed because FRD §23 scopes mileage tracking narrower than
    * `requisitionType === "Personal"` alone can express — see
-   * utils/mileageUtils.ts `isMileageEligibleRequisition()`. Optional
+   * the server's mileage rule. Optional
    * because it isn't meaningful for Club/Society accounts (no
    * Teacher/Student/Officer profile) and because older stored
    * requisitions won't have it.
@@ -116,4 +117,6 @@ export interface Requisition {
   supportingDocumentUrl?: string;
   createdAt: string;
   trips: Trip[];
+  /** Computed by the server; absent only on objects built outside the API. */
+  mileageStatus?: MileageStatus;
 }

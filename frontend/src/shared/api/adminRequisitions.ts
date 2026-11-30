@@ -33,12 +33,13 @@ export const listAdminRequisitions = (
     query: { tab: query.tab, type: query.type, page: query.page, pageSize: query.pageSize },
   });
 
-/**
- * One requisition for the Transport Office. The reply also carries `mileageEntries` and `slips`;
- * they are used from the slips and mileage step on.
- */
-export const getAdminRequisition = (id: string): Promise<Requisition> =>
-  apiRequest<Requisition>(`/admin/requisitions/${id}`);
+/** One requisition for the Transport Office, with the mileage recorded for its trips. */
+export interface AdminRequisitionDetail extends Requisition {
+  mileageEntries: { tripId: string; distanceKm: number; recordedAt: string }[];
+}
+
+export const getAdminRequisition = (id: string): Promise<AdminRequisitionDetail> =>
+  apiRequest<AdminRequisitionDetail>(`/admin/requisitions/${id}`);
 
 /** Transport In-Charge: every trip needs a vehicle first (409 otherwise). */
 export const forwardToAdministrator = (id: string): Promise<Requisition> =>

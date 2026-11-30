@@ -2,52 +2,50 @@ import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
 import { drawFooter, drawHeader, drawInfoRows, drawSectionHeading, tableStyle } from "./pdfTheme";
-import type { Requisition, Vehicle, Driver, Trip, Allocation } from "@/types";
+import type { DutySlipDocument } from "@/shared/api/slips";
 
-export function generateDutySlipPdf(
-  requisition: Requisition,
-  driver: Driver,
-  trips: { trip: Trip; allocation: Allocation }[],
-  vehicles: Vehicle[],
-) {
+/**
+ * Draws a duty slip from what the server returned: the generated snapshot (Administrator) or the
+ * current allocation (In-Charge download). The reporting location and time come from the server.
+ */
+export function buildDutySlip(slip: DutySlipDocument): jsPDF {
   const doc = new jsPDF();
 
-  let y = drawHeader(doc, "Duty Slip", requisition.id);
+  let y = drawHeader(doc, "Duty Slip", slip.applicationNo);
 
   y = drawSectionHeading(doc, "Driver and Trip Information", y);
 
   const infoLines: [string, string][] = [
-    ["Driver Name", driver.name],
-    ["Designation", driver.designation],
-    ["Trip Purpose", requisition.purpose],
+    ["Driver Name", slip.driver.name],
+    ["Designation", slip.driver.designation],
   ];
+  if (slip.driver.phone) infoLines.push(["Phone", slip.driver.phone]);
+  infoLines.push(["Trip Purpose", slip.purpose]);
+  if (slip.status === "Superseded") infoLines.push(["Status", "Superseded — see the newer slip"]);
 
   y = drawInfoRows(doc, infoLines, y);
   y += 5;
 
   y = drawSectionHeading(doc, "Journey Details", y);
 
-  const rows = trips.map(({ trip, allocation }) => {
-    const vehicle = vehicles.find((item) => item.id === allocation.vehicleId);
-    const reportingLocation = trip.stoppageSequence?.[0] ?? "Campus";
-
-    return [
-      trip.date,
-      reportingLocation,
-      trip.startTime,
-      vehicle ? `${vehicle.registrationNumber}\n${vehicle.category}` : "—",
-      (trip.stoppageSequence ?? []).join(" -> ") || trip.route,
-    ];
-  });
-
   autoTable(doc, {
     ...tableStyle(),
     startY: y,
     head: [["Date", "Reporting Location", "Reporting Time", "Vehicle", "Route"]],
-    body: rows,
+    body: slip.trips.map((trip) => [
+      trip.date,
+      trip.reportingLocation,
+      trip.reportingTime,
+      `${trip.vehicle.registrationNumber}\n${trip.vehicle.category}`,
+      trip.route,
+    ]),
   });
 
   drawFooter(doc);
+  return doc;
+}
 
-  doc.save(`duty-slip-${requisition.id}-${driver.id}.pdf`);
+export function generateDutySlipPdf(slip: DutySlipDocument): void {
+  const driverPart = slip.driver.id ?? slip.driver.name.replace(/\s+/g, "-");
+  buildDutySlip(slip).save(`duty-slip-${slip.applicationNo}-${driverPart}.pdf`);
 }

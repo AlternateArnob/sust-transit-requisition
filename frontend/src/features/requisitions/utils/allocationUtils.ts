@@ -14,10 +14,9 @@ export function canForwardToAdministrator(requisition: Requisition): boolean {
 }
 
 /**
- * TEMPORARY. The API embeds the allocation in each trip; the slip PDFs, the mileage helpers and two
- * dashboards still read a flat list of allocations. This builds that list from the trips, so they
- * keep working until the slips and mileage step (23.8) and the dashboards step (23.11) move them
- * onto the API. Deleted together with the last caller.
+ * TEMPORARY. The API embeds the allocation in each trip; two dashboards still read a flat list of
+ * allocations. This builds that list from the trips, so they keep working until the dashboards step
+ * (23.11) moves them onto the API. Deleted together with the last caller.
  */
 export function allocationsOf(requisitions: Requisition[]): Allocation[] {
   return requisitions.flatMap((requisition) =>

@@ -1,6 +1,8 @@
 import { useState } from "react";
 
 import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
 
@@ -63,6 +65,7 @@ export default function TransportScheduleForm({
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitError, setSubmitError] = useState("");
+  const [submitConflict, setSubmitConflict] = useState<GuardConflict | null>(null);
 
   function toggleDay(day: Weekday, value: boolean) {
     setDays((current) => ({ ...current, [day]: value }));
@@ -96,6 +99,7 @@ export default function TransportScheduleForm({
     event.preventDefault();
 
     setSubmitError("");
+    setSubmitConflict(null);
 
     if (!validate()) {
       return;
@@ -124,6 +128,7 @@ export default function TransportScheduleForm({
     try {
       await onSubmit(vehicleId, schedule);
     } catch (error) {
+      setSubmitConflict(guardConflict(error));
       setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
       setBusy(false);
     }
@@ -210,10 +215,14 @@ export default function TransportScheduleForm({
         {errors.freeAfterTime && <p className="mt-1 text-xs text-error">{errors.freeAfterTime}</p>}
       </div>
 
-      {submitError && (
-        <div className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2">
-          <p className="text-sm text-error">{submitError}</p>
-        </div>
+      {submitConflict ? (
+        <GuardConflictNotice conflict={submitConflict} />
+      ) : (
+        submitError && (
+          <div className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2">
+            <p className="text-sm text-error">{submitError}</p>
+          </div>
+        )
       )}
 
       <div className="flex justify-end gap-3 border-t border-border pt-4">

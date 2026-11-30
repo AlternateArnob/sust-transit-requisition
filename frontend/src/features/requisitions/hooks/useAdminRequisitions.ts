@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as adminApi from "@/shared/api/adminRequisitions";
+import * as mileageApi from "@/shared/api/mileage";
 import * as tripsApi from "@/shared/api/trips";
 import useStaffEnabled from "@/shared/api/useStaffEnabled";
 import type { RejectionReason } from "@/types";
@@ -61,12 +62,18 @@ export function useAdminRequisitionActions() {
       queryClient.invalidateQueries({ queryKey: KEYS.list }),
       queryClient.invalidateQueries({ queryKey: ["admin-requisition"] }),
       queryClient.invalidateQueries({ queryKey: ["vehicle-options"] }),
+      // Completing a trip or recording mileage changes what the slips list and the applicant sees.
+      queryClient.invalidateQueries({ queryKey: ["duty-slips"] }),
+      queryClient.invalidateQueries({ queryKey: ["my-mileage"] }),
     ]);
 
   const assign = useMutation({
     mutationFn: ({ tripId, vehicleId }: { tripId: string; vehicleId: string }) =>
       tripsApi.assignVehicle(tripId, vehicleId),
     onSuccess: refresh,
+    // A refusal usually means the vehicle's situation changed since the list was loaded (it was
+    // taken, or put out of use). Read the list again so the card shows the blockers, not "Select".
+    onError: () => queryClient.invalidateQueries({ queryKey: ["vehicle-options"] }),
   });
   const removeAllocation = useMutation({
     mutationFn: tripsApi.removeAllocation,
@@ -104,6 +111,13 @@ export function useAdminRequisitionActions() {
     onSuccess: refresh,
   });
 
+  const completeTrip = useMutation({ mutationFn: mileageApi.completeTrip, onSuccess: refresh });
+  const recordMileage = useMutation({
+    mutationFn: ({ tripId, distanceKm }: { tripId: string; distanceKm: number }) =>
+      mileageApi.recordMileage(tripId, distanceKm),
+    onSuccess: refresh,
+  });
+
   return {
     assignVehicle: (tripId: string, vehicleId: string) => assign.mutateAsync({ tripId, vehicleId }),
     removeAllocation: removeAllocation.mutateAsync,
@@ -116,5 +130,8 @@ export function useAdminRequisitionActions() {
     rejectTrip: (tripId: string, reason: RejectionReason, remarks?: string) =>
       rejectTrip.mutateAsync({ tripId, reason, remarks }),
     resetTripDecision: resetTripDecision.mutateAsync,
+    completeTrip: completeTrip.mutateAsync,
+    recordMileage: (tripId: string, distanceKm: number) =>
+      recordMileage.mutateAsync({ tripId, distanceKm }),
   };
 }
