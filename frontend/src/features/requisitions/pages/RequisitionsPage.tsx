@@ -7,7 +7,6 @@ import {
   useAdminRequisitions,
 } from "@/features/requisitions/hooks/useAdminRequisitions";
 import { useSlipActions } from "@/features/slips/hooks/useSlips";
-import useLegacyUsers from "@/features/users/hooks/useLegacyUsers";
 
 import Modal from "@/shared/ui/Modal";
 import { buttonClass } from "@/shared/ui/buttonStyles";
@@ -45,7 +44,6 @@ const TABS: [AdminTab, string][] = [
 
 export default function RequisitionsPage() {
   const { currentUser } = useAuth();
-  const { findById: findUserById } = useLegacyUsers();
   const actions = useAdminRequisitionActions();
   const slips = useSlipActions();
 
@@ -218,7 +216,6 @@ export default function RequisitionsPage() {
           {selected ? (
             <RequisitionDetail
               requisition={selected}
-              requester={findUserById(selected.requesterId)}
               mode={selectedMode}
               onAssignVehicle={actions.assignVehicle}
               onRemoveVehicleAssignment={actions.removeAllocation}

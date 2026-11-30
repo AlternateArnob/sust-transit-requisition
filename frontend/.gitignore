@@ -24,4 +24,5 @@ dist-ssr
 *.sw?
 .puku
 Requirements/
-implementationPlan.md
+implementationPlan.mdplaywright-report
+test-results

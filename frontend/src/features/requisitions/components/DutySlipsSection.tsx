@@ -43,7 +43,11 @@ export default function DutySlipsSection({
   const [error, setError] = useState<string | null>(null);
 
   const slipsGeneratable = canGenerateSlips(requisition);
-  const { groups, isLoading, error: loadError } = useDutySlipGroups(requisition.id, slipsGeneratable);
+  const {
+    groups,
+    isLoading,
+    error: loadError,
+  } = useDutySlipGroups(requisition.id, slipsGeneratable);
 
   async function run(action: (() => Promise<unknown>) | undefined) {
     if (!action) return;
@@ -150,7 +154,9 @@ export default function DutySlipsSection({
                     <button
                       type="button"
                       disabled={busy}
-                      onClick={() => void run(() => onDownloadDriverSlip?.(group.driverId) ?? Promise.resolve())}
+                      onClick={() =>
+                        void run(() => onDownloadDriverSlip?.(group.driverId) ?? Promise.resolve())
+                      }
                       className={SMALL_ACTION_BUTTON_CLASS}
                     >
                       Download Driver Slip

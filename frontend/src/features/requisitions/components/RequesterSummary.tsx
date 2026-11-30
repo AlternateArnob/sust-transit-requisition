@@ -1,15 +1,14 @@
-import type { Requisition, UserAccount } from "@/types";
+import type { Requisition } from "@/types";
 import { RequisitionTypeBadge } from "@/shared/ui/StatusBadge";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
 import { SECTION_TITLE, SECTION_WRAP } from "./application/formTheme";
-import { SignatureImage, SupportingDocumentLink } from "./RequisitionFiles";
+import { SupportingDocumentLink } from "./RequisitionFiles";
 
 interface RequesterSummaryProps {
   requisition: Requisition;
-  requester?: UserAccount;
 }
 
-export default function RequesterSummary({ requisition, requester }: RequesterSummaryProps) {
+export default function RequesterSummary({ requisition }: RequesterSummaryProps) {
   return (
     <div className={SECTION_WRAP}>
       <h2 className={`${SECTION_TITLE} mb-3`}>Requester Information</h2>
@@ -65,18 +64,9 @@ export default function RequesterSummary({ requisition, requester }: RequesterSu
           </div>
         )}
 
-        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-form-rule pt-3 sm:col-span-2">
-          <div className="border-b border-form-rule pb-1.5">
-            <p className="text-xs font-medium text-form-muted">Signature</p>
-            <SignatureImage
-              url={requester?.signatureUrl}
-              alt={`Signature of ${requisition.requesterName}`}
-            />
-          </div>
-          <p className="text-xs text-form-muted">
-            Submitted: {new Date(requisition.createdAt).toLocaleString()}
-          </p>
-        </div>
+        <p className="text-xs text-form-muted sm:col-span-2">
+          Submitted: {new Date(requisition.createdAt).toLocaleString()}
+        </p>
       </div>
     </div>
   );

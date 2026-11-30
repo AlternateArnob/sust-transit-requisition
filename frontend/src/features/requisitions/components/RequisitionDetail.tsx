@@ -1,12 +1,6 @@
 import { useState } from "react";
 
-import {
-  REJECTION_REASONS,
-  type Requisition,
-  type RejectionReason,
-  type Trip,
-  type UserAccount,
-} from "@/types";
+import { REJECTION_REASONS, type Requisition, type RejectionReason, type Trip } from "@/types";
 import { errorMessage } from "@/shared/api/client";
 import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
 import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
@@ -49,8 +43,6 @@ type Action<Args extends unknown[] = []> = (...args: Args) => Promise<unknown>;
 interface RequisitionDetailProps {
   requisition: Requisition;
   mode: RequisitionDetailMode;
-  /** The requester's account, used to show their signature on file. */
-  requester?: UserAccount;
 
   // Transport In Charge stage (FRD §9) — omit in other modes.
   onAssignVehicle?: Action<[tripId: string, vehicleId: string]>;
@@ -81,7 +73,6 @@ interface RequisitionDetailProps {
 export default function RequisitionDetail({
   requisition,
   mode,
-  requester,
   onAssignVehicle,
   onRemoveVehicleAssignment,
   onForwardToAdministrator,
@@ -163,7 +154,7 @@ export default function RequisitionDetail({
     <div className="space-y-7">
       <GovFormMasthead formTitle="Requisition Review" applicationNo={requisition.id} />
 
-      <RequesterSummary requisition={requisition} requester={requester} />
+      <RequesterSummary requisition={requisition} />
 
       {requisition.recommenderName ? (
         <div className="rounded-md border border-success/30 bg-success-bg/40 p-4 text-sm text-success">
