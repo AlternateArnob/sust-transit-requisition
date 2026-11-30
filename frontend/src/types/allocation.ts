@@ -7,6 +7,5 @@ export interface Allocation {
   date: string;
   startTime: string;
   endTime: string;
-  allocatedAt: string;
   notes?: string;
 }

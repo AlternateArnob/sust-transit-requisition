@@ -1,10 +1,13 @@
 import { useState } from "react";
 import { DRIVER_DESIGNATIONS, type DriverDesignation, type Driver } from "@/types";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { DriverInput } from "@/shared/api/drivers";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 
 interface DriverFormProps {
   driver?: Driver;
-  onSubmit: (driver: Driver) => void;
+  /** Rejects with the server's error (invalid phone, ...). */
+  onSubmit: (input: DriverInput) => Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -17,28 +20,25 @@ export default function DriverForm({ driver, onSubmit, onCancel }: DriverFormPro
 
   const [phone, setPhone] = useState(driver?.phone ?? "");
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!name.trim()) {
       return;
     }
 
-    const updatedDriver: Driver = {
-      id: driver?.id ?? crypto.randomUUID(),
-
-      name: name.trim(),
-
-      designation,
-
-      phone: phone.trim() || undefined,
-
-      status: driver?.status ?? "Active",
-
-      permanentVehicleId: driver?.permanentVehicleId,
-    };
-
-    onSubmit(updatedDriver);
+    setError("");
+    setBusy(true);
+    try {
+      // An empty phone clears the number on the server.
+      await onSubmit({ name: name.trim(), designation, phone: phone.trim() });
+    } catch (caught) {
+      setError(Object.values(fieldErrors(caught))[0] ?? errorMessage(caught));
+      setBusy(false);
+    }
   }
 
   return (
@@ -121,6 +121,12 @@ export default function DriverForm({ driver, onSubmit, onCancel }: DriverFormPro
         />
       </div>
 
+      {error ? (
+        <p className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2 text-sm text-error">
+          {error}
+        </p>
+      ) : null}
+
       {/* Buttons */}
       <div className="flex justify-end gap-3 border-t border-border pt-4">
         <button
@@ -137,8 +143,8 @@ export default function DriverForm({ driver, onSubmit, onCancel }: DriverFormPro
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          {driver ? "Save Changes" : "Add Driver"}
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Saving…" : driver ? "Save Changes" : "Add Driver"}
         </button>
       </div>
     </form>

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "@/features/auth/hooks/useAuth";
-import useUsers from "@/features/users/hooks/useUsers";
 import ProfileField from "@/features/auth/components/ProfileField";
 import SignatureUpload from "@/features/auth/components/SignatureUpload";
 import SustLogo from "@/shared/ui/SustLogo";
@@ -10,8 +9,12 @@ import ApplicantHeader from "@/app/layout/ApplicantHeader";
 import { APPLICANT_PROFILES } from "@/types";
 import type { ApplicantProfile, UserAccount } from "@/types";
 import { requiresProfileFields } from "@/features/auth/utils/authUtils";
-import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordUtils";
-import { DEPARTMENTS, OFFICES } from "@/shared/config/sustDirectory";
+import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
+import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
+import { useDirectory } from "@/shared/api/directory";
+import { saveProfile, uploadSignature } from "@/shared/api/profile";
+import useFileUrl from "@/shared/api/useFileUrl";
+import { errorMessage, fieldErrors, getTokenKind } from "@/shared/api/client";
 
 interface ProfileFormErrors {
   fullName?: string;
@@ -28,8 +31,8 @@ interface ProfileFormErrors {
 
 export default function ProfileSetupPage() {
   const navigate = useNavigate();
-  const { currentUser, isAuthenticated } = useAuth();
-  const { update, setPassword: savePassword } = useUsers();
+  const { currentUser, isAuthenticated, login, reloadUser } = useAuth();
+  const { departments, offices } = useDirectory();
 
   const [fullName, setFullName] = useState(currentUser?.fullName ?? "");
   const [mobile, setMobile] = useState(currentUser?.mobile ?? "");
@@ -40,10 +43,12 @@ export default function ProfileSetupPage() {
   const [office, setOffice] = useState(currentUser?.office ?? "");
   const [designation, setDesignation] = useState(currentUser?.designation ?? "");
   const [studentRegNumber, setStudentRegNumber] = useState(currentUser?.studentRegNumber ?? "");
-  const [signatureDataUrl, setSignatureDataUrl] = useState<string | undefined>(
-    currentUser?.signatureDataUrl,
-  );
-  const hasExistingPassword = Boolean(currentUser?.passwordHash);
+  const [signatureFile, setSignatureFile] = useState<File | undefined>();
+  const existingSignatureUrl = useFileUrl(currentUser?.signatureUrl);
+  // The server reports `nextStep` until the password and profile are complete.
+  const hasExistingPassword = currentUser !== null && currentUser.nextStep === undefined;
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<ProfileFormErrors>({});
@@ -85,7 +90,7 @@ export default function ProfileSetupPage() {
 
     if (!fullName.trim()) next.fullName = "Full name is required.";
     if (!mobile.trim()) next.mobile = "Mobile number is required.";
-    if (!signatureDataUrl) next.signature = "Signature is required.";
+    if (!signatureFile && !currentUser?.hasSignature) next.signature = "Signature is required.";
 
     if (applicantProfile === "Student") {
       if (!department.trim()) next.department = "Department is required.";
@@ -100,11 +105,8 @@ export default function ProfileSetupPage() {
       if (!designation.trim()) next.designation = "Designation is required.";
     }
 
-    // Password is required the first time a user completes their profile
-    // (this is what unlocks email + password login). Once a password
-    // exists, the fields are optional — only validated if the user is
-    // actively changing it.
-    if (!hasExistingPassword || password || confirmPassword) {
+    // The password is chosen once, here. Changing it later asks for the current one (below).
+    if (!hasExistingPassword) {
       if (!password) {
         next.password = "Password is required.";
       } else if (password.length < MIN_PASSWORD_LENGTH) {
@@ -120,41 +122,50 @@ export default function ProfileSetupPage() {
     return next;
   }
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!currentUser) return;
+    setFormError(null);
 
     const next = validate();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
 
-    const updated: UserAccount = {
-      ...currentUser,
-      applicantProfile: applicantProfile || undefined,
-      fullName: fullName.trim(),
-      mobile: mobile.trim(),
-      signatureDataUrl,
-      department: department.trim() || undefined,
-      office: office.trim() || undefined,
-      designation: designation.trim() || undefined,
-      studentRegNumber: studentRegNumber.trim() || undefined,
-    };
+    setSubmitting(true);
+    try {
+      // The server only accepts the profile once a signature exists, so the image goes first.
+      if (signatureFile) await uploadSignature(signatureFile);
+      await saveProfile({
+        ...(applicantProfile ? { applicantProfile } : {}),
+        fullName: fullName.trim(),
+        mobile: mobile.trim(),
+        department: department.trim(),
+        office: office.trim(),
+        designation: designation.trim(),
+        studentRegNumber: studentRegNumber.trim(),
+        ...(hasExistingPassword ? {} : { password }),
+      });
 
-    // UseUsers().update is update(id, patch); calling it with
-    // just `updated` silently made `id` the whole object and `patch`
-    // undefined, so `user.id === id` never matched and this save was a
-    // no-op at runtime (it also failed `tsc --noEmit`, which is how the
-    // bug was first spotted). Passing the id explicitly is the whole
-    // fix — `updated` is already a complete UserAccount, valid as the
-    // patch too.
-    update(currentUser.id, updated);
-    if (password) {
-      savePassword(currentUser.id, password);
+      if (getTokenKind() === "onboarding") {
+        // The onboarding token cannot be refreshed: sign in with the new password for a full session.
+        await login(currentUser.email, password);
+      } else {
+        await reloadUser();
+      }
+      // Same landing decision as LoginPage.tsx.
+      navigate(currentUser.role === "DepartmentHead" ? "/admin" : "/dashboard");
+    } catch (error) {
+      const fields = fieldErrors(error);
+      if (Object.keys(fields).length > 0) {
+        setErrors({
+          ...fields,
+          ...(fields.file ? { signature: fields.file } : {}),
+        });
+      } else {
+        setFormError(errorMessage(error));
+      }
+      setSubmitting(false);
     }
-    // Same landing decision as LoginPage.tsx: an applicant
-    // finishing profile setup for the first time should see the
-    // dashboard first, not drop straight onto the requisition form.
-    navigate(currentUser.role === "DepartmentHead" ? "/admin" : "/dashboard");
   }
 
   if (!currentUser) return null;
@@ -254,7 +265,7 @@ export default function ProfileSetupPage() {
                         className={inputClass(!!errors.department)}
                       >
                         <option value="">Select department…</option>
-                        {DEPARTMENTS.map((dept) => (
+                        {departments.map((dept) => (
                           <option key={dept} value={dept}>
                             {dept}
                           </option>
@@ -292,7 +303,7 @@ export default function ProfileSetupPage() {
                         className={inputClass(!!errors.department)}
                       >
                         <option value="">Select department…</option>
-                        {DEPARTMENTS.map((dept) => (
+                        {departments.map((dept) => (
                           <option key={dept} value={dept}>
                             {dept}
                           </option>
@@ -330,7 +341,7 @@ export default function ProfileSetupPage() {
                         className={inputClass(!!errors.office)}
                       >
                         <option value="">Select office…</option>
-                        {OFFICES.map((off) => (
+                        {offices.map((off) => (
                           <option key={off} value={off}>
                             {off}
                           </option>
@@ -361,46 +372,50 @@ export default function ProfileSetupPage() {
                 error={errors.signature}
                 helperText="PNG or JPG, ideally on a light background."
               >
-                <SignatureUpload value={signatureDataUrl} onChange={setSignatureDataUrl} />
+                <SignatureUpload
+                  file={signatureFile}
+                  onChange={setSignatureFile}
+                  existingUrl={existingSignatureUrl}
+                />
               </ProfileField>
             </ProfileSection>
 
-            <ProfileSection title="Account Security">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <ProfileField
-                  label={hasExistingPassword ? "New password" : "Password"}
-                  required={!hasExistingPassword}
-                  error={errors.password}
-                  helperText={
-                    hasExistingPassword
-                      ? "Leave blank to keep your current password."
-                      : `At least ${MIN_PASSWORD_LENGTH} characters. You'll use this with your email to log in.`
-                  }
-                >
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className={inputClass(!!errors.password)}
-                  />
-                </ProfileField>
+            {hasExistingPassword ? null : (
+              <ProfileSection title="Account Security">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <ProfileField
+                    label="Password"
+                    required
+                    error={errors.password}
+                    helperText={`At least ${MIN_PASSWORD_LENGTH} characters. You'll use this with your email to log in.`}
+                  >
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(event) => setPassword(event.target.value)}
+                      className={inputClass(!!errors.password)}
+                    />
+                  </ProfileField>
 
-                <ProfileField
-                  label="Confirm password"
-                  required={!hasExistingPassword}
-                  error={errors.confirmPassword}
-                >
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                    className={inputClass(!!errors.confirmPassword)}
-                  />
-                </ProfileField>
-              </div>
-            </ProfileSection>
+                  <ProfileField label="Confirm password" required error={errors.confirmPassword}>
+                    <input
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(event) => setConfirmPassword(event.target.value)}
+                      className={inputClass(!!errors.confirmPassword)}
+                    />
+                  </ProfileField>
+                </div>
+              </ProfileSection>
+            )}
+
+            {formError ? (
+              <p className="rounded-md border border-form-seal px-3 py-2 text-sm text-form-seal">
+                {formError}
+              </p>
+            ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-form-rule pt-5">
               <button
@@ -412,12 +427,19 @@ export default function ProfileSetupPage() {
               </button>
               <button
                 type="submit"
-                className="h-10 rounded-md bg-form-action px-5 text-sm font-medium text-white hover:bg-secondary"
+                disabled={submitting}
+                className="h-10 rounded-md bg-form-action px-5 text-sm font-medium text-white hover:bg-secondary disabled:opacity-60"
               >
-                Save Profile →
+                {submitting ? "Saving…" : "Save Profile →"}
               </button>
             </div>
           </form>
+
+          {hasExistingPassword ? (
+            <div className="mt-8">
+              <ChangePasswordForm />
+            </div>
+          ) : null}
         </div>
       </main>
     </div>

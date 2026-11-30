@@ -1,10 +1,6 @@
 import { useState } from "react";
 
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
-import {
-  describeAllocations,
-  getAllocationsBlockedByStudentTransport,
-} from "@/features/fleet/utils/allocationGuards";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
 
@@ -15,7 +11,8 @@ import { FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
 
 interface TransportScheduleFormProps {
   route?: StudentTransportVehicle;
-  onSubmit: (entry: StudentTransportVehicle) => void;
+  /** Rejects with the server's error (an allocation starts before the vehicle is free, ...). */
+  onSubmit: (vehicleId: string, schedule: StudentTransportSchedule) => Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -49,7 +46,6 @@ export default function TransportScheduleForm({
 
   const { vehicles } = useVehicles();
   const { schedules } = useTransportSchedule();
-  const { allocations } = useAllocations();
 
   const initialDays: Record<Weekday, boolean> = {
     Sun: Boolean(route?.schedule.Sun),
@@ -94,7 +90,9 @@ export default function TransportScheduleForm({
     return Object.keys(newErrors).length === 0;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setSubmitError("");
@@ -122,22 +120,13 @@ export default function TransportScheduleForm({
       }
     }
 
-    const stranded = getAllocationsBlockedByStudentTransport(vehicleId, schedule, allocations);
-
-    if (stranded.length > 0) {
-      setSubmitError(
-        `Cannot save this schedule — the vehicle already has ${stranded.length} upcoming allocation(s) that start before it is free: ${describeAllocations(stranded)}. Reassign or remove those allocations first.`,
-      );
-      return;
+    setBusy(true);
+    try {
+      await onSubmit(vehicleId, schedule);
+    } catch (error) {
+      setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
+      setBusy(false);
     }
-
-    const entry: StudentTransportVehicle = {
-      id: route?.id ?? crypto.randomUUID(),
-      vehicleId,
-      schedule,
-    };
-
-    onSubmit(entry);
   }
 
   return (
@@ -232,8 +221,8 @@ export default function TransportScheduleForm({
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          {isEditing ? "Save Changes" : "Add Vehicle"}
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Saving…" : isEditing ? "Save Changes" : "Add Vehicle"}
         </button>
       </div>
     </form>

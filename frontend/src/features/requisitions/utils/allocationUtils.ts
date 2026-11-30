@@ -1,177 +1,41 @@
-import type {
-  Allocation,
-  Requisition,
-  Trip,
-  Vehicle,
-  VehicleOffDay,
-  StudentTransportVehicle,
-} from "@/types";
+import type { Allocation, Requisition, Trip } from "@/types";
 
 /**
- * Reassigning a trip's vehicle/driver used to overwrite
- * the existing `Allocation` record in place (same `id`, fields
- * mutated). That's fine today only because the only caller
- * (`RequisitionsPage.tsx`'s pre-approval "Change Vehicle") acts before a
- * confirmation slip, duty slip, or mileage entry could exist for that
- * trip — nothing historical is actually at stake yet. But FRD §25 wants
- * reassignments to create a new record referencing the old one rather
- * than mutate in place, and the in-place version would become a real
- * problem the moment a future feature reassigns an *already-approved*
- * trip (FRD §21 describes exactly that). Callers should
- * `removeAllocation(existing.id)` then `addAllocation(...)` the result
- * of this, rather than calling `updateAllocation` on the same id.
+ * Trips that still need a vehicle before the In-Charge can forward the requisition. A rejected trip
+ * needs none. This only drives the button and the hint: the server refuses a forward with a trip
+ * that has no vehicle, whatever the client shows.
  */
-export function reassignAllocation(
-  existing: Allocation,
-  vehicleId: string,
-  driverId: string | undefined,
-): Allocation {
-  return {
-    ...existing,
-    id: crypto.randomUUID(),
-    vehicleId,
-    driverId,
-    allocatedAt: new Date().toISOString(),
-  };
+export function getTripsMissingVehicleAssignment(requisition: Requisition): Trip[] {
+  return requisition.trips.filter((trip) => trip.status !== "Rejected" && !trip.allocation);
 }
 
-import { isVehicleEligibleForRequisition } from "@/features/fleet/utils/vehicleUtils";
-import {
-  getOffDayForVehicleOnDate,
-  getStudentTransportTimeForDate,
-  isVehicleFreeAtTime,
-  formatTimeDisplay,
-} from "@/features/fleet/utils/scheduleUtils";
-
-export interface TripContext {
-  requisition: Requisition;
-  trip: Trip;
+export function canForwardToAdministrator(requisition: Requisition): boolean {
+  return getTripsMissingVehicleAssignment(requisition).length === 0;
 }
 
 /**
- * Trips still needing a Transport In Charge vehicle pick
- * before the requisition can be forwarded to the Administrator.
- * Rejected trips don't need one (nothing to allocate), so they don't
- * block forwarding.
+ * TEMPORARY. The API embeds the allocation in each trip; the slip PDFs, the mileage helpers and two
+ * dashboards still read a flat list of allocations. This builds that list from the trips, so they
+ * keep working until the slips and mileage step (23.8) and the dashboards step (23.11) move them
+ * onto the API. Deleted together with the last caller.
  */
-export function getTripsMissingVehicleAssignment(
-  requisition: Requisition,
-  allocations: Allocation[],
-): Trip[] {
-  const allocatedTripIds = new Set(
-    allocations
-      .filter((allocation) => allocation.requisitionId === requisition.id)
-      .map((allocation) => allocation.tripId),
+export function allocationsOf(requisitions: Requisition[]): Allocation[] {
+  return requisitions.flatMap((requisition) =>
+    requisition.trips.flatMap((trip): Allocation[] =>
+      trip.allocation
+        ? [
+            {
+              id: trip.allocation.id,
+              requisitionId: requisition.id,
+              tripId: trip.id,
+              vehicleId: trip.allocation.vehicleId,
+              ...(trip.allocation.driverId ? { driverId: trip.allocation.driverId } : {}),
+              date: trip.date,
+              startTime: trip.startTime,
+              endTime: trip.endTime,
+            },
+          ]
+        : [],
+    ),
   );
-
-  return requisition.trips.filter(
-    (trip) => trip.status !== "Rejected" && !allocatedTripIds.has(trip.id),
-  );
-}
-
-/** FRD §9 — "A vehicle must be assigned before an application is
- *  forwarded to the Transport Administrator." Applied per trip, since
- *  each trip is its own allocation requirement. */
-export function canForwardToAdministrator(
-  requisition: Requisition,
-  allocations: Allocation[],
-): boolean {
-  return getTripsMissingVehicleAssignment(requisition, allocations).length === 0;
-}
-
-function toMinutes(time: string): number {
-  const [hours, minutes] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-}
-
-export function timeRangesOverlap(
-  aStart: string,
-  aEnd: string,
-  bStart: string,
-  bEnd: string,
-): boolean {
-  return toMinutes(aStart) < toMinutes(bEnd) && toMinutes(bStart) < toMinutes(aEnd);
-}
-
-export interface VehicleEligibility {
-  vehicle: Vehicle;
-  eligible: boolean;
-  blockers: string[];
-  warnings: string[];
-}
-
-export function getVehicleEligibility(
-  vehicle: Vehicle,
-  trip: Trip,
-  context: {
-    allocations: Allocation[];
-    offDays: VehicleOffDay[];
-    schedules: StudentTransportVehicle[];
-    excludeAllocationId?: string;
-  },
-): VehicleEligibility {
-  const blockers: string[] = [];
-  const warnings: string[] = [];
-
-  if (!isVehicleEligibleForRequisition(vehicle)) {
-    blockers.push(
-      vehicle.operationalStatus !== "Active"
-        ? `Vehicle is ${vehicle.operationalStatus}`
-        : "Vehicle is not available for requisition",
-    );
-  }
-
-  if (!vehicle.permanentDriverId) {
-    blockers.push("No permanent driver assigned to this vehicle");
-  }
-
-  const offDay = getOffDayForVehicleOnDate(vehicle.id, trip.date, context.offDays);
-
-  if (offDay) {
-    blockers.push(
-      offDay.type === "One-time"
-        ? "Vehicle marked off-day on this date"
-        : `Vehicle has a recurring off-day (every ${offDay.weekday})`,
-    );
-  }
-
-  const conflictingAllocation = context.allocations.find(
-    (allocation) =>
-      allocation.id !== context.excludeAllocationId &&
-      allocation.vehicleId === vehicle.id &&
-      allocation.date === trip.date &&
-      timeRangesOverlap(allocation.startTime, allocation.endTime, trip.startTime, trip.endTime),
-  );
-
-  if (conflictingAllocation) {
-    blockers.push("Already allocated to another trip at an overlapping time");
-  }
-
-  if (trip.vehicleCategory !== "Any" && vehicle.category !== trip.vehicleCategory) {
-    warnings.push(`Category mismatch — requisition asked for ${trip.vehicleCategory}`);
-  }
-
-  const studentTransportTime = getStudentTransportTimeForDate(
-    vehicle.id,
-    trip.date,
-    context.schedules,
-  );
-
-  if (
-    studentTransportTime &&
-    !isVehicleFreeAtTime(vehicle.id, trip.date, trip.startTime, context.schedules)
-  ) {
-    blockers.push(
-      `Used for student transport on ${trip.date} until ${formatTimeDisplay(
-        studentTransportTime,
-      )} — not free yet`,
-    );
-  }
-
-  return {
-    vehicle,
-    eligible: blockers.length === 0,
-    blockers,
-    warnings,
-  };
 }

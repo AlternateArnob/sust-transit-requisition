@@ -11,14 +11,14 @@ interface LogoutButtonProps {
  * The one Log out button, used in every top bar (applicant pages,
  * Department/Office Head pages and the Transport Office / Super Admin
  * shell) so it is always in the same place and looks the same for every
- * role. Clears the session, then returns to the login page.
+ * role. Ends the session on the server, then returns to the login page.
  */
 export default function LogoutButton({ tone = "dark" }: LogoutButtonProps) {
   const navigate = useNavigate();
   const { logout } = useAuth();
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout();
     navigate("/login", { replace: true });
   }
 

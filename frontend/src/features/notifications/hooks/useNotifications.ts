@@ -55,22 +55,6 @@ export default function useNotifications() {
 
   const unreadCount = visibleNotifications.filter((notification) => !notification.isRead).length;
 
-  /**
-   * For DepartmentHeads only: count of `requisition`-linked
-   * notifications that aren't read yet. Used to badge the navbar so a
-   * recommender can see "you have N pending recommendations" without
-   * having to open the bell first.
-   *
-   * Admins don't need this — the bell's running `unreadCount` already
-   * covers them, and they don't have a separate "inbox".
-   */
-  const recommendationsCount = visibleNotifications.filter(
-    (notification) =>
-      !notification.isRead &&
-      notification.linkType === "requisition" &&
-      (notification.type === "New Requisition" || notification.type === "Resubmission"),
-  ).length;
-
   function addNotification(notification: AppNotification) {
     setNotifications((current) => [notification, ...current]);
   }
@@ -103,6 +87,5 @@ export default function useNotifications() {
     markAsRead,
     markAllAsRead,
     unreadCount,
-    recommendationsCount,
   };
 }

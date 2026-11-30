@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
 import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
+import { allocationsOf } from "@/features/requisitions/utils/allocationUtils";
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useMileageEntries from "@/features/mileage/hooks/useMileageEntries";
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
@@ -27,7 +27,7 @@ import {
 export default function MyMileagePage() {
   const { currentUser } = useAuth();
   const { requisitions } = useRequisitions();
-  const { allocations } = useAllocations();
+  const allocations = useMemo(() => allocationsOf(requisitions), [requisitions]);
   const { vehicles } = useVehicles();
   const { mileageEntries } = useMileageEntries();
 

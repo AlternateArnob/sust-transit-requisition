@@ -1,8 +1,8 @@
-import { useMemo } from "react";
 import { Link, Navigate } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
+import { useRecommenderHistory } from "@/features/requisitions/hooks/useRecommender";
+import { errorMessage } from "@/shared/api/client";
 
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
 import DataTable from "@/shared/ui/DataTable";
@@ -14,30 +14,11 @@ import type { Requisition } from "@/types";
 /**
  * "Recommended by me" — the Department Head's history of requisitions
  * they have cleared, with their optional message and where each one
- * stands now in the Transport Office. Requisitions recommended before
- * `recommenderId` existed are matched on the recommender's display name.
+ * stands now in the Transport Office (`/recommender/history`).
  */
 export default function RecommendedByMePage() {
   const { currentUser } = useAuth();
-  const { requisitions } = useRequisitions();
-
-  const myName = currentUser?.fullName?.trim() || currentUser?.email || "";
-
-  const rows: Requisition[] = useMemo(() => {
-    if (!currentUser) return [];
-    return requisitions
-      .filter((requisition) =>
-        requisition.recommenderId
-          ? requisition.recommenderId === currentUser.id
-          : Boolean(myName) &&
-            requisition.recommenderName === myName &&
-            requisition.status !== "Rejected" &&
-            requisition.status !== "Pending Recommendation",
-      )
-      .sort((a, b) =>
-        (b.recommendedAt ?? b.createdAt).localeCompare(a.recommendedAt ?? a.createdAt),
-      );
-  }, [requisitions, currentUser, myName]);
+  const { history, isLoading, error } = useRecommenderHistory();
 
   if (!currentUser || currentUser.role !== "DepartmentHead") {
     return <Navigate to="/login" replace />;
@@ -60,9 +41,15 @@ export default function RecommendedByMePage() {
         </div>
       </div>
 
+      {error ? (
+        <p role="alert" className="text-sm text-error">
+          {errorMessage(error)}
+        </p>
+      ) : null}
+
       <DataTable<Requisition>
         rowKey={(row) => row.id}
-        emptyTitle="You haven't recommended any requisitions yet"
+        emptyTitle={isLoading ? "Loading…" : "You haven't recommended any requisitions yet"}
         emptyDescription="Requisitions you recommend will be listed here with their current status."
         columns={[
           { header: "Requester", render: (row) => row.requesterName },
@@ -100,7 +87,7 @@ export default function RecommendedByMePage() {
             ),
           },
         ]}
-        rows={rows}
+        rows={history}
       />
     </div>
   );

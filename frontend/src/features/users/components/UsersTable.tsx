@@ -1,13 +1,13 @@
 import { buttonClass } from "@/shared/ui/buttonStyles";
-import type { UserAccount } from "@/types";
+import type { ApiUser } from "@/shared/api/types";
 import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 
 interface UsersTableProps {
-  users: UserAccount[];
+  users: ApiUser[];
   currentUserId?: string;
-  canDelete: (user: UserAccount) => boolean;
-  onEdit: (user: UserAccount) => void;
-  onDelete: (user: UserAccount) => void;
+  canDelete: (user: ApiUser) => boolean;
+  onEdit: (user: ApiUser) => void;
+  onDelete: (user: ApiUser) => void;
 }
 
 export default function UsersTable({
@@ -32,7 +32,7 @@ export default function UsersTable({
           </thead>
           <tbody>
             {users.map((user, index) => {
-              const isActive = user.isActive !== false;
+              const isActive = user.isActive;
 
               return (
                 <tr

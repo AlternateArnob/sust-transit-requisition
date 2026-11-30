@@ -3,9 +3,8 @@ import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import Button from "@/shared/ui/Button";
 import { FIELD_BOXED, FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import useUsers from "@/features/users/hooks/useUsers";
 import useAuth from "@/features/auth/hooks/useAuth";
-import { verifyPassword } from "@/features/auth/utils/passwordUtils";
+import { errorMessage } from "@/shared/api/client";
 import { isAdminRole } from "@/shared/utils/permissions";
 
 interface LocationState {
@@ -15,7 +14,6 @@ interface LocationState {
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { findByEmail } = useUsers();
   const { login } = useAuth();
 
   const routedMessage = (location.state as LocationState | null)?.message;
@@ -25,68 +23,31 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(routedMessage ?? null);
   const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
-
-    const trimmed = email.trim().toLowerCase();
-    const user = findByEmail(trimmed);
-
-    if (!user) {
-      setError("We couldn't find an account for that email.");
-      return;
-    }
-
-    // Deactivation is a hard block, checked before the
-    // unverified/resume-onboarding branches below. Those branches log
-    // the user in and send them somewhere to finish setup; a
-    // deactivated account must never reach that, regardless of whether
-    // it's verified or has a password yet.
-    if (user.isActive === false) {
-      setError("This account has been deactivated. Contact a Super Admin for access.");
-      return;
-    }
-
-    // Unverified accounts haven't reached profile setup yet, so they
-    // don't have a password to check — resume them at the OTP step
-    // instead of blocking them here.
-    if (!user.isVerified) {
-      setSubmitting(true);
-      login(user.id);
-      navigate("/otp", { state: { email: trimmed } });
-      return;
-    }
-
-    // Verified accounts created before password login existed won't have
-    // a passwordHash yet — send them to finish that one-time setup step.
-    if (!user.passwordHash) {
-      setSubmitting(true);
-      login(user.id);
-      navigate("/profile-setup", {
-        state: { message: "Please set a password to continue logging in." },
-      });
-      return;
-    }
 
     if (!password) {
       setError("Please enter your password.");
       return;
     }
 
-    if (!verifyPassword(password, user.passwordHash)) {
-      setError("Incorrect password. Please try again.");
-      return;
-    }
-
     setSubmitting(true);
-    login(user.id);
+    try {
+      // The server decides everything: wrong password, deactivated account, lock-out (its message is
+      // shown as is) and whether the account must first verify its email.
+      const outcome = await login(email.trim().toLowerCase(), password);
 
-    if (isAdminRole(user.role) || user.role === "DepartmentHead") {
-      navigate("/admin");
-      return;
+      if (outcome.kind === "otp-required") {
+        navigate("/otp");
+        return;
+      }
+      const { role } = outcome.user;
+      navigate(isAdminRole(role) || role === "DepartmentHead" ? "/admin" : "/dashboard");
+    } catch (caught) {
+      setError(errorMessage(caught));
+      setSubmitting(false);
     }
-
-    navigate("/dashboard");
   }
 
   return (

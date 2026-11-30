@@ -1,10 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import useUsers from "@/features/users/hooks/useUsers";
+import {
+  useRecommenderActions,
+  useRecommenderRequisition,
+} from "@/features/requisitions/hooks/useRecommender";
+import { errorMessage } from "@/shared/api/client";
 
 import RecommenderActions from "@/features/requisitions/components/recommender/RecommenderActions";
 import Card, { SectionHeading } from "@/shared/ui/Card";
@@ -15,51 +17,27 @@ import {
   formatDateRange,
   getTripStatusCounts,
 } from "@/features/requisitions/utils/requisitionUtils";
-import {
-  buildApplicantNotification,
-  buildRequisitionNotifications,
-  findTransportInCharge,
-} from "@/features/notifications/utils/notificationUtils";
 
-import type { RejectionReason, UserAccount } from "@/types";
-
-function scopesMatch(requesterDept: string | undefined, recommender: UserAccount): boolean {
-  const department = requesterDept?.trim().toLowerCase();
-  const headDept = recommender.headOfDepartment?.trim().toLowerCase();
-  const headOffice = recommender.headOfOffice?.trim().toLowerCase();
-
-  if (department && headDept && department === headDept) {
-    return true;
-  }
-  if (department && headOffice && department === headOffice) {
-    return true;
-  }
-  return false;
-}
+import type { RejectionReason } from "@/types";
 
 export default function RecommenderRequisitionDetailPage() {
   const { currentUser } = useAuth();
-  const { requisitions, recommendRequisition, rejectRequisition, sendBackToApplicant } =
-    useRequisitions();
-  const { addNotification } = useNotifications();
-  const { users } = useUsers();
   const { requisitionId } = useParams<{ requisitionId: string }>();
+  const { requisition, isLoading } = useRecommenderRequisition(requisitionId);
+  const actions = useRecommenderActions();
   const navigate = useNavigate();
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-
-  const requisition = useMemo(
-    () => requisitions.find((r) => r.id === requisitionId) ?? null,
-    [requisitions, requisitionId],
-  );
 
   if (!currentUser || currentUser.role !== "DepartmentHead") {
     return <Navigate to="/login" replace />;
   }
 
   if (!requisition) {
-    return (
+    return isLoading ? (
+      <p className="text-sm text-text-muted">Loading requisition…</p>
+    ) : (
       <div className="rounded-md border border-error-bg bg-error-bg/50 px-4 py-3 text-sm text-error">
         <p className="font-medium">Requisition not found.</p>
         <Link
@@ -72,97 +50,31 @@ export default function RecommenderRequisitionDetailPage() {
     );
   }
 
-  const isAssigned = scopesMatch(requisition.department, currentUser);
   const recommenderName = currentUser.fullName?.trim() || currentUser.email || "Department Head";
 
-  function handleRecommend(message: string) {
-    if (!requisition) return;
+  /**
+   * Runs one action. The server decides everything (scope, state, who is notified); a refusal is
+   * shown as it was worded, and a success returns to the inbox.
+   */
+  async function run(action: () => Promise<unknown>) {
     setIsSubmitting(true);
     setActionError(null);
     try {
-      const trimmedMessage = message.trim();
-      recommendRequisition(requisition.id, recommenderName, {
-        recommenderId: currentUser!.id,
-        message: trimmedMessage,
-      });
-
-      // A recommendation is the only event that unblocks
-      // Transport In Charge: per the applicant-module clarification,
-      // "Departmental/Official → Department/Office Head → if approved →
-      // Transport Office". Only they need to know a new item just
-      // landed in their queue; nobody else gets a fan-out ping for this.
-      for (const notification of buildRequisitionNotifications(findTransportInCharge(users), {
-        requisition,
-        type: "New Requisition",
-        message: `${requisition.requesterName}'s requisition was recommended by ${recommenderName} and is awaiting Transport Office review.${trimmedMessage ? ` Message: "${trimmedMessage}"` : ""}`,
-      })) {
-        addNotification(notification);
-      }
-
-      addNotification(
-        buildApplicantNotification(requisition, {
-          type: "Recommendation",
-          message: `Your requisition was recommended by ${recommenderName} and forwarded to the Transport Office.`,
-        }),
-      );
-
+      await action();
       navigate("/admin/recommender");
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not recommend requisition.");
+    } catch (error) {
+      setActionError(errorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
   }
 
-  function handleReject(reason: RejectionReason, remarks: string) {
-    if (!requisition) return;
-    setIsSubmitting(true);
-    setActionError(null);
-    try {
-      rejectRequisition(requisition.id, reason, remarks);
-
-      // Per the applicant-module clarification, a rejection at
-      // this stage never reaches the Transport Office at all, not even
-      // as a notification. Only the applicant is told.
-      addNotification(
-        buildApplicantNotification(requisition, {
-          type: "Recommendation",
-          message: `Your requisition was rejected by ${recommenderName}: ${reason}${remarks ? ` — ${remarks}` : ""}.`,
-        }),
-      );
-
-      navigate("/admin/recommender");
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not reject requisition.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  function handleSendBack(reason: RejectionReason, remarks: string) {
-    if (!requisition) return;
-    setIsSubmitting(true);
-    setActionError(null);
-    try {
-      sendBackToApplicant(requisition.id, reason, remarks, "Department Head");
-
-      // Same reasoning as handleReject — the applicant hasn't even
-      // cleared their Department/Office Head yet, so the Transport
-      // Office has no business hearing about this at all.
-      addNotification(
-        buildApplicantNotification(requisition, {
-          type: "Sent Back to Applicant",
-          message: `Your requisition was sent back by ${recommenderName}: ${reason}${remarks ? ` — ${remarks}` : ""}.`,
-        }),
-      );
-
-      navigate("/admin/recommender");
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Could not send back requisition.");
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
+  const handleRecommend = (message: string) =>
+    run(() => actions.recommend({ id: requisition.id, message }));
+  const handleReject = (reason: RejectionReason, remarks: string) =>
+    run(() => actions.reject({ id: requisition.id, reason, remarks }));
+  const handleSendBack = (remarks: string) =>
+    run(() => actions.sendBack({ id: requisition.id, remarks }));
 
   const counts = getTripStatusCounts(requisition.trips);
 
@@ -182,12 +94,6 @@ export default function RecommenderRequisitionDetailPage() {
               <Card className="px-4 py-2.5 text-xs text-text-muted">
                 <p>
                   Status: <ApplicationStatusBadge status={requisition.status} />
-                </p>
-                <p className="mt-1">
-                  Scope:{" "}
-                  <span className="font-medium text-text">
-                    {isAssigned ? "Assigned to you" : "Other department"}
-                  </span>
                 </p>
               </Card>
             }
@@ -244,10 +150,7 @@ export default function RecommenderRequisitionDetailPage() {
         <SectionHeading>Trips</SectionHeading>
         <ul className="mt-4 space-y-3">
           {requisition.trips.map((trip, index) => (
-            <li
-              key={trip.id ?? `${requisition.id}-${index}`}
-              className="rounded-md border border-border p-4 text-sm"
-            >
+            <li key={trip.id} className="rounded-md border border-border p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-medium text-text">
                   Trip {index + 1} · {trip.route}
@@ -270,7 +173,6 @@ export default function RecommenderRequisitionDetailPage() {
       <RecommenderActions
         status={requisition.status}
         recommenderName={recommenderName}
-        isAssigned={isAssigned}
         isSubmitting={isSubmitting}
         onRecommend={handleRecommend}
         onReject={handleReject}

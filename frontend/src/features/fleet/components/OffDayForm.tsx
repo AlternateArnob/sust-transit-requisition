@@ -1,16 +1,16 @@
 import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { OffDayInput } from "@/shared/api/offDays";
 
-import { getAllocationsBlockedByOffDay } from "@/features/fleet/utils/allocationGuards";
-
-import { WEEKDAYS, type VehicleOffDay, type OffDayType, type Weekday } from "@/types";
+import { WEEKDAYS, type OffDayType, type Weekday } from "@/types";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { FULL_WIDTH_INPUT_CLASS, FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
 
 interface OffDayFormProps {
-  onSubmit: (offDay: VehicleOffDay) => void;
+  /** Rejects with the server's error (an allocation falls on that day, duplicate off-day, ...). */
+  onSubmit: (input: OffDayInput) => Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -22,7 +22,6 @@ interface FormErrors {
 
 export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
   const { vehicles } = useVehicles();
-  const { allocations } = useAllocations();
 
   const [vehicleId, setVehicleId] = useState("");
   const [type, setType] = useState<OffDayType>("One-time");
@@ -37,14 +36,6 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
     setType(next);
     setErrors({});
     setSubmitError("");
-  }
-
-  function getConflictingAllocations() {
-    if (!vehicleId) {
-      return [];
-    }
-
-    return getAllocationsBlockedByOffDay(vehicleId, { type, date, weekday }, allocations);
   }
 
   function validate(): boolean {
@@ -67,7 +58,9 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
     return Object.keys(newErrors).length === 0;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setSubmitError("");
@@ -76,26 +69,18 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
       return;
     }
 
-    const conflicts = getConflictingAllocations();
-
-    if (conflicts.length > 0) {
-      const dates = [...new Set(conflicts.map((allocation) => allocation.date))].join(", ");
-      setSubmitError(
-        `Cannot mark this vehicle unavailable — it already has ${conflicts.length} allocation(s) on ${dates}. Reassign or remove those allocations first.`,
-      );
-      return;
+    setBusy(true);
+    try {
+      await onSubmit({
+        vehicleId,
+        type,
+        ...(type === "One-time" ? { date } : { weekday }),
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+      });
+    } catch (error) {
+      setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
+      setBusy(false);
     }
-
-    const offDayData: VehicleOffDay = {
-      id: crypto.randomUUID(),
-      vehicleId,
-      type,
-      date: type === "One-time" ? date : undefined,
-      weekday: type === "Recurring" ? weekday : undefined,
-      reason: reason.trim() || undefined,
-    };
-
-    onSubmit(offDayData);
   }
 
   return (
@@ -220,8 +205,8 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          Mark Off-Day
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Saving…" : "Mark Off-Day"}
         </button>
       </div>
     </form>

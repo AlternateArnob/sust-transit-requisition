@@ -1,4 +1,4 @@
-import type { Requisition, Vehicle, Driver, Allocation, UserAccount } from "@/types";
+import type { Requisition, UserAccount } from "@/types";
 import GovFormMasthead from "@/features/requisitions/components/application/GovFormMasthead";
 import { ApplicationStatusBadge, TripStatusBadge } from "@/shared/ui/StatusBadge";
 import {
@@ -8,12 +8,10 @@ import {
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
 import { canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
+import { SignatureImage, SupportingDocumentLink } from "./RequisitionFiles";
 
 interface ApplicantRequisitionDetailProps {
   requisition: Requisition;
-  vehicles: Vehicle[];
-  drivers: Driver[];
-  allocations: Allocation[];
   /** The applicant's own account, for the signature on file. */
   requester?: UserAccount;
   onDownloadConfirmationSlip: () => void;
@@ -29,9 +27,6 @@ interface ApplicantRequisitionDetailProps {
  */
 export default function ApplicantRequisitionDetail({
   requisition,
-  vehicles,
-  drivers,
-  allocations,
   requester,
   onDownloadConfirmationSlip,
   onEditAndResubmit,
@@ -119,33 +114,23 @@ export default function ApplicantRequisitionDetail({
             <p className="text-sm text-form-ink">{requisition.purpose}</p>
           </div>
 
-          {requisition.supportingDocumentDataUrl && (
+          {requisition.supportingDocumentUrl && (
             <div className="sm:col-span-2 border-b border-form-rule pb-1.5">
               <p className="text-xs font-medium text-form-muted">Supporting Document</p>
-              <a
-                href={requisition.supportingDocumentDataUrl}
-                target="_blank"
-                rel="noreferrer"
-                download={requisition.supportingDocumentName || undefined}
-                className="text-sm font-medium text-primary hover:underline"
-              >
-                {requisition.supportingDocumentName || "View document"}
-              </a>
+              <SupportingDocumentLink
+                url={requisition.supportingDocumentUrl}
+                name={requisition.supportingDocumentName}
+              />
             </div>
           )}
 
           <div className="flex flex-wrap items-end justify-between gap-3 border-t border-form-rule pt-3 sm:col-span-2">
             <div className="border-b border-form-rule pb-1.5">
               <p className="text-xs font-medium text-form-muted">Signature</p>
-              {requester?.signatureDataUrl ? (
-                <img
-                  src={requester.signatureDataUrl}
-                  alt={`Signature of ${requisition.requesterName}`}
-                  className="mt-1 h-14 max-w-[220px] object-contain"
-                />
-              ) : (
-                <p className="mt-1 text-sm italic text-form-muted">No signature on file</p>
-              )}
+              <SignatureImage
+                url={requester?.signatureUrl}
+                alt={`Signature of ${requisition.requesterName}`}
+              />
             </div>
             <p className="text-xs text-form-muted">
               Submitted: {new Date(requisition.createdAt).toLocaleString()}
@@ -165,13 +150,8 @@ export default function ApplicantRequisitionDetail({
             <p className="text-sm text-form-muted">No trip details yet.</p>
           ) : (
             requisition.trips.map((trip, index) => {
-              const allocation = allocations.find((item) => item.tripId === trip.id);
-              const vehicle = allocation
-                ? vehicles.find((item) => item.id === allocation.vehicleId)
-                : undefined;
-              const assignedDriver = allocation?.driverId
-                ? drivers.find((item) => item.id === allocation.driverId)
-                : undefined;
+              // The API embeds the vehicle and driver in the trip once it is Approved.
+              const { allocation } = trip;
 
               return (
                 <div key={trip.id} className="rounded-lg border border-form-rule bg-white p-4">
@@ -190,12 +170,12 @@ export default function ApplicantRequisitionDetail({
                         </p>
                       )}
 
-                      {trip.status === "Approved" && (
+                      {(trip.status === "Approved" || trip.status === "Completed") && (
                         <p className="mt-2 text-xs font-medium text-success">
-                          {vehicle
-                            ? `Vehicle: ${vehicle.registrationNumber} (${vehicle.category})`
+                          {allocation
+                            ? `Vehicle: ${allocation.vehicleRegistrationNumber} (${allocation.vehicleCategory})`
                             : "Approved — awaiting vehicle allocation"}
-                          {assignedDriver ? ` · Driver: ${assignedDriver.name}` : ""}
+                          {allocation?.driverName ? ` · Driver: ${allocation.driverName}` : ""}
                         </p>
                       )}
                     </div>

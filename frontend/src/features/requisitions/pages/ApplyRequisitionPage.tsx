@@ -1,84 +1,77 @@
 import { useState } from "react";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
-import useAuth from "@/features/auth/hooks/useAuth";
 
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
-import useUsers from "@/features/users/hooks/useUsers";
-import {
-  buildRequisitionNotifications,
-  findTransportInCharge,
-} from "@/features/notifications/utils/notificationUtils";
+import useMyRequisitions, {
+  useInvalidateMyRequisitions,
+} from "@/features/requisitions/hooks/useMyRequisitions";
+import { saveApplication, type ExistingApplication } from "@/shared/api/requisitions";
 
-import RequisitionForm from "@/features/requisitions/components/RequisitionForm";
+import RequisitionForm, {
+  type ApplicationRequest,
+} from "@/features/requisitions/components/RequisitionForm";
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
 
 import type { Requisition } from "@/types";
 
+type Outcome = "draft" | "submitted" | "resubmitted";
+
 /**
- * Public page for submitting a transport requisition.
+ * Page for submitting a transport requisition.
  *
- * This intentionally lives OUTSIDE the /admin route tree and the
- * AdminLayout (no sidebar, no admin navbar) — anyone with the link can
- * submit a request here, but only admins (via /admin/requisitions) can
- * review, approve, reject, or allocate them.
+ * This intentionally lives OUTSIDE the /admin route tree and the AdminLayout (no sidebar, no admin
+ * navbar). `?resubmit=<id>` opens a requisition that was sent back, `?draft=<id>` continues a
+ * saved draft. Everything that happens to the application after it is sent (status, routing,
+ * notifications, the application number) is decided by the server.
  */
 export default function ApplyRequisitionPage() {
-  const { currentUser } = useAuth();
-  const { requisitions, addRequisition, resubmitRequisition } = useRequisitions();
+  const { requisitions, isLoading } = useMyRequisitions();
+  const invalidate = useInvalidateMyRequisitions();
   const [searchParams] = useSearchParams();
-  const { addNotification } = useNotifications();
-  const { users } = useUsers();
 
-  const [submitted, setSubmitted] = useState<Requisition | null>(null);
+  // A draft created during this visit, so a failed submit does not leave a second draft behind
+  // when the applicant tries again.
+  const [sessionDraftId, setSessionDraftId] = useState<string | null>(null);
+  const [done, setDone] = useState<{ requisition: Requisition; outcome: Outcome } | null>(null);
 
-  // ?resubmit=<id> opens a requisition the Transport Office or Department
-  // Head sent back, so the applicant can correct and resubmit it.
   const resubmitId = searchParams.get("resubmit");
-  const returned = resubmitId
-    ? requisitions.find(
-        (item) =>
-          item.id === resubmitId &&
-          item.requesterId === currentUser?.id &&
-          item.status === "Information Requested",
-      )
+  const draftParam = searchParams.get("draft");
+  const openId = resubmitId ?? draftParam;
+  const openStatus = resubmitId ? "Information Requested" : "Draft";
+  const opened = openId
+    ? requisitions.find((item) => item.id === openId && item.status === openStatus)
     : undefined;
-  const wasResubmitted = Boolean(submitted && resubmitId);
 
-  if (resubmitId && !returned && !submitted) {
-    return <Navigate to="/my-requisitions" replace />;
+  if (openId && !opened && !done) {
+    return isLoading ? (
+      <div className="min-h-screen bg-surface">
+        <ApplicantHeader active="apply" />
+        <p className="mt-16 text-center text-sm text-text-muted">Loading your requisition…</p>
+      </div>
+    ) : (
+      <Navigate to="/my-requisitions" replace />
+    );
   }
 
-  function handleSubmit(requisition: Requisition) {
-    if (returned) {
-      resubmitRequisition(returned.id, requisition);
-    } else {
-      addRequisition(requisition);
-    }
+  const existing: ExistingApplication | undefined = opened
+    ? { id: opened.id, status: openStatus }
+    : sessionDraftId
+      ? { id: sessionDraftId, status: "Draft" }
+      : undefined;
 
-    // Per FRD §6, a Departmental/Official
-    // requisition from a Student/Teacher/Officer must clear the
-    // applicant's Department/Office Head before the Transport Office
-    // ever sees it (RequisitionForm.tsx already sets the requisition's
-    // initial status to "Pending Recommendation" for that case, and
-    // notifies the matching DepartmentHead separately). Only ping
-    // Transport In Charge here when the requisition actually lands
-    // directly in their queue — i.e. no recommendation was required.
-    // Once a DepartmentHead recommends it, RecommenderRequisitionDetailPage
-    // is what notifies Transport In Charge, not this page.
-    if (requisition.status === "Pending on Transport Office") {
-      const recipients = findTransportInCharge(users);
-      for (const notification of buildRequisitionNotifications(recipients, {
-        requisition,
-        type: "New Requisition",
-        message: `${requisition.requesterName} ${returned ? "resubmitted a corrected" : "submitted a"} ${requisition.requisitionType.toLowerCase()} requisition (${requisition.trips.length} trip${requisition.trips.length === 1 ? "" : "s"})`,
-      })) {
-        addNotification(notification);
-      }
-    }
-
-    setSubmitted(requisition);
+  async function handleSave({ mode, input, file }: ApplicationRequest) {
+    const requisition = await saveApplication({
+      mode,
+      input,
+      file,
+      existing,
+      onDraftSaved: setSessionDraftId,
+    });
+    await invalidate();
+    setDone({
+      requisition,
+      outcome: mode === "draft" ? "draft" : resubmitId ? "resubmitted" : "submitted",
+    });
   }
 
   return (
@@ -86,30 +79,40 @@ export default function ApplyRequisitionPage() {
       <ApplicantHeader active="apply" />
 
       <main className="mx-auto max-w-3xl px-4 py-10">
-        {submitted ? (
+        {done ? (
           <div className="rounded-lg border border-border bg-white p-8 text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-bg">
               <span className="text-2xl text-success">✓</span>
             </div>
 
             <h2 className="mt-4 text-xl font-semibold text-text">
-              {wasResubmitted ? "Requisition resubmitted" : "Requisition submitted"}
+              {done.outcome === "draft"
+                ? "Draft saved"
+                : done.outcome === "resubmitted"
+                  ? "Requisition resubmitted"
+                  : "Requisition submitted"}
             </h2>
 
             <p className="mt-2 text-sm text-text-muted">
-              Reference ID: <span className="font-medium text-text">{submitted.id}</span>
+              Reference ID: <span className="font-medium text-text">{done.requisition.id}</span>
             </p>
 
             <p className="mt-1 text-sm text-text-muted">
-              The transport office has been notified and will review your request. You'll be
-              contacted using the phone number you provided once a decision is made.
+              {done.outcome === "draft"
+                ? "Your draft is saved. Continue it from My Requisitions whenever you are ready."
+                : done.requisition.status === "Pending Recommendation"
+                  ? "It has been sent to your Department/Office Head for recommendation. You'll be contacted using the phone number you provided once a decision is made."
+                  : "The transport office has been notified and will review your request. You'll be contacted using the phone number you provided once a decision is made."}
             </p>
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              {wasResubmitted ? null : (
+              {openId ? null : (
                 <button
                   type="button"
-                  onClick={() => setSubmitted(null)}
+                  onClick={() => {
+                    setDone(null);
+                    setSessionDraftId(null);
+                  }}
                   className={buttonClass("primary")}
                 >
                   Submit another requisition
@@ -126,9 +129,9 @@ export default function ApplyRequisitionPage() {
           </div>
         ) : (
           <RequisitionForm
-            key={returned?.id ?? "new"}
-            initial={returned}
-            onSubmit={handleSubmit}
+            key={opened?.id ?? "new"}
+            {...(opened ? { initial: opened } : {})}
+            onSave={handleSave}
             onCancel={() => window.history.back()}
           />
         )}

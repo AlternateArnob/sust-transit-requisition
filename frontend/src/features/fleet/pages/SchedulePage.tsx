@@ -2,21 +2,14 @@ import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
-import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
-import useOffDays from "@/features/fleet/hooks/useOffDays";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
+import useScheduleLookup from "@/features/fleet/hooks/useScheduleLookup";
+import { errorMessage } from "@/shared/api/client";
 
-import {
-  getWeekdayFromDate,
-  getOffDayForVehicleOnDate,
-  getStudentTransportTimeForDate,
-  formatTimeDisplay,
-  todayString,
-} from "@/features/fleet/utils/scheduleUtils";
+import { formatTimeDisplay, todayString } from "@/features/fleet/utils/scheduleUtils";
 import PageTitle from "@/shared/ui/PageTitle";
 import {
   EMPTY_STATE_CLASS,
+  ERROR_BANNER_CLASS,
   FULL_WIDTH_INPUT_CLASS,
   FULL_WIDTH_SELECT_CLASS,
 } from "@/shared/ui/formStyles";
@@ -26,10 +19,6 @@ type LookupMode = "vehicle" | "driver";
 export default function SchedulePage() {
   const { vehicles } = useVehicles();
   const { drivers } = useDrivers();
-  const { schedules } = useTransportSchedule();
-  const { offDays } = useOffDays();
-  const { allocations } = useAllocations();
-  const { requisitions } = useRequisitions();
 
   const [mode, setMode] = useState<LookupMode>("vehicle");
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
@@ -45,32 +34,21 @@ export default function SchedulePage() {
 
   const targetVehicle = vehicles.find((vehicle) => vehicle.id === targetVehicleId);
 
-  const weekday = date ? getWeekdayFromDate(date) : undefined;
+  // The server works out the off-day, the student-transport hour and the trips of that date.
+  const lookup = useScheduleLookup(date);
+  const weekday = lookup.data?.weekday;
+  const row = lookup.data?.data.find((item) => item.vehicleId === targetVehicleId);
 
-  const offDay =
-    targetVehicleId && date ? getOffDayForVehicleOnDate(targetVehicleId, date, offDays) : undefined;
-
-  const studentTransportTime =
-    targetVehicleId && date
-      ? getStudentTransportTimeForDate(targetVehicleId, date, schedules)
-      : undefined;
+  const offDay = row?.offDayInfo;
+  const studentTransportTime = row?.studentTransportFreeAfter;
 
   const assignedDriver = targetVehicle?.permanentDriverId
     ? drivers.find((member) => member.id === targetVehicle.permanentDriverId)
     : undefined;
 
-  const dayAllocations =
-    targetVehicleId && date
-      ? allocations
-          .filter(
-            (allocation) => allocation.vehicleId === targetVehicleId && allocation.date === date,
-          )
-          .sort((a, b) => a.startTime.localeCompare(b.startTime))
-      : [];
-
-  function getRequisitionPurpose(requisitionId: string) {
-    return requisitions.find((item) => item.id === requisitionId)?.purpose ?? "Unknown requisition";
-  }
+  const dayAllocations = [...(row?.allocations ?? [])].sort((a, b) =>
+    a.startTime.localeCompare(b.startTime),
+  );
 
   function formatDate(dateString: string) {
     return new Date(`${dateString}T00:00:00`).toLocaleDateString(undefined, {
@@ -178,6 +156,8 @@ export default function SchedulePage() {
           </div>
         </div>
       </div>
+
+      {lookup.error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(lookup.error)}</p> : null}
 
       {/* Empty state: driver picked but no vehicle assigned */}
       {mode === "driver" && selectedDriver && !selectedDriver.permanentVehicleId && (
@@ -295,16 +275,14 @@ export default function SchedulePage() {
                 <ul className="space-y-2">
                   {dayAllocations.map((allocation) => (
                     <li
-                      key={allocation.id}
+                      key={allocation.tripId}
                       className="rounded-md border border-border bg-white px-4 py-3"
                     >
                       <p className="text-sm font-medium text-text">
                         {formatTimeDisplay(allocation.startTime)}–
                         {formatTimeDisplay(allocation.endTime)}
                       </p>
-                      <p className="mt-0.5 text-sm text-text-muted">
-                        {getRequisitionPurpose(allocation.requisitionId)}
-                      </p>
+                      <p className="mt-0.5 text-sm text-text-muted">{allocation.purpose}</p>
                     </li>
                   ))}
                 </ul>

@@ -1,10 +1,7 @@
 import { useState } from "react";
 
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
-import {
-  describeAllocations,
-  getAllocationsBlockedByUnavailability,
-} from "@/features/fleet/utils/allocationGuards";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { VehicleInput } from "@/shared/api/vehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 
 import {
@@ -18,7 +15,8 @@ import { buttonClass } from "@/shared/ui/buttonStyles";
 
 interface VehicleFormProps {
   vehicle?: Vehicle;
-  onSubmit: (vehicle: Vehicle) => void;
+  /** Rejects with the server's error (duplicate registration, stranded allocations, ...). */
+  onSubmit: (input: VehicleInput) => Promise<unknown>;
   onCancel: () => void;
 }
 
@@ -32,7 +30,6 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
   const isEditing = Boolean(vehicle);
 
   const { drivers } = useDrivers();
-  const { allocations } = useAllocations();
 
   /*
    * Only show:
@@ -88,7 +85,9 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
     return Object.keys(newErrors).length === 0;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setSubmitError("");
@@ -97,43 +96,19 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
       return;
     }
 
-    const becomesUnavailable = operationalStatus !== "Active" || !availableForRequisition;
-
-    if (vehicle && becomesUnavailable) {
-      const stranded = getAllocationsBlockedByUnavailability(vehicle.id, allocations);
-
-      if (stranded.length > 0) {
-        setSubmitError(
-          `Cannot make this vehicle unavailable — it already has ${stranded.length} upcoming allocation(s): ${describeAllocations(stranded)}. Reassign or remove those allocations first.`,
-        );
-        return;
-      }
-    }
-
-    const vehicleData: Vehicle = {
-      id: vehicle?.id ?? crypto.randomUUID(),
-
-      registrationNumber: registrationNumber.trim().toUpperCase(),
-
-      category,
-
-      fuelType: fuelType.trim() || undefined,
-
-      operationalStatus,
-
-      permanentDriverId: permanentDriverId || undefined,
-
-      availableForRequisition,
-    };
-
+    setBusy(true);
     try {
-      onSubmit(vehicleData);
+      await onSubmit({
+        registrationNumber: registrationNumber.trim().toUpperCase(),
+        category,
+        fuelType: fuelType.trim() || null,
+        operationalStatus,
+        availableForRequisition,
+        permanentDriverId: permanentDriverId || null,
+      });
     } catch (error) {
-      if (error instanceof Error) {
-        setSubmitError(error.message);
-      } else {
-        setSubmitError("Something went wrong. Please try again.");
-      }
+      setSubmitError(Object.values(fieldErrors(error))[0] ?? errorMessage(error));
+      setBusy(false);
     }
   }
 
@@ -396,8 +371,8 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          {isEditing ? "Save Changes" : "Add Vehicle"}
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Saving…" : isEditing ? "Save Changes" : "Add Vehicle"}
         </button>
       </div>
     </form>

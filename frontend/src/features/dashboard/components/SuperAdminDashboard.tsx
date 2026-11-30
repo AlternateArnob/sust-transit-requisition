@@ -4,7 +4,8 @@ import { ADMIN_ROLES, type AdminRole } from "@/shared/utils/permissions";
 import DashboardHeader from "./DashboardHeader";
 
 export default function SuperAdminDashboard() {
-  const { users } = useUsers();
+  // Until the dashboard step (23.10) the counts come from the first 100 accounts.
+  const { users } = useUsers({ pageSize: 100 });
 
   const transportOfficeUsers = users.filter((user) => ADMIN_ROLES.includes(user.role as AdminRole));
 
@@ -12,7 +13,7 @@ export default function SuperAdminDashboard() {
     return transportOfficeUsers.filter((user) => user.role === role).length;
   }
 
-  const deactivatedCount = transportOfficeUsers.filter((user) => user.isActive === false).length;
+  const deactivatedCount = transportOfficeUsers.filter((user) => !user.isActive).length;
 
   return (
     <div className="space-y-6">

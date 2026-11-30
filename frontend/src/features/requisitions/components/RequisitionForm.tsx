@@ -16,28 +16,36 @@ import {
 } from "@/features/requisitions/components/application/formTheme";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
-import useUsers from "@/features/users/hooks/useUsers";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import { generateApplicationNumber } from "@/features/requisitions/utils/requisitionUtils";
-import { requiresRecommendation } from "@/features/auth/utils/authUtils";
+import { useNextApplicationNumber } from "@/features/requisitions/hooks/useMyRequisitions";
 import {
-  buildRequisitionNotifications,
-  findDepartmentHeadsForRequisition,
-} from "@/features/notifications/utils/notificationUtils";
+  applicationErrors,
+  buildRequisitionInput,
+} from "@/features/requisitions/utils/applicationPayload";
+import { requiresRecommendation } from "@/features/auth/utils/authUtils";
+import type { RequisitionInput, SaveMode } from "@/shared/api/requisitions";
 import { isWithinHoldWindow } from "@/shared/utils/validators";
 
-import type { Requisition, RequisitionType, Trip, TripDraft } from "@/types";
+import type { Requisition, RequisitionType, TripDraft } from "@/types";
 import { createEmptyTripDraft, tripToDraft } from "@/types";
-import { isValidRoute, parseRoute } from "@/features/requisitions/utils/routeUtils";
+import { isValidRoute } from "@/features/requisitions/utils/routeUtils";
+
+export interface ApplicationRequest {
+  mode: SaveMode;
+  input: RequisitionInput;
+  /** A document chosen in this session, to upload; absent when there is none or it is unchanged. */
+  file?: File | undefined;
+}
 
 interface RequisitionFormProps {
-  onSubmit: (requisition: Requisition) => void;
+  /**
+   * Sends the application. It must reject with the API's error when the server refuses it, so the
+   * form can show the message next to the fields it belongs to.
+   */
+  onSave: (request: ApplicationRequest) => Promise<void>;
   onCancel: () => void;
   /**
-   * A requisition sent back for correction. When set the form is
-   * pre-filled with its data, keeps its application number, and submits
-   * as a resubmission instead of a new application.
+   * A requisition to continue: a draft, or one sent back for correction. When set the form is
+   * pre-filled with its data and keeps its application number.
    */
   initial?: Requisition;
 }
@@ -45,28 +53,19 @@ interface RequisitionFormProps {
 /**
  * Single-page applicant requisition form.
  *
- * All sections (requester, transport user, journey, details) are shown
- * together on one page — like the paper form it replaces — rather than
- * gated behind a multi-step wizard. Validation runs across every section
- * at once when the applicant submits or saves a draft, and any errors are
- * shown inline next to the relevant field plus summarised at the top.
- *
- * The legacy "paper form vs flexible multi-trip" branching from the
- * previous implementation is intentionally removed; that path was the
- * admin-only prototype and does not model this user journey.
+ * All sections (requester, transport user, journey, details) are shown together on one page, like
+ * the paper form it replaces. The form only collects what the person types and builds the API body
+ * (`buildRequisitionInput`); the server decides the status, the route text and the application
+ * number, and checks every rule again. The checks below only save a round trip: a refusal from the
+ * server is shown next to the same fields.
  */
-export default function RequisitionForm({ onSubmit, onCancel, initial }: RequisitionFormProps) {
-  const isResubmit = Boolean(initial);
+export default function RequisitionForm({ onSave, onCancel, initial }: RequisitionFormProps) {
+  const isResubmit = initial?.status === "Information Requested";
   const { currentUser } = useAuth();
-  const { addNotification } = useNotifications();
-  const { users } = useUsers();
-  const { requisitions: existingRequisitions } = useRequisitions();
 
-  // Shown in the form header and used as the requisition's id on submit.
-  // Computed once on mount so it doesn't change while the form is open.
-  const [applicationNumber] = useState(
-    () => initial?.id ?? generateApplicationNumber(existingRequisitions.map((item) => item.id)),
-  );
+  // The header shows the number the server will probably assign; the saved application has the real one.
+  const previewNumber = useNextApplicationNumber(!initial);
+  const applicationNumber = initial?.id ?? previewNumber ?? "…";
 
   const [sameAsRequester, setSameAsRequester] = useState(true);
   const [transportUser, setTransportUser] = useState<TransportUserDraft>({
@@ -87,13 +86,9 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
   );
 
   /**
-   * "Personal" requisitions are always exactly one trip. When the
-   * applicant switches into Personal from Departmental/Official (which
-   * may have accumulated several trips), collapse back down to the first
-   * one rather than silently dropping the type check that used to
-   * enforce this. Switching the other way keeps whatever trips already
-   * exist — Departmental/Official starts from at least one and the
-   * applicant can add more.
+   * "Personal" requisitions are always exactly one trip. When the applicant switches into Personal
+   * from Departmental/Official (which may have accumulated several trips), collapse back down to
+   * the first one. Switching the other way keeps whatever trips already exist.
    */
   function handleRequisitionTypeChange(next: RequisitionType) {
     setRequisitionType(next);
@@ -104,18 +99,18 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
 
   const [details, setDetails] = useState<DetailsDraft>({
     reason: initial?.purpose ?? "",
-    supportingDocumentName: initial?.supportingDocumentName ?? "",
-    supportingDocumentDataUrl: initial?.supportingDocumentDataUrl,
+    existingName: initial?.supportingDocumentName,
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // What the server said that belongs to no single field (e.g. "Complete your profile first").
+  const [formError, setFormError] = useState<string | undefined>();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // Replaces the old "reproduce a paper signature" block. The
-  // applicant already provided a signature once, in Profile Setup; this
-  // is a plain digital confirmation, not a re-enactment of it.
+  // A plain digital confirmation; the applicant's signature was given once, in Profile Setup.
   const [declarationConfirmed, setDeclarationConfirmed] = useState(false);
 
   const requester = currentUser;
+  // Only picks the button label; the server routes the application.
   const requiresRecommender = useMemo(
     () => requiresRecommendation(requester?.applicantProfile, requisitionType, requester?.role),
     [requester?.applicantProfile, requester?.role, requisitionType],
@@ -160,8 +155,7 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
           "Enter the route with at least two stops, separated by ->  (e.g. Campus -> Amborkhana -> Campus).";
       }
 
-      // The 3-hour vehicle-hold limit is a hard block, not a
-      // dismissible warning.
+      // The 3-hour vehicle-hold limit is a hard block, not a dismissible warning.
       if (trip.startTime && trip.endTime && !isWithinHoldWindow(trip.startTime, trip.endTime)) {
         next[`holdLimit-${trip.id}`] = "This trip exceeds the 3-hour vehicle-hold limit.";
       }
@@ -171,9 +165,7 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
       next.reason = "Reason for requisition is required.";
     }
 
-    // Required before submit (checked here, in validateAll(),
-    // which handleSaveDraft() never calls — so saving a draft still
-    // doesn't require it, only a full submit does).
+    // Only a full submit needs the declaration; saving a draft never calls validateAll().
     if (!declarationConfirmed) {
       next.declaration = "You must confirm the declaration before submitting.";
     }
@@ -181,125 +173,41 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
     return next;
   }
 
-  function buildTrip(draft: TripDraft): Trip {
-    const destination = draft.destination.trim();
-    const stoppageSequence = isPersonal
-      ? ["Campus", destination, "Campus"]
-      : parseRoute(draft.routeText);
-    const route = isPersonal
-      ? `Campus to ${destination} and Return to Campus`
-      : stoppageSequence.join(" → ");
-
-    return {
-      id: draft.id,
-      date: draft.date,
-      startTime: draft.startTime,
-      endTime: draft.endTime,
-      vehicleCategory: draft.vehicleCategory,
-      route,
-      stoppageSequence,
-      // The single route box replaced the separate passenger-groups
-      // list; the field stays on Trip so older requisitions and the
-      // confirmation slip keep working.
-      passengerGroups: [],
-      status: "Pending",
-    };
-  }
-
-  function buildRequisition(status: Requisition["status"]): Requisition {
-    const builtTrips = status === "Draft" ? [] : trips.map(buildTrip);
-    const departmentOrOffice = requester!.department ?? requester!.office ?? "";
-    const contactNumber = requester!.mobile ?? transportUser.mobile;
-    const firstTripDate = trips[0]?.date ?? "";
-    const hasSupportingDocument = Boolean(details.supportingDocumentDataUrl);
-
-    return {
-      id: applicationNumber,
-      requesterId: requester!.id,
-      requesterName:
-        requester!.fullName?.trim() || transportUser.fullName.trim() || requester!.email,
-      // Needed for mileage eligibility (FRD §23 scopes it to
-      // Teacher/Officer personal-use, not every "Personal" requisition).
-      applicantProfile: requester!.applicantProfile,
-      department: departmentOrOffice.trim() || undefined,
-      contactNumber: contactNumber?.trim() || undefined,
-      requisitionType,
-      purpose: details.reason.trim(),
-      startDate: firstTripDate,
-      endDate: firstTripDate,
-      scheduleType: "Single",
-      status,
-      createdAt: initial?.createdAt ?? new Date().toISOString(),
-      trips: builtTrips,
-      ...(hasSupportingDocument
-        ? {
-            supportingDocumentName: details.supportingDocumentName,
-            supportingDocumentDataUrl: details.supportingDocumentDataUrl,
-          }
-        : isResubmit
-          ? {
-              supportingDocumentName: undefined,
-              supportingDocumentDataUrl: undefined,
-            }
-          : {}),
-    };
-  }
-
-  function handleSaveDraft() {
+  async function send(mode: SaveMode) {
     setIsSubmitting(true);
+    setFormError(undefined);
     try {
-      const draft = buildRequisition("Draft");
-      // ApplyRequisitionPage.onSubmit already calls
-      // addRequisition(...) once persistence is handed to it below; this
-      // component only builds the object now. Calling addRequisition
-      // here too was writing every save (draft or full submit) into
-      // storage twice.
-      onSubmit(draft);
+      await onSave({
+        mode,
+        input: buildRequisitionInput({
+          requisitionType,
+          purpose: details.reason,
+          declarationConfirmed,
+          sameAsRequester,
+          transportUser,
+          trips,
+        }),
+        file: details.file,
+      });
+    } catch (error) {
+      const shown = applicationErrors(error, trips);
+      setErrors(shown.fields);
+      setFormError(shown.banner);
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  function handleSaveDraft() {
+    setErrors({});
+    void send("draft");
   }
 
   function handleSubmit() {
     const next = validateAll();
     setErrors(next);
     if (Object.keys(next).length > 0) return;
-
-    setIsSubmitting(true);
-    try {
-      // A requisition the Department/Office Head already recommended goes
-      // straight back to the Transport Office after correction; anything
-      // else follows the normal routing for its type.
-      const alreadyRecommended = Boolean(initial?.recommenderId);
-      const routeToRecommender = requiresRecommender && !alreadyRecommended;
-      const finalStatus = routeToRecommender
-        ? "Pending Recommendation"
-        : "Pending on Transport Office";
-
-      const requisition = buildRequisition(finalStatus);
-      // See the comment in handleSaveDraft above; persistence
-      // happens once, in ApplyRequisitionPage's onSubmit.
-      onSubmit(requisition);
-
-      // When the recommender workflow applies, notify every DepartmentHead
-      // whose head-of-department / head-of-office matches this
-      // requisition's department. The Admin notification is dispatched in
-      // ApplyRequisitionPage after the requisition is added; here we only
-      // handle the recommender audience, and each is stamped with that
-      // user's id so useNotifications can filter per-recipient.
-      if (routeToRecommender) {
-        const heads = findDepartmentHeadsForRequisition(requisition, users);
-        for (const notification of buildRequisitionNotifications(heads, {
-          requisition,
-          type: "New Requisition",
-          message: `${requisition.requesterName} ${isResubmit ? "resubmitted a corrected" : "submitted an"} official requisition (${requisition.requisitionType.toLowerCase()}) awaiting your recommendation.`,
-        })) {
-          addNotification(notification);
-        }
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+    void send("submit");
   }
 
   const errorCount = Object.keys(errors).length;
@@ -328,6 +236,15 @@ export default function RequisitionForm({ onSubmit, onCancel, initial }: Requisi
                 initial.trips[0]?.rejectionRemarks ??
                 "No note was added. Please review your application and resubmit."}
             </p>
+          </div>
+        ) : null}
+
+        {formError ? (
+          <div
+            role="alert"
+            className="rounded-md border border-form-seal/30 bg-form-seal/5 px-4 py-3 text-sm text-form-seal"
+          >
+            {formError}
           </div>
         ) : null}
 

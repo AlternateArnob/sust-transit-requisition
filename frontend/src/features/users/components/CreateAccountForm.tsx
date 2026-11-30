@@ -1,18 +1,18 @@
 import { useState } from "react";
 
-import { hashPassword, MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordUtils";
+import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { CreateUserInput } from "@/shared/api/users";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { ADMIN_ROLES, type AdminRole } from "@/shared/utils/permissions";
-import type { UserAccount } from "@/types";
 import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
 
 export default function CreateAccountForm({
-  existingEmails,
   onSubmit,
   onCancel,
 }: {
-  existingEmails: string[];
-  onSubmit: (user: UserAccount) => void;
+  /** Rejects with the server's error (duplicate email, weak password, ...). */
+  onSubmit: (input: CreateUserInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const [fullName, setFullName] = useState("");
@@ -20,8 +20,9 @@ export default function CreateAccountForm({
   const [role, setRole] = useState<AdminRole>("TransportInCharge");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
@@ -33,30 +34,19 @@ export default function CreateAccountForm({
       return;
     }
 
-    if (existingEmails.includes(trimmedEmail)) {
-      setError("An account with this email already exists.");
-      return;
-    }
-
     if (password.length < MIN_PASSWORD_LENGTH) {
       setError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
       return;
     }
 
-    // Appointed internally by a Super Admin (FRD §2) — skips the OTP
-    // flow entirely, unlike applicant self-registration. isActive
-    // defaults true (see useUsers.ts's migration for why it's optional
-    // at the type level rather than always-present here explicitly).
-    onSubmit({
-      id: crypto.randomUUID(),
-      email: trimmedEmail,
-      role,
-      fullName: trimmedName,
-      passwordHash: hashPassword(password),
-      isVerified: true,
-      isActive: true,
-      createdAt: new Date().toISOString(),
-    });
+    setBusy(true);
+    try {
+      await onSubmit({ fullName: trimmedName, email: trimmedEmail, role, password });
+    } catch (caught) {
+      const fields = fieldErrors(caught);
+      setError(Object.values(fields)[0] ?? errorMessage(caught));
+      setBusy(false);
+    }
   }
 
   return (
@@ -115,8 +105,8 @@ export default function CreateAccountForm({
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          Create Account
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Creating…" : "Create Account"}
         </button>
       </div>
     </form>

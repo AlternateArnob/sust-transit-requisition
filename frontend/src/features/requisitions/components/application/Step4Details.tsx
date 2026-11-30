@@ -4,26 +4,29 @@ import { ERROR_TEXT, FIELD_LABEL, FIELD_TEXTAREA, HELPER_TEXT } from "./formThem
 
 export interface DetailsDraft {
   reason: string;
-  supportingDocumentName: string;
-  supportingDocumentDataUrl?: string;
+  /** A document chosen in this session; it is uploaded when the application is saved. */
+  file?: File | undefined;
+  /** The name of the document already on the server (a draft or returned requisition). */
+  existingName?: string | undefined;
 }
 
 interface Step4DetailsProps {
   value: DetailsDraft;
   onChange: (next: DetailsDraft) => void;
-  errors?: Partial<Record<keyof DetailsDraft, string>>;
+  errors?: { reason?: string | undefined };
 }
 
-const ACCEPT = "application/pdf,image/png,image/jpeg,image/jpg";
+const ACCEPT = "application/pdf,image/png,image/jpeg";
+const MAX_DOCUMENT_BYTES = 5 * 1024 * 1024;
 
 /**
- * Reason for requisition (free text) plus an optional supporting
- * document. The document is read through FileReader.readAsDataURL so it can
- * be persisted alongside the requisition in localStorage.
+ * Reason for requisition (free text) plus an optional supporting document. The chosen file is
+ * kept as a `File`; the page uploads it once the application exists on the server.
  */
 export default function Step4Details({ value, onChange, errors = {} }: Step4DetailsProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState<string | undefined>();
+  const shownName = value.file?.name ?? value.existingName;
 
   function handleField<K extends keyof DetailsDraft>(field: K, nextValue: DetailsDraft[K]) {
     onChange({ ...value, [field]: nextValue });
@@ -31,37 +34,19 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
 
   function handleFile(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    event.target.value = "";
     if (!file) return;
-    if (file.size > 2 * 1024 * 1024) {
-      setReadError("File must be 2 MB or smaller.");
-      event.target.value = "";
+    if (file.size > MAX_DOCUMENT_BYTES) {
+      setReadError("File must be 5 MB or smaller.");
       return;
     }
     setReadError(undefined);
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        onChange({
-          ...value,
-          supportingDocumentName: file.name,
-          supportingDocumentDataUrl: reader.result,
-        });
-      }
-    };
-    reader.onerror = () => {
-      setReadError("Could not read the file. Try a different one.");
-    };
-    reader.readAsDataURL(file);
-    event.target.value = "";
+    onChange({ ...value, file });
   }
 
+  /** Drops a file chosen in this session; the document already on the server stays. */
   function handleRemove() {
-    onChange({
-      ...value,
-      supportingDocumentName: "",
-      supportingDocumentDataUrl: undefined,
-    });
-    if (inputRef.current) inputRef.current.value = "";
+    onChange({ ...value, file: undefined });
     setReadError(undefined);
   }
 
@@ -85,13 +70,13 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-form-dashed bg-form-band px-4 py-3">
           <span
             className={`min-w-0 flex-1 truncate text-sm ${
-              value.supportingDocumentDataUrl ? "text-form-ink" : "text-form-placeholder"
+              shownName ? "text-form-ink" : "text-form-placeholder"
             }`}
           >
-            {value.supportingDocumentDataUrl ? value.supportingDocumentName : "No file chosen"}
+            {shownName ?? "No file chosen"}
           </span>
 
-          {value.supportingDocumentDataUrl ? (
+          {value.file ? (
             <button
               type="button"
               onClick={handleRemove}
@@ -106,7 +91,7 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
             onClick={() => inputRef.current?.click()}
             className="h-9 rounded-md border border-form-rule bg-white px-4 text-sm font-medium text-form-ink hover:bg-form-field"
           >
-            {value.supportingDocumentDataUrl ? "Replace" : "Browse"}
+            {shownName ? "Replace" : "Browse"}
           </button>
         </div>
 
@@ -118,13 +103,9 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
           className="hidden"
         />
 
-        <p className={HELPER_TEXT}>Accepted formats: PDF, PNG, JPG (max 2 MB).</p>
+        <p className={HELPER_TEXT}>Accepted formats: PDF, PNG, JPG (max 5 MB).</p>
 
         {readError ? <p className={ERROR_TEXT}>{readError}</p> : null}
-
-        {errors.supportingDocumentName ? (
-          <p className={ERROR_TEXT}>{errors.supportingDocumentName}</p>
-        ) : null}
       </div>
     </section>
   );

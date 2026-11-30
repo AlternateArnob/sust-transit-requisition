@@ -14,18 +14,12 @@ interface RecommenderActionsProps {
    */
   status: string;
   recommenderName: string;
-  /**
-   * Returns true if the action is reachable for the current recommender.
-   * The default implementation only blocks when there is no signed-in
-   * recommender; tighter scoping (e.g. department match) is the caller's
-   * responsibility.
-   */
-  isAssigned?: boolean;
   isSubmitting?: boolean;
   /** `message` is the optional note forwarded to the Transport Office. */
   onRecommend: (message: string) => void;
   onReject: (reason: RejectionReason, remarks: string) => void;
-  onSendBack: (reason: RejectionReason, remarks: string) => void;
+  /** The server asks a Department Head for a note only; there is no reason on a send-back. */
+  onSendBack: (remarks: string) => void;
 }
 
 type DialogKind = "reject" | "send-back" | null;
@@ -46,7 +40,6 @@ function statusNotice(status: string): string {
 export default function RecommenderActions({
   status,
   recommenderName,
-  isAssigned = true,
   isSubmitting,
   onRecommend,
   onReject,
@@ -79,7 +72,7 @@ export default function RecommenderActions({
     if (dialog === "reject") {
       onReject(reason, remarks.trim());
     } else {
-      onSendBack(reason, remarks.trim());
+      onSendBack(remarks.trim());
     }
     closeDialog();
   }
@@ -99,21 +92,12 @@ export default function RecommenderActions({
     );
   }
 
-  if (!isAssigned) {
-    return (
-      <div className="rounded-md border border-form-warn-border bg-form-warn-bg p-4 text-sm text-form-warn-text">
-        You are signed in as a recommender but you are not assigned to the applicant&apos;s
-        department. Contact the administrator if this looks wrong.
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-3 rounded-md border border-border bg-surface p-4">
       <div>
         <p className="text-sm font-semibold text-text">Your decision</p>
         <p className="text-xs text-text-muted">
-          Acting as {recommenderName || "Recommender"}. A reason is required for reject and
+          Acting as {recommenderName || "Recommender"}. A remark is required for reject and
           send-back.
         </p>
       </div>
@@ -153,20 +137,22 @@ export default function RecommenderActions({
           <div className="space-y-3">
             <p className="text-sm text-text-muted">{dialogIntro}</p>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-text">Reason</label>
-              <select
-                value={reason}
-                onChange={(event) => setReason(event.target.value as RejectionReason)}
-                className={FULL_WIDTH_SELECT_CLASS}
-              >
-                {REJECTION_REASONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {dialog === "reject" ? (
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-text">Reason</label>
+                <select
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value as RejectionReason)}
+                  className={FULL_WIDTH_SELECT_CLASS}
+                >
+                  {REJECTION_REASONS.map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-text">Remarks</label>

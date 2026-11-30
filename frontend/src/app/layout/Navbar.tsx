@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
+import { useRecommendationsCount } from "@/features/requisitions/hooks/useRecommender";
 
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import SustLogo from "@/shared/ui/SustLogo";
@@ -14,7 +14,7 @@ interface NavbarProps {
 
 function Navbar({ title }: NavbarProps) {
   const { currentUser } = useAuth();
-  const { recommendationsCount } = useNotifications();
+  const recommendationsCount = useRecommendationsCount();
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);

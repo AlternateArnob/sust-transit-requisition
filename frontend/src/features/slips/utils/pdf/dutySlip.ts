@@ -29,14 +29,14 @@ export function generateDutySlipPdf(
 
   const rows = trips.map(({ trip, allocation }) => {
     const vehicle = vehicles.find((item) => item.id === allocation.vehicleId);
-    const reportingLocation = trip.stoppageSequence[0] ?? "Campus";
+    const reportingLocation = trip.stoppageSequence?.[0] ?? "Campus";
 
     return [
       trip.date,
       reportingLocation,
       trip.startTime,
       vehicle ? `${vehicle.registrationNumber}\n${vehicle.category}` : "—",
-      trip.stoppageSequence.join(" -> ") || trip.route,
+      (trip.stoppageSequence ?? []).join(" -> ") || trip.route,
     ];
   });
 

@@ -7,14 +7,26 @@ import Modal from "@/shared/ui/Modal";
 import DriverForm from "@/features/fleet/components/DriverForm";
 
 import type { Driver } from "@/types";
+import type { DriverInput } from "@/shared/api/drivers";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
-import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { ERROR_BANNER_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { errorMessage } from "@/shared/api/client";
 
 export default function DriverPage() {
   const { drivers, addDriver, updateDriver, deactivateDriver, activateDriver, deleteDriver } =
     useDrivers();
-  const { vehicles, updateVehicle } = useVehicles();
+  const { vehicles } = useVehicles();
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null);
+    try {
+      await action();
+    } catch (error) {
+      setActionError(errorMessage(error));
+    }
+  }
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -40,55 +52,30 @@ export default function DriverPage() {
     return vehicle?.registrationNumber ?? "Unassigned";
   }
 
-  function unassignVehicleIfNeeded(member: Driver) {
-    if (!member.permanentVehicleId) {
-      return;
-    }
-
-    const vehicle = vehicles.find((item) => item.id === member.permanentVehicleId);
-
-    if (vehicle && vehicle.permanentDriverId === member.id) {
-      updateVehicle({ ...vehicle, permanentDriverId: undefined });
-    }
-  }
-
   function handleDeactivate(member: Driver) {
     const confirmed = window.confirm(`Are you sure you want to deactivate ${member.name}?`);
 
-    if (!confirmed) {
-      return;
-    }
-
-    unassignVehicleIfNeeded(member);
-    deactivateDriver(member.id);
+    if (confirmed) void run(() => deactivateDriver(member.id));
   }
 
   function handleActivate(member: Driver) {
-    activateDriver(member.id);
+    void run(() => activateDriver(member.id));
   }
 
   function handleDelete(member: Driver) {
     const confirmed = window.confirm(`Permanently delete ${member.name}? This cannot be undone.`);
 
-    if (!confirmed) {
-      return;
-    }
-
-    unassignVehicleIfNeeded(member);
-    deleteDriver(member.id);
+    if (confirmed) void run(() => deleteDriver(member.id));
   }
 
-  function handleDriverSubmit(member: Driver) {
-    const existingMember = drivers.find((item) => item.id === member.id);
-
-    if (!existingMember) {
-      addDriver(member);
+  async function handleDriverSubmit(input: DriverInput) {
+    if (editingDriver) {
+      await updateDriver(editingDriver.id, input);
+      setEditingDriver(null);
+    } else {
+      await addDriver(input);
       setIsAddModalOpen(false);
-      return;
     }
-
-    updateDriver(member);
-    setEditingDriver(null);
   }
 
   return (
@@ -107,6 +94,8 @@ export default function DriverPage() {
           + Add Driver
         </button>
       </div>
+
+      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
 
       <div className="flex flex-col gap-3 rounded-lg border border-border bg-white shadow-sm p-4 md:flex-row">
         <input

@@ -2,59 +2,57 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useUsers from "@/features/users/hooks/useUsers";
+import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { saveProfile } from "@/shared/api/profile";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
 import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
 
 /**
- * Self-service profile editing for Transport
- * Office accounts. There was previously no equivalent of this on the
- * admin side at all (the applicant side already has one) — built as
- * its own page rather than a modal since editing your own account is a
- * destination, not an inline action, matching the plan's stated
- * preference.
+ * Self-service profile editing for Transport Office and Super Admin accounts: name and mobile.
+ * The email is the login and cannot be changed here.
  */
 export default function ProfilePage() {
-  const { currentUser } = useAuth();
-  const { update, findByEmail } = useUsers();
+  const { currentUser, reloadUser } = useAuth();
 
   const [fullName, setFullName] = useState(currentUser?.fullName ?? "");
-  const [email, setEmail] = useState(currentUser?.email ?? "");
   const [mobile, setMobile] = useState(currentUser?.mobile ?? "");
+  const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   if (!currentUser) {
     return null;
   }
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    setErrors({});
     setSaved(false);
 
-    const trimmedName = fullName.trim();
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedMobile = mobile.trim();
-
-    if (!trimmedName || !trimmedEmail) {
-      setError("Name and email are required.");
+    const local: Record<string, string> = {};
+    if (!fullName.trim()) local.fullName = "Full name is required.";
+    if (!mobile.trim()) local.mobile = "Mobile number is required.";
+    if (Object.keys(local).length > 0) {
+      setErrors(local);
       return;
     }
 
-    const existing = findByEmail(trimmedEmail);
-    if (existing && existing.id !== currentUser!.id) {
-      setError("Another account is already using this email.");
-      return;
+    setBusy(true);
+    try {
+      await saveProfile({ fullName: fullName.trim(), mobile: mobile.trim() });
+      await reloadUser();
+      setSaved(true);
+    } catch (caught) {
+      const fields = fieldErrors(caught);
+      setErrors(fields);
+      if (Object.keys(fields).length === 0) setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
     }
-
-    update(currentUser!.id, {
-      fullName: trimmedName,
-      email: trimmedEmail,
-      mobile: trimmedMobile || undefined,
-    });
-    setSaved(true);
   }
 
   return (
@@ -66,7 +64,7 @@ export default function ProfilePage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-4 rounded-lg border border-border bg-white shadow-sm p-6"
+        className="space-y-4 rounded-lg border border-border bg-white p-6 shadow-sm"
       >
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Full Name</span>
@@ -76,16 +74,12 @@ export default function ProfilePage() {
             onChange={(event) => setFullName(event.target.value)}
             className={INPUT_CLASS}
           />
+          {errors.fullName ? <span className="text-xs text-error">{errors.fullName}</span> : null}
         </label>
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Email</span>
-          <input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            className={INPUT_CLASS}
-          />
+          <input type="email" value={currentUser.email} readOnly disabled className={INPUT_CLASS} />
         </label>
 
         <label className="flex flex-col gap-1">
@@ -97,6 +91,7 @@ export default function ProfilePage() {
             placeholder="01XXXXXXXXX"
             className={INPUT_CLASS}
           />
+          {errors.mobile ? <span className="text-xs text-error">{errors.mobile}</span> : null}
         </label>
 
         {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
@@ -112,11 +107,13 @@ export default function ProfilePage() {
             Back to Dashboard
           </Link>
 
-          <button type="submit" className={buttonClass("primary")}>
-            Save Changes
+          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+            {busy ? "Saving…" : "Save Changes"}
           </button>
         </div>
       </form>
+
+      <ChangePasswordForm />
     </div>
   );
 }

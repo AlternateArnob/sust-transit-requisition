@@ -3,30 +3,15 @@ import {
   formatDateRange,
   getTripStatusCounts,
 } from "@/features/requisitions/utils/requisitionUtils";
-import {
-  getMileageColumnStatus,
-  type MileageTripContext,
-} from "@/features/mileage/utils/mileageUtils";
-import type { Allocation, MileageEntry, Requisition } from "@/types";
+import type { Requisition } from "@/types";
 import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 
 interface RequisitionsTableProps {
   requisitions: Requisition[];
-  allocations: Allocation[];
-  mileageEntries: MileageEntry[];
-  allowMileageEntry: boolean;
   onView: (requisitionId: string) => void;
-  onRecordMileage: (trips: MileageTripContext[]) => void;
 }
 
-export default function RequisitionsTable({
-  requisitions,
-  allocations,
-  mileageEntries,
-  allowMileageEntry,
-  onView,
-  onRecordMileage,
-}: RequisitionsTableProps) {
+export default function RequisitionsTable({ requisitions, onView }: RequisitionsTableProps) {
   return (
     <div className={TABLE_CARD_CLASS}>
       <div className="overflow-x-auto">
@@ -39,26 +24,20 @@ export default function RequisitionsTable({
               <th className="px-4 py-3 font-semibold">Date Range</th>
               <th className="px-4 py-3 font-semibold">Trips</th>
               <th className="px-4 py-3 font-semibold">Status</th>
-              <th className="px-4 py-3 font-semibold">Mileage</th>
               <th className="px-4 py-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody>
             {requisitions.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-12 text-center">
+                <td colSpan={7} className="px-4 py-12 text-center">
                   <p className="font-medium text-text">No requisitions found</p>
-                  <p className="mt-1 text-sm text-text-muted">Add a requisition to get started.</p>
+                  <p className="mt-1 text-sm text-text-muted">Nothing here yet.</p>
                 </td>
               </tr>
             ) : (
               requisitions.map((requisition, index) => {
                 const counts = getTripStatusCounts(requisition.trips);
-                const mileageStatus = getMileageColumnStatus(
-                  requisition,
-                  allocations,
-                  mileageEntries,
-                );
 
                 return (
                   <tr
@@ -88,36 +67,6 @@ export default function RequisitionsTable({
                     </td>
                     <td className="px-4 py-3">
                       <ApplicationStatusBadge status={requisition.status} />
-                    </td>
-                    <td className="px-4 py-3">
-                      {mileageStatus.kind === "not-applicable" && (
-                        <span className="text-text-muted">—</span>
-                      )}
-                      {mileageStatus.kind === "not-ready" && (
-                        <span
-                          className="text-text-muted"
-                          title="Approve and allocate a vehicle first"
-                        >
-                          —
-                        </span>
-                      )}
-                      {mileageStatus.kind === "recorded" && (
-                        <span className="font-medium text-success">
-                          {mileageStatus.distanceKm} km
-                        </span>
-                      )}
-                      {mileageStatus.kind === "awaiting" &&
-                        (allowMileageEntry ? (
-                          <button
-                            type="button"
-                            onClick={() => onRecordMileage(mileageStatus.trips)}
-                            className="text-sm font-medium text-secondary hover:underline"
-                          >
-                            Record Mileage
-                          </button>
-                        ) : (
-                          <span className="text-text-muted">Awaiting</span>
-                        ))}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

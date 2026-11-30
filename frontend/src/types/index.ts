@@ -2,7 +2,7 @@ export { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "./vehicle";
 
 export type { Vehicle, VehicleCategory, VehicleStatus } from "./vehicle";
 
-export type { DriverDesignation, Driver, DriverStatus, AssignmentResult } from "./driver";
+export type { DriverDesignation, Driver, DriverStatus } from "./driver";
 
 export { WEEKDAYS } from "./schedule";
 
@@ -24,16 +24,15 @@ export type {
   Requisition,
 } from "./requisition";
 
-export type { Trip, RequestedVehicleCategory } from "./trip";
+export type { Trip, TripAllocation, RequestedVehicleCategory } from "./trip";
 export type { TripDraft } from "./tripDraft";
 export { createEmptyTripDraft, tripToDraft } from "./tripDraft";
 
 export { APPLICANT_PROFILES, LOCKED_PROFILE_FIELDS_BY_ROLE } from "./user";
 
-export type { ApplicantProfile, UserRole, UserAccount } from "./user";
+export type { ApplicantProfile, UserRole, UserAccount, SessionUser, OnboardingStep } from "./user";
 
-export { OTP_LENGTH, OTP_EXPIRY_MS, OTP_MAX_ATTEMPTS } from "./otp";
-export type { OtpChallenge } from "./otp";
+export { OTP_LENGTH } from "./otp";
 
 /**
  * FRD §11 lists Senior Driver / Driver / Driver

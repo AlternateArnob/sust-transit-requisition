@@ -1,42 +1,4 @@
-import type { Requisition, Trip, ApplicationStatus } from "@/types";
-
-/**
- * Recomputes a requisition's status from its trips whenever a trip
- * decision changes. Note: this used to default to a status
- * derived from `requisitionType` any time no trip had been decided yet.
- * That doesn't work anymore now that "no trip decided" can legitimately
- * mean either "Recommended", "Pending on Transport Office", or "Pending
- * Administrator" depending on where in the two-stage workflow the
- * requisition currently sits — so instead it falls back to whatever
- * status the requisition already has, and only moves it once trips are
- * actually decided.
- */
-export function computeApplicationStatus(
-  trips: Trip[],
-  currentStatus: ApplicationStatus,
-): ApplicationStatus {
-  if (trips.length === 0) {
-    return currentStatus;
-  }
-
-  const allApproved = trips.every((trip) => trip.status === "Approved");
-  const allRejected = trips.every((trip) => trip.status === "Rejected");
-  const anyDecided = trips.some((trip) => trip.status !== "Pending");
-
-  if (allApproved) {
-    return "Approved";
-  }
-
-  if (allRejected) {
-    return "Rejected";
-  }
-
-  if (anyDecided) {
-    return "Partially Approved";
-  }
-
-  return currentStatus;
-}
+import type { Requisition, Trip } from "@/types";
 
 /** Requisitions waiting on the Transport In Charge to assign a vehicle
  *  and forward them on (FRD §9). Covers both the freshly-recommended
@@ -47,13 +9,18 @@ export function isInTransportInChargeQueue(requisition: Requisition): boolean {
   );
 }
 
-/** Requisitions waiting on the Transport Administrator's per-trip
- *  approve/reject decision (FRD §19). "Partially Approved" stays here
- *  too so remaining Pending trips on an already-partly-decided
- *  application are still reachable. */
+/**
+ * Requisitions waiting on the Transport Administrator's per-trip approve/reject decision (FRD §19).
+ * Stricter than the prototype (Part 1 §11.5), and the same rule as the server's: a "Partially
+ * Approved" requisition stays here only while a trip is still Pending, so a finished mixed
+ * approve/reject requisition leaves the queue. The server computes the status itself; this only
+ * decides which actions the page offers.
+ */
 export function isInTransportAdministratorQueue(requisition: Requisition): boolean {
+  if (requisition.status === "Pending Administrator") return true;
   return (
-    requisition.status === "Pending Administrator" || requisition.status === "Partially Approved"
+    requisition.status === "Partially Approved" &&
+    requisition.trips.some((trip) => trip.status === "Pending")
   );
 }
 
@@ -81,21 +48,4 @@ export function requisitionTypeBadgeClass(type: Requisition["requisitionType"]) 
   if (type === "Personal") return "bg-type-personal-bg text-type-personal";
   if (type === "Departmental/Official") return "bg-type-official-bg text-type-official";
   return "bg-type-club-bg text-type-club"; // Club
-}
-
-/**
- * Human-readable application number, e.g. "TRS-2026-005": a per-year
- * running count across every requisition already stored. Used as the
- * requisition id itself, so the number shown on the form is the same one
- * the applicant and the Transport Office see everywhere afterwards.
- */
-export function generateApplicationNumber(existingIds: string[], now: Date = new Date()): string {
-  const year = now.getFullYear();
-  const pattern = new RegExp(`^TRS-${year}-(\\d+)$`);
-  let highest = 0;
-  for (const id of existingIds) {
-    const match = pattern.exec(id);
-    if (match) highest = Math.max(highest, Number(match[1]));
-  }
-  return `TRS-${year}-${String(highest + 1).padStart(3, "0")}`;
 }

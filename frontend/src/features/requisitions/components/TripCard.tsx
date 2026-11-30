@@ -1,4 +1,4 @@
-import type { Allocation, Driver, Trip, Vehicle } from "@/types";
+import type { Trip } from "@/types";
 import { TripStatusBadge } from "@/shared/ui/StatusBadge";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { SMALL_ACTION_BUTTON_CLASS } from "@/shared/ui/formStyles";
@@ -9,15 +9,13 @@ interface TripCardProps {
   trip: Trip;
   index: number;
   mode: RequisitionDetailMode;
-  allocation?: Allocation;
-  vehicle?: Vehicle;
-  assignedDriver?: Driver;
   isRejecting: boolean;
   onAssignVehicle: () => void;
   onRemoveVehicle: () => void;
   onApprove: () => void;
   onStartReject: () => void;
-  onComplete: () => void;
+  /** Marking a trip completed arrives with the slips and mileage step; no button without it. */
+  onComplete?: () => void;
   onResetDecision: () => void;
   /** Rendered at the bottom of the card, e.g. the reject form. */
   children?: React.ReactNode;
@@ -27,9 +25,6 @@ export default function TripCard({
   trip,
   index,
   mode,
-  allocation,
-  vehicle,
-  assignedDriver,
   isRejecting,
   onAssignVehicle,
   onRemoveVehicle,
@@ -39,6 +34,9 @@ export default function TripCard({
   onResetDecision,
   children,
 }: TripCardProps) {
+  // The vehicle and driver are part of the trip: the API embeds them.
+  const allocation = trip.allocation;
+
   return (
     <div className="rounded-lg border border-form-rule bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -51,11 +49,11 @@ export default function TripCard({
             {trip.vehicleCategory} · {trip.route}
           </p>
 
-          {trip.stoppageSequence.length > 0 && (
+          {trip.stoppageSequence && trip.stoppageSequence.length > 0 && (
             <p className="mt-1 text-xs text-form-muted">{trip.stoppageSequence.join(" → ")}</p>
           )}
 
-          {trip.passengerGroups.length > 0 && (
+          {trip.passengerGroups && trip.passengerGroups.length > 0 && (
             <p className="mt-1 text-xs text-form-muted">
               Passengers: {trip.passengerGroups.join(", ")}
             </p>
@@ -74,9 +72,9 @@ export default function TripCard({
                 trip.status === "Rejected" ? "text-form-muted line-through" : "text-success"
               }`}
             >
-              Vehicle assigned —{" "}
-              {vehicle ? `${vehicle.registrationNumber} (${vehicle.category})` : "Unknown vehicle"}
-              {assignedDriver ? ` · Driver: ${assignedDriver.name}` : " · No driver"}
+              Vehicle assigned — {allocation.vehicleRegistrationNumber} (
+              {allocation.vehicleCategory})
+              {allocation.driverName ? ` · Driver: ${allocation.driverName}` : " · No driver"}
             </p>
           )}
 
@@ -142,9 +140,11 @@ export default function TripCard({
                     independent of approve/reject and of mileage */}
       {mode === "transportAdministrator" && trip.status === "Approved" && (
         <div className="mt-3 flex items-center gap-3">
-          <button type="button" onClick={() => onComplete()} className={SMALL_ACTION_BUTTON_CLASS}>
-            Mark Completed
-          </button>
+          {onComplete && (
+            <button type="button" onClick={onComplete} className={SMALL_ACTION_BUTTON_CLASS}>
+              Mark Completed
+            </button>
+          )}
 
           <button
             type="button"

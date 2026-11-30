@@ -1,11 +1,13 @@
 import { useState } from "react";
 
-import { DEPARTMENTS, OFFICES } from "@/shared/config/sustDirectory";
+import { useDirectory } from "@/shared/api/directory";
 import { buttonClass } from "@/shared/ui/buttonStyles";
-import type { UserAccount, UserRole } from "@/types";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { ApiRole, ApiUser } from "@/shared/api/types";
+import type { UpdateUserInput } from "@/shared/api/users";
 import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
 
-const ALL_ROLES: UserRole[] = [
+const ALL_ROLES: ApiRole[] = [
   "Applicant",
   "DepartmentHead",
   "TransportInCharge",
@@ -15,35 +17,26 @@ const ALL_ROLES: UserRole[] = [
 
 export default function EditAccountForm({
   user,
-  lock,
-  existingEmails,
   onSubmit,
   onCancel,
 }: {
-  user: UserAccount;
-  lock: { locked: boolean; reason?: string };
-  existingEmails: string[];
-  onSubmit: (patch: {
-    fullName: string;
-    email: string;
-    mobile?: string;
-    role: UserRole;
-    isActive: boolean;
-    headOfDepartment?: string;
-    headOfOffice?: string;
-  }) => void;
+  user: ApiUser;
+  /** Rejects with the server's error (own role, last Super Admin, duplicate email, ...). */
+  onSubmit: (patch: UpdateUserInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const { departments, offices } = useDirectory();
   const [fullName, setFullName] = useState(user.fullName ?? "");
   const [email, setEmail] = useState(user.email);
   const [mobile, setMobile] = useState(user.mobile ?? "");
-  const [role, setRole] = useState<UserRole>(user.role);
-  const [isActive, setIsActive] = useState(user.isActive !== false);
+  const [role, setRole] = useState<ApiRole>(user.role);
+  const [isActive, setIsActive] = useState(user.isActive);
   const [headOfDepartment, setHeadOfDepartment] = useState(user.headOfDepartment ?? "");
   const [headOfOffice, setHeadOfOffice] = useState(user.headOfOffice ?? "");
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
@@ -56,25 +49,22 @@ export default function EditAccountForm({
       return;
     }
 
-    if (existingEmails.includes(trimmedEmail)) {
-      setError("Another account is already using this email.");
-      return;
+    setBusy(true);
+    try {
+      await onSubmit({
+        fullName: trimmedName,
+        email: trimmedEmail,
+        mobile: trimmedMobile,
+        role,
+        isActive,
+        headOfDepartment: headOfDepartment || null,
+        headOfOffice: headOfOffice || null,
+      });
+    } catch (caught) {
+      const fields = fieldErrors(caught);
+      setError(Object.values(fields)[0] ?? errorMessage(caught));
+      setBusy(false);
     }
-
-    onSubmit({
-      fullName: trimmedName,
-      email: trimmedEmail,
-      mobile: trimmedMobile || undefined,
-      role,
-      isActive,
-      // The fields that actually determine recommendation
-      // routing (findDepartmentHeadsForRequisition matches a
-      // requisition's department/office against these). Only meaningful
-      // for DepartmentHead accounts, but harmless to carry through
-      // otherwise — nothing reads them for any other role.
-      headOfDepartment: headOfDepartment || undefined,
-      headOfOffice: headOfOffice || undefined,
-    });
   }
 
   return (
@@ -114,9 +104,7 @@ export default function EditAccountForm({
         <span className="text-sm font-medium text-text">Role</span>
         <select
           value={role}
-          disabled={lock.locked}
-          title={lock.locked ? lock.reason : undefined}
-          onChange={(event) => setRole(event.target.value as UserRole)}
+          onChange={(event) => setRole(event.target.value as ApiRole)}
           className="h-10 rounded-md border border-border bg-white px-3 text-sm text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-neutral-bg disabled:text-form-placeholder"
         >
           {ALL_ROLES.map((item) => (
@@ -137,7 +125,7 @@ export default function EditAccountForm({
               className={SELECT_CLASS}
             >
               <option value="">— none —</option>
-              {DEPARTMENTS.map((dept) => (
+              {departments.map((dept) => (
                 <option key={dept} value={dept}>
                   {dept}
                 </option>
@@ -153,7 +141,7 @@ export default function EditAccountForm({
               className={SELECT_CLASS}
             >
               <option value="">— none —</option>
-              {OFFICES.map((off) => (
+              {offices.map((off) => (
                 <option key={off} value={off}>
                   {off}
                 </option>
@@ -172,8 +160,6 @@ export default function EditAccountForm({
         <span className="text-sm font-medium text-text">Account Active</span>
         <button
           type="button"
-          disabled={lock.locked}
-          title={lock.locked ? lock.reason : undefined}
           onClick={() => setIsActive((current) => !current)}
           className={`h-8 rounded-md border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
             isActive
@@ -185,8 +171,6 @@ export default function EditAccountForm({
         </button>
       </div>
 
-      {lock.locked && <p className="text-xs text-form-placeholder">{lock.reason}</p>}
-
       {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
 
       <div className="flex justify-end gap-2 pt-2">
@@ -194,8 +178,8 @@ export default function EditAccountForm({
           Cancel
         </button>
 
-        <button type="submit" className={buttonClass("primary")}>
-          Save Changes
+        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          {busy ? "Saving…" : "Save Changes"}
         </button>
       </div>
     </form>

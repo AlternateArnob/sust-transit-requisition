@@ -2,142 +2,54 @@ import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
 import useUsers from "@/features/users/hooks/useUsers";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
-
+import { errorMessage } from "@/shared/api/client";
+import type { ApiUser } from "@/shared/api/types";
 import Modal from "@/shared/ui/Modal";
-import { buildAccountStatusNotification } from "@/features/notifications/utils/notificationUtils";
-import type { UserAccount, UserRole } from "@/types";
 import CreateAccountForm from "@/features/users/components/CreateAccountForm";
 import EditAccountForm from "@/features/users/components/EditAccountForm";
 import UsersTable from "@/features/users/components/UsersTable";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
+import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+
+const PAGE_SIZE = 20;
 
 /**
- * Account management console: lists every registered user, not just
- * Transport Office accounts.
- *
- * The account list is no longer filtered to the 3 Transport
- * Office roles — every UserAccount shows up, Applicant and
- * DepartmentHead included.
- *
- * Standalone Deactivate/Reactivate button and inline role
- * <select> are gone, replaced by one "Edit" flow per row (name, email,
- * mobile, role, active status, submitted together). Delete is new and
- * deliberately narrow — see canDelete() below.
- *
- * Scoping choice made here, not explicitly asked for either way: "Add
- * Account" (creation) stays scoped to the 3 Transport Office roles, as
- * it always has been. Broadening *management* to every account doesn't
- * imply this console should also fabricate brand-new Applicant/
- * DepartmentHead accounts — those still come from their own
- * registration/appointment flows elsewhere in the app. Flagging this
- * as an inference, not a re-confirmed instruction.
+ * Account management console (Super Admin): lists every registered account from `/users`.
+ * Which changes are allowed (own role, last active Super Admin, delete) is decided by the server;
+ * its message is shown as it is. "Add Account" appoints Transport Office / Super Admin accounts only.
  */
-
 export default function UsersPage() {
   const { currentUser } = useAuth();
-  const { users, add, update, remove } = useUsers();
-  const { addNotification } = useNotifications();
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const { users, meta, isLoading, error, create, update, remove } = useUsers({
+    page,
+    pageSize: PAGE_SIZE,
+    sort: "createdAt:asc",
+    ...(search.trim() ? { q: search.trim() } : {}),
+  });
 
   const [showCreate, setShowCreate] = useState(false);
-  const [editing, setEditing] = useState<UserAccount | null>(null);
+  const [editing, setEditing] = useState<ApiUser | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const allUsers = [...users].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
 
-  const activeSuperAdminCount = allUsers.filter(
-    (user) => user.role === "SuperAdmin" && user.isActive !== false,
-  ).length;
+  // Only a hint for showing the button; the server refuses anything else.
+  const canDelete = (user: ApiUser) => user.role === "SuperAdmin" && user.id !== currentUser?.id;
 
-  /**
-   * Block, don't just confirm. Applies to any account,
-   * not just the 3 Transport Office roles, since the underlying risks
-   * (self-lockout, zero active Super Admins) don't care what role the
-   * *other* accounts in the list happen to be.
-   */
-  function rowLockFor(user: UserAccount): {
-    locked: boolean;
-    reason?: string;
-  } {
-    if (user.id === currentUser?.id) {
-      return {
-        locked: true,
-        reason: "You can't change your own role or active status here.",
-      };
-    }
-
-    const isLastActiveSuperAdmin =
-      user.role === "SuperAdmin" && user.isActive !== false && activeSuperAdminCount <= 1;
-
-    if (isLastActiveSuperAdmin) {
-      return {
-        locked: true,
-        reason:
-          "This is the only active Super Admin account — deactivate or reassign another Super Admin first.",
-      };
-    }
-
-    return { locked: false };
-  }
-
-  /**
-   * Delete is restricted to Super Admin-role rows, and only extended
-   * (never introduced) to every role by the same reasoning the original
-   * plan gave for Transport In Charge/Administrator: Applicant and
-   * DepartmentHead accounts are just as entangled in historical output
-   * (every requisition references its requester; recommendations
-   * reference their DepartmentHead) as TIC/TA are in duty slips and
-   * confirmation slips. Only Super Admin accounts don't produce that
-   * kind of downstream reference, so only they're ever deletable — and
-   * never your own.
-   */
-  function canDelete(user: UserAccount): boolean {
-    return user.role === "SuperAdmin" && user.id !== currentUser?.id;
-  }
-
-  function handleDelete(user: UserAccount) {
+  async function handleDelete(user: ApiUser) {
     const confirmed = window.confirm(
       `Delete ${user.fullName ?? user.email}'s account? This cannot be undone.`,
     );
     if (!confirmed) return;
-    remove(user.id);
-  }
-
-  function handleSaveEdit(
-    user: UserAccount,
-    patch: {
-      fullName: string;
-      email: string;
-      mobile?: string;
-      role: UserRole;
-      isActive: boolean;
-      headOfDepartment?: string;
-      headOfOffice?: string;
-    },
-  ) {
-    const roleChanged = patch.role !== user.role;
-    const activeChanged = patch.isActive !== (user.isActive !== false);
-
-    update(user.id, patch);
-
-    if (roleChanged || activeChanged) {
-      const parts: string[] = [];
-      if (activeChanged) {
-        parts.push(patch.isActive ? "reactivated" : "deactivated");
-      }
-      if (roleChanged) {
-        parts.push(`role changed to ${patch.role}`);
-      }
-
-      addNotification(
-        buildAccountStatusNotification(
-          user.id,
-          `Your account was ${parts.join(" and ")} by a Super Admin.`,
-        ),
-      );
+    setActionError(null);
+    try {
+      await remove(user.id);
+    } catch (caught) {
+      setActionError(errorMessage(caught));
     }
-
-    setEditing(null);
   }
 
   return (
@@ -157,23 +69,66 @@ export default function UsersPage() {
         </button>
       </div>
 
-      <UsersTable
-        users={allUsers}
-        currentUserId={currentUser?.id}
-        canDelete={canDelete}
-        onEdit={setEditing}
-        onDelete={handleDelete}
+      <input
+        type="search"
+        value={search}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setPage(1);
+        }}
+        placeholder="Search by name or email"
+        className={`${INPUT_CLASS} max-w-sm`}
       />
+
+      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
+      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+
+      {isLoading ? (
+        <p className="text-sm text-text-muted">Loading accounts…</p>
+      ) : (
+        <UsersTable
+          users={users}
+          currentUserId={currentUser?.id}
+          canDelete={canDelete}
+          onEdit={setEditing}
+          onDelete={handleDelete}
+        />
+      )}
+
+      {meta ? (
+        <div className="flex items-center justify-between text-sm text-text-muted">
+          <span>
+            Page {meta.page} of {totalPages} · {meta.total} accounts
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => setPage((current) => current - 1)}
+              className={buttonClass("secondary")}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={page >= totalPages}
+              onClick={() => setPage((current) => current + 1)}
+              className={buttonClass("secondary")}
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {editing && (
         <Modal title={`Edit ${editing.fullName ?? editing.email}`} onClose={() => setEditing(null)}>
           <EditAccountForm
             user={editing}
-            lock={rowLockFor(editing)}
-            existingEmails={users
-              .filter((user) => user.id !== editing.id)
-              .map((user) => user.email.toLowerCase())}
-            onSubmit={(patch) => handleSaveEdit(editing, patch)}
+            onSubmit={async (patch) => {
+              await update(editing.id, patch);
+              setEditing(null);
+            }}
             onCancel={() => setEditing(null)}
           />
         </Modal>
@@ -182,9 +137,8 @@ export default function UsersPage() {
       {showCreate && (
         <Modal title="Add Transport Office Account" onClose={() => setShowCreate(false)}>
           <CreateAccountForm
-            existingEmails={users.map((user) => user.email.toLowerCase())}
-            onSubmit={(user) => {
-              add(user);
+            onSubmit={async (input) => {
+              await create(input);
               setShowCreate(false);
             }}
             onCancel={() => setShowCreate(false)}

@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useNotifications from "@/features/notifications/hooks/useNotifications";
+import { useRecommendationsCount } from "@/features/requisitions/hooks/useRecommender";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import SustLogo from "@/shared/ui/SustLogo";
 import LogoutButton from "@/features/auth/components/LogoutButton";
@@ -60,7 +60,7 @@ interface ApplicantHeaderProps {
 export default function ApplicantHeader({ active, title }: ApplicantHeaderProps) {
   const location = useLocation();
   const { currentUser } = useAuth();
-  const { recommendationsCount } = useNotifications();
+  const recommendationsCount = useRecommendationsCount();
 
   const isHead = currentUser?.role === "DepartmentHead";
   const links = isHead ? HEAD_LINKS : APPLICANT_LINKS;

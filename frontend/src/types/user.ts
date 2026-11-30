@@ -26,11 +26,8 @@ export interface UserAccount {
   applicantProfile?: ApplicantProfile;
   fullName?: string;
   mobile?: string;
-  /** Hash of the account password (see utils/passwordUtils.ts). Set once
-   *  the applicant finishes profile setup; used by /login alongside
-   *  email. Optional because unverified accounts don't have one yet. */
-  passwordHash?: string;
-  signatureDataUrl?: string;
+  /** `/api/v1/files/:id`; the file needs the bearer token (`useFileUrl`). */
+  signatureUrl?: string;
   studentRegNumber?: string;
   department?: string;
   office?: string;
@@ -58,6 +55,18 @@ export interface UserAccount {
    */
   isActive?: boolean;
   createdAt: string;
+}
+
+/** What the server says the signed-in user must do next (`GET /auth/me`). */
+export type OnboardingStep = "otp" | "profile-setup";
+
+/**
+ * The signed-in user as the API describes them: a `UserAccount` plus what only the server knows.
+ * `signatureUrl` is served by `/files/:id` and needs the bearer token (23.2 loads it as a blob).
+ */
+export interface SessionUser extends UserAccount {
+  hasSignature: boolean;
+  nextStep?: OnboardingStep;
 }
 
 export const LOCKED_PROFILE_FIELDS_BY_ROLE: Record<UserRole, ReadonlyArray<keyof UserAccount>> = {

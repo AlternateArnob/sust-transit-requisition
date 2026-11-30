@@ -11,11 +11,15 @@ import {
 } from "./pdfTheme";
 import type { Requisition, Allocation, Vehicle, Driver } from "@/types";
 
+/**
+ * A trip's own `allocation` (embedded by the API) wins; the lists are the fallback for the
+ * Transport Office pages that still read local data. Step 23.8 draws this slip from the API payload.
+ */
 export function generateConfirmationSlip(
   requisition: Requisition,
-  allocations: Allocation[],
-  vehicles: Vehicle[],
-  driver: Driver[],
+  allocations: Allocation[] = [],
+  vehicles: Vehicle[] = [],
+  driver: Driver[] = [],
 ) {
   const doc = new jsPDF();
 
@@ -31,7 +35,9 @@ export function generateConfirmationSlip(
     ["Date Range", `${requisition.startDate} to ${requisition.endDate}`],
   ];
 
-  const passengerGroups = [...new Set(requisition.trips.flatMap((trip) => trip.passengerGroups))];
+  const passengerGroups = [
+    ...new Set(requisition.trips.flatMap((trip) => trip.passengerGroups ?? [])),
+  ];
 
   if (passengerGroups.length > 0) {
     infoLines.push(["Target Passenger Group(s)", passengerGroups.join(", ")]);
@@ -51,12 +57,23 @@ export function generateConfirmationSlip(
       ? driver.find((item) => item.id === allocation.driverId)
       : undefined;
 
+    const vehicleCell = trip.allocation
+      ? `${trip.allocation.vehicleRegistrationNumber}\n${trip.allocation.vehicleCategory}`
+      : vehicle
+        ? `${vehicle.registrationNumber}\n${vehicle.category}`
+        : "Not allocated";
+    const driverCell = trip.allocation?.driverName
+      ? `${trip.allocation.driverName}\n${trip.allocation.driverPhone ?? ""}`
+      : assignedDriver
+        ? `${assignedDriver.name}\n${assignedDriver.phone ?? ""}`
+        : "—";
+
     return [
       trip.date,
       `${trip.startTime}–${trip.endTime}`,
-      vehicle ? `${vehicle.registrationNumber}\n${vehicle.category}` : "Not allocated",
-      assignedDriver ? `${assignedDriver.name}\n${assignedDriver.phone ?? ""}` : "—",
-      trip.stoppageSequence.join(" -> ") || trip.route,
+      vehicleCell,
+      driverCell,
+      (trip.stoppageSequence ?? []).join(" -> ") || trip.route,
       trip.status === "Rejected"
         ? `Rejected\n${trip.rejectionReason ?? ""}${
             trip.rejectionRemarks ? `: ${trip.rejectionRemarks}` : ""

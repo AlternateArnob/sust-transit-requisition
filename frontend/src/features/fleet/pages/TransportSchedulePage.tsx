@@ -16,16 +16,27 @@ import {
 import type { StudentTransportVehicle, StudentTransportSchedule } from "@/types";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
-import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { ERROR_BANNER_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { errorMessage } from "@/shared/api/client";
 
 type Tab = "schedule" | "offdays";
 
 export default function TransportSchedulePage() {
   const { vehicles } = useVehicles();
-  const { schedules, addSchedule, updateSchedule, deleteSchedule } = useTransportSchedule();
+  const { schedules, saveSchedule, deleteSchedule } = useTransportSchedule();
   const { offDays, addOffDay, deleteOffDay } = useOffDays();
 
   const [tab, setTab] = useState<Tab>("schedule");
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null);
+    try {
+      await action();
+    } catch (error) {
+      setActionError(errorMessage(error));
+    }
+  }
 
   const [isAddRouteOpen, setIsAddRouteOpen] = useState(false);
   const [editingRoute, setEditingRoute] = useState<StudentTransportVehicle | null>(null);
@@ -41,14 +52,10 @@ export default function TransportSchedulePage() {
     return vehicle ? `${vehicle.registrationNumber} (${vehicle.category})` : "Unknown Vehicle";
   }
 
-  function handleRouteSubmit(entry: StudentTransportVehicle) {
-    if (editingRoute) {
-      updateSchedule(entry);
-      setEditingRoute(null);
-    } else {
-      addSchedule(entry);
-      setIsAddRouteOpen(false);
-    }
+  async function handleRouteSubmit(vehicleId: string, schedule: StudentTransportSchedule) {
+    await saveSchedule(vehicleId, schedule);
+    setEditingRoute(null);
+    setIsAddRouteOpen(false);
   }
 
   function formatFreeAfterSummary(schedule: StudentTransportSchedule) {
@@ -79,17 +86,13 @@ export default function TransportSchedulePage() {
       `Remove ${getVehicleLabel(entry.vehicleId)} from the student transport schedule?`,
     );
 
-    if (confirmed) {
-      deleteSchedule(entry.id);
-    }
+    if (confirmed) void run(() => deleteSchedule(entry.vehicleId));
   }
 
   function handleDeleteOffDay(offDayId: string) {
     const confirmed = window.confirm("Remove this off-day entry?");
 
-    if (confirmed) {
-      deleteOffDay(offDayId);
-    }
+    if (confirmed) void run(() => deleteOffDay(offDayId));
   }
 
   return (
@@ -119,6 +122,8 @@ export default function TransportSchedulePage() {
           </button>
         )}
       </div>
+
+      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-border">
@@ -314,8 +319,8 @@ export default function TransportSchedulePage() {
       {isAddOffDayOpen && (
         <Modal title="Mark Off-Day" onClose={() => setIsAddOffDayOpen(false)}>
           <OffDayForm
-            onSubmit={(offDay) => {
-              addOffDay(offDay);
+            onSubmit={async (offDay) => {
+              await addOffDay(offDay);
               setIsAddOffDayOpen(false);
             }}
             onCancel={() => setIsAddOffDayOpen(false)}

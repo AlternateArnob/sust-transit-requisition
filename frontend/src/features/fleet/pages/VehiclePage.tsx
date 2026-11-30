@@ -2,25 +2,32 @@ import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
-import useVehicleDriverAssignment from "@/features/fleet/hooks/useVehicleDriverAssignment";
 
 import { VehicleStatusBadge } from "@/shared/ui/StatusBadge";
 import Modal from "@/shared/ui/Modal";
 import VehicleForm from "@/features/fleet/components/VehicleForm";
 
 import type { Vehicle } from "@/types";
-import { isDuplicateRegistration, hasAllocationHistory } from "@/features/fleet/utils/vehicleUtils";
+import type { VehicleInput } from "@/shared/api/vehicles";
+import { errorMessage } from "@/shared/api/client";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
-import { TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { ERROR_BANNER_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 
 export default function VehiclePage() {
   const { vehicles, addVehicle, updateVehicle, deleteVehicle } = useVehicles();
 
   const { drivers } = useDrivers();
-  const { allocations } = useAllocations();
-  const { applyDriverAssignment } = useVehicleDriverAssignment();
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null);
+    try {
+      await action();
+    } catch (error) {
+      setActionError(errorMessage(error));
+    }
+  }
 
   const [search, setSearch] = useState("");
 
@@ -52,59 +59,23 @@ export default function VehiclePage() {
     return foundDriver?.name ?? "No Driver";
   }
 
-  function handleVehicleSubmit(vehicle: Vehicle) {
-    const oldVehicle = vehicles.find((item) => item.id === vehicle.id);
-
-    if (isDuplicateRegistration(vehicles, vehicle.registrationNumber, vehicle.id)) {
-      throw new Error(`Registration number "${vehicle.registrationNumber}" is already registered.`);
-    }
-
-    // Single source of truth for the FRD §13 assignment rules (one
-    // driver per vehicle, no inactive/already-assigned drivers, clean
-    // hand-off on replacement) — shared with any future admin surface
-    // instead of re-implemented per page.
-    const result = applyDriverAssignment(
-      oldVehicle?.permanentDriverId,
-      vehicle.permanentDriverId,
-      vehicle.id,
-    );
-
-    if (!result.success) {
-      throw new Error(result.message);
-    }
-
-    if (!oldVehicle) {
-      addVehicle(vehicle);
+  async function handleVehicleSubmit(input: VehicleInput) {
+    if (editingVehicle) {
+      await updateVehicle(editingVehicle.id, input);
+      setEditingVehicle(null);
+    } else {
+      await addVehicle(input);
       setIsAddModalOpen(false);
-      return;
     }
-
-    updateVehicle(vehicle);
-    setEditingVehicle(null);
   }
 
   function handleDelete(vehicle: Vehicle) {
-    // FR-25 historical-integrity guard — see hasAllocationHistory.
-    if (hasAllocationHistory(vehicle.id, allocations)) {
-      window.alert(
-        `${vehicle.registrationNumber} can't be deleted — it has requisition ` +
-          "allocation history, and confirmation/duty slips look this vehicle " +
-          "up live, so removing it would blank those records. Mark it " +
-          '"Out-of-Service" or set "Available for Requisition" to No instead.',
-      );
-      return;
-    }
-
     const confirmed = window.confirm(
       `Are you sure you want to delete ${vehicle.registrationNumber}?`,
     );
 
-    if (!confirmed) {
-      return;
-    }
-
-    applyDriverAssignment(vehicle.permanentDriverId, undefined, vehicle.id);
-    deleteVehicle(vehicle.id);
+    // A vehicle with allocation history is refused by the server, with the reason.
+    if (confirmed) void run(() => deleteVehicle(vehicle.id));
   }
 
   return (
@@ -129,6 +100,8 @@ export default function VehiclePage() {
           + Add Vehicle
         </button>
       </div>
+
+      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
 
       {/* Filters */}
       <div

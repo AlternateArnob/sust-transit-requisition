@@ -5,13 +5,13 @@ import {
   type Requisition,
   type RejectionReason,
   type Trip,
-  type Vehicle,
   type Driver,
-  type Allocation,
   type DutySlip,
   type UserAccount,
 } from "@/types";
+import { errorMessage } from "@/shared/api/client";
 import {
+  allocationsOf,
   getTripsMissingVehicleAssignment,
   canForwardToAdministrator,
 } from "@/features/requisitions/utils/allocationUtils";
@@ -43,41 +43,39 @@ import TripCard, { type RequisitionDetailMode } from "./TripCard";
  * the trip list / documents markup stays in exactly one place.
  */
 
+/** An action returns when the server has accepted it and throws its `ApiError` when it has not. */
+type Action<Args extends unknown[] = []> = (...args: Args) => Promise<unknown>;
+
 interface RequisitionDetailProps {
   requisition: Requisition;
-  vehicles: Vehicle[];
   drivers: Driver[];
-  allocations: Allocation[];
   dutySlips: DutySlip[];
   mode: RequisitionDetailMode;
   /** The requester's account, used to show their signature on file. */
   requester?: UserAccount;
 
   // Transport In Charge stage (FRD §9) — omit in other modes.
-  onAssignVehicle?: (tripId: string, vehicleId: string, driverId?: string) => void;
-  onRemoveVehicleAssignment?: (tripId: string) => void;
-  onForwardToAdministrator?: () => void;
+  onAssignVehicle?: Action<[tripId: string, vehicleId: string]>;
+  onRemoveVehicleAssignment?: Action<[tripId: string]>;
+  onForwardToAdministrator?: Action;
   /** The note is optional: an empty string sends the application back with no note. */
-  onSendBackToApplicant?: (note: string) => void;
+  onSendBackToApplicant?: Action<[note: string]>;
   /** Transport In-Charge may download the driver slip once the requisition is approved. */
   canDownloadDriverSlip?: boolean;
 
   // Transport Administrator stage (FRD §19) — omit in other modes.
-  onApproveTrip?: (tripId: string) => void;
-  onRejectTrip?: (tripId: string, reason: RejectionReason, remarks?: string) => void;
-  onResetTripDecision?: (tripId: string) => void;
-  onSendBackToTransportInCharge?: (remarks: string) => void;
+  onApproveTrip?: Action<[tripId: string]>;
+  onRejectTrip?: Action<[tripId: string, reason: RejectionReason, remarks?: string]>;
+  onResetTripDecision?: Action<[tripId: string]>;
+  onSendBackToTransportInCharge?: Action<[remarks: string]>;
   onGenerateConfirmationSlip?: () => void;
   onGenerateDutySlip?: (driverId: string) => void;
-  /** (FRD §22) Transport Office marks a trip Completed once it
-   *  actually happened. Independent of approve/reject and of mileage. */
+  /** (FRD §22) Transport Office marks a trip Completed once it actually happened. */
   onCompleteTrip?: (tripId: string) => void;
 }
 export default function RequisitionDetail({
   requisition,
-  vehicles,
   drivers,
-  allocations,
   dutySlips,
   mode,
   requester,
@@ -100,18 +98,37 @@ export default function RequisitionDetail({
   const [allocatingTrip, setAllocatingTrip] = useState<Trip | null>(null);
   const [showSendBackToApplicant, setShowSendBackToApplicant] = useState(false);
   const [showSendBackToTIC, setShowSendBackToTIC] = useState(false);
+  // The server's refusal of the last action, shown as it is (state, eligibility or scope errors).
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isWorking, setIsWorking] = useState(false);
 
-  function handleVehicleSelected(vehicleId: string, driverId?: string) {
-    if (!allocatingTrip || !onAssignVehicle) {
-      return;
+  /** Runs one action; true when the server accepted it, false (with the message shown) when not. */
+  async function run(action: () => Promise<unknown> | undefined): Promise<boolean> {
+    setActionError(null);
+    setIsWorking(true);
+    try {
+      const pending = action();
+      if (!pending) return false;
+      await pending;
+      return true;
+    } catch (error) {
+      setActionError(errorMessage(error));
+      return false;
+    } finally {
+      setIsWorking(false);
     }
-
-    onAssignVehicle(allocatingTrip.id, vehicleId, driverId);
-    setAllocatingTrip(null);
   }
 
-  const missingVehicle = getTripsMissingVehicleAssignment(requisition, allocations);
-  const canForward = canForwardToAdministrator(requisition, allocations);
+  async function handleVehicleSelected(vehicleId: string) {
+    if (!allocatingTrip || !onAssignVehicle) return;
+    const tripId = allocatingTrip.id;
+    if (await run(() => onAssignVehicle(tripId, vehicleId))) setAllocatingTrip(null);
+  }
+
+  const missingVehicle = getTripsMissingVehicleAssignment(requisition);
+  const canForward = canForwardToAdministrator(requisition);
+  // The slip code still reads a flat allocation list until the slips step moves it to the API.
+  const allocations = allocationsOf([requisition]);
 
   function startReject(tripId: string) {
     setRejectingTripId(tripId);
@@ -119,13 +136,8 @@ export default function RequisitionDetail({
     setRemarks("");
   }
 
-  function confirmReject(tripId: string) {
-    onRejectTrip?.(tripId, reason, remarks);
-    setRejectingTripId(null);
-  }
-
-  function findAllocationForTrip(tripId: string) {
-    return allocations.find((item) => item.tripId === tripId);
+  async function confirmReject(tripId: string) {
+    if (await run(() => onRejectTrip?.(tripId, reason, remarks))) setRejectingTripId(null);
   }
 
   return (
@@ -157,6 +169,15 @@ export default function RequisitionDetail({
         </div>
       )}
 
+      {actionError && !allocatingTrip && (
+        <p
+          role="alert"
+          className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
+        >
+          {actionError}
+        </p>
+      )}
+
       {/* Trips */}
       <div className={SECTION_WRAP}>
         <h2 className={`${SECTION_TITLE} mb-3`}>
@@ -165,45 +186,35 @@ export default function RequisitionDetail({
         </h2>
 
         <div className="space-y-3">
-          {requisition.trips.map((trip, index) => {
-            const allocation = findAllocationForTrip(trip.id);
-            const vehicle = allocation
-              ? vehicles.find((item) => item.id === allocation.vehicleId)
-              : undefined;
-            const assignedDriver = allocation
-              ? drivers.find((item) => item.id === allocation.driverId)
-              : undefined;
-
-            return (
-              <TripCard
-                key={trip.id}
-                trip={trip}
-                index={index}
-                mode={mode}
-                allocation={allocation}
-                vehicle={vehicle}
-                assignedDriver={assignedDriver}
-                isRejecting={rejectingTripId === trip.id}
-                onAssignVehicle={() => setAllocatingTrip(trip)}
-                onRemoveVehicle={() => onRemoveVehicleAssignment?.(trip.id)}
-                onApprove={() => onApproveTrip?.(trip.id)}
-                onStartReject={() => startReject(trip.id)}
-                onComplete={() => onCompleteTrip?.(trip.id)}
-                onResetDecision={() => onResetTripDecision?.(trip.id)}
-              >
-                {rejectingTripId === trip.id && (
-                  <RejectTripForm
-                    reason={reason}
-                    remarks={remarks}
-                    onReasonChange={setReason}
-                    onRemarksChange={setRemarks}
-                    onCancel={() => setRejectingTripId(null)}
-                    onConfirm={() => confirmReject(trip.id)}
-                  />
-                )}
-              </TripCard>
-            );
-          })}
+          {requisition.trips.map((trip, index) => (
+            <TripCard
+              key={trip.id}
+              trip={trip}
+              index={index}
+              mode={mode}
+              isRejecting={rejectingTripId === trip.id}
+              onAssignVehicle={() => {
+                setActionError(null);
+                setAllocatingTrip(trip);
+              }}
+              onRemoveVehicle={() => void run(() => onRemoveVehicleAssignment?.(trip.id))}
+              onApprove={() => void run(() => onApproveTrip?.(trip.id))}
+              onStartReject={() => startReject(trip.id)}
+              {...(onCompleteTrip ? { onComplete: () => onCompleteTrip(trip.id) } : {})}
+              onResetDecision={() => void run(() => onResetTripDecision?.(trip.id))}
+            >
+              {rejectingTripId === trip.id && (
+                <RejectTripForm
+                  reason={reason}
+                  remarks={remarks}
+                  onReasonChange={setReason}
+                  onRemarksChange={setRemarks}
+                  onCancel={() => setRejectingTripId(null)}
+                  onConfirm={() => void confirmReject(trip.id)}
+                />
+              )}
+            </TripCard>
+          ))}
         </div>
       </div>
 
@@ -228,8 +239,8 @@ export default function RequisitionDetail({
 
               <button
                 type="button"
-                onClick={onForwardToAdministrator}
-                disabled={!canForward}
+                onClick={() => void run(() => onForwardToAdministrator?.())}
+                disabled={!canForward || isWorking}
                 className="h-9 rounded-md bg-form-action px-4 text-sm font-medium text-white hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Forward to Administrator
@@ -247,10 +258,12 @@ export default function RequisitionDetail({
                 setShowSendBackToApplicant(false);
                 setRemarks("");
               }}
-              onConfirm={() => {
-                onSendBackToApplicant?.(remarks.trim());
-                setShowSendBackToApplicant(false);
-                setRemarks("");
+              onConfirm={async () => {
+                const note = remarks.trim();
+                if (await run(() => onSendBackToApplicant?.(note))) {
+                  setShowSendBackToApplicant(false);
+                  setRemarks("");
+                }
               }}
             />
           )}
@@ -281,11 +294,13 @@ export default function RequisitionDetail({
               remarks={remarks}
               onRemarksChange={setRemarks}
               onCancel={() => setShowSendBackToTIC(false)}
-              onConfirm={() => {
-                if (!remarks.trim()) return;
-                onSendBackToTransportInCharge?.(remarks);
-                setShowSendBackToTIC(false);
-                setRemarks("");
+              onConfirm={async () => {
+                const text = remarks.trim();
+                if (!text) return;
+                if (await run(() => onSendBackToTransportInCharge?.(text))) {
+                  setShowSendBackToTIC(false);
+                  setRemarks("");
+                }
               }}
             />
           )}
@@ -309,9 +324,9 @@ export default function RequisitionDetail({
         <Modal title="Assign Vehicle" onClose={() => setAllocatingTrip(null)} wide>
           <AllocationPicker
             trip={allocatingTrip}
-            allocations={allocations}
-            excludeAllocationId={findAllocationForTrip(allocatingTrip.id)?.id}
-            onSelect={handleVehicleSelected}
+            error={actionError}
+            isSaving={isWorking}
+            onSelect={(vehicleId) => void handleVehicleSelected(vehicleId)}
             onCancel={() => setAllocatingTrip(null)}
           />
         </Modal>

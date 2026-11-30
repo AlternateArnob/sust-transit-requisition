@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
-import useVehicles from "@/features/fleet/hooks/useVehicles";
-import useDrivers from "@/features/fleet/hooks/useDrivers";
+import useMyRequisitions from "@/features/requisitions/hooks/useMyRequisitions";
+import { errorMessage } from "@/shared/api/client";
 
 import Modal from "@/shared/ui/Modal";
 import ApplicantRequisitionDetail from "@/features/requisitions/components/ApplicantRequisitionDetail";
@@ -20,8 +18,8 @@ import { generateConfirmationSlip } from "@/features/slips/utils/pdf/confirmatio
 /**
  * Applicant-facing "My Requisitions" page (spec §6, Post-Approval).
  *
- * Lists only the signed-in applicant's own requisitions (matched on
- * `requesterId`) and lets them open each one in a read-only detail view.
+ * Lists the signed-in applicant's own requisitions, as the server returns them (`/requisitions/mine`),
+ * and lets them open each one in a read-only detail view. Drafts can be continued or deleted.
  * The Download Confirmation Slip button appears once the Transport
  * Administrator has approved at least one trip (there is no separate
  * "Final Approved" sign-off step) — everything else
@@ -30,21 +28,12 @@ import { generateConfirmationSlip } from "@/features/slips/utils/pdf/confirmatio
  */
 export default function MyRequisitionsPage() {
   const { currentUser } = useAuth();
-  const { requisitions } = useRequisitions();
-  const { allocations } = useAllocations();
-  const { vehicles } = useVehicles();
-  const { drivers } = useDrivers();
+  const { requisitions: myRequisitions, isLoading, error, deleteDraft } = useMyRequisitions();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  const myRequisitions = useMemo(() => {
-    if (!currentUser) return [];
-    return requisitions
-      .filter((requisition) => requisition.requesterId === currentUser.id)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [requisitions, currentUser]);
+  const [actionError, setActionError] = useState<string | undefined>();
 
   // A notification's "requisition" link deep-links here as
   // /my-requisitions?open=<id> instead of an admin route. Once the list
@@ -83,7 +72,17 @@ export default function MyRequisitionsPage() {
 
   function handleDownloadConfirmationSlip() {
     if (!selected) return;
-    generateConfirmationSlip(selected, allocations, vehicles, drivers);
+    generateConfirmationSlip(selected);
+  }
+
+  async function handleDeleteDraft(id: string) {
+    if (!window.confirm(`Delete draft ${id}? This cannot be undone.`)) return;
+    setActionError(undefined);
+    try {
+      await deleteDraft(id);
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    }
   }
 
   return (
@@ -98,10 +97,21 @@ export default function MyRequisitionsPage() {
           />
         </div>
 
+        {error ? (
+          <p role="alert" className="mb-4 text-sm text-error">
+            {errorMessage(error)}
+          </p>
+        ) : null}
+        {actionError ? (
+          <p role="alert" className="mb-4 text-sm text-error">
+            {actionError}
+          </p>
+        ) : null}
+
         <DataTable
           rowKey={(requisition) => requisition.id}
           rows={myRequisitions}
-          emptyTitle="No requisitions yet"
+          emptyTitle={isLoading ? "Loading your requisitions…" : "No requisitions yet"}
           emptyDescription="Use New Requisition in the top bar to submit your first one."
           columns={[
             {
@@ -120,7 +130,10 @@ export default function MyRequisitionsPage() {
             },
             {
               header: "Date",
-              render: (requisition) => formatDateRange(requisition.startDate, requisition.endDate),
+              render: (requisition) =>
+                requisition.startDate
+                  ? formatDateRange(requisition.startDate, requisition.endDate)
+                  : "—",
             },
             {
               header: "Status",
@@ -140,6 +153,24 @@ export default function MyRequisitionsPage() {
                       Edit and Resubmit
                     </button>
                   ) : null}
+                  {requisition.status === "Draft" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/apply?draft=${requisition.id}`)}
+                        className="text-sm font-medium text-primary hover:underline"
+                      >
+                        Continue
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteDraft(requisition.id)}
+                        className="text-sm font-medium text-error hover:underline"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  ) : null}
                   <button
                     type="button"
                     onClick={() => setSelectedId(requisition.id)}
@@ -158,9 +189,6 @@ export default function MyRequisitionsPage() {
         <Modal title={`Requisition — ${selected.id}`} onClose={() => setSelectedId(null)} wide>
           <ApplicantRequisitionDetail
             requisition={selected}
-            vehicles={vehicles}
-            drivers={drivers}
-            allocations={allocations}
             requester={currentUser}
             onDownloadConfirmationSlip={handleDownloadConfirmationSlip}
             onEditAndResubmit={() => navigate(`/apply?resubmit=${selected.id}`)}

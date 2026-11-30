@@ -1,27 +1,22 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import useUsers from "@/features/users/hooks/useUsers";
-import useOtp from "@/features/auth/hooks/useOtp";
+import useAuth from "@/features/auth/hooks/useAuth";
+import * as authApi from "@/shared/api/auth";
+import { errorMessage } from "@/shared/api/client";
 import { isSustEmail } from "@/features/auth/utils/authUtils";
-import type { UserAccount } from "@/types";
-import AuthShell, { AuthError, DevCodeNote } from "@/features/auth/components/AuthShell";
+import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import Button from "@/shared/ui/Button";
 import { FIELD_BOXED, FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
-import { STORAGE_KEYS } from "@/shared/config/storageKeys";
-
-const PENDING_EMAIL_KEY = STORAGE_KEYS.pendingEmail;
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { findByEmail, add } = useUsers();
-  const { requestOtp } = useOtp();
+  const { pendingOtp, setPendingOtp } = useAuth();
 
-  const [email, setEmail] = useState(() => localStorage.getItem(PENDING_EMAIL_KEY) ?? "");
+  const [email, setEmail] = useState(pendingOtp?.email ?? "");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [devCode, setDevCode] = useState<string | null>(null);
 
-  function handleSubmit(event: React.FormEvent) {
+  async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
 
@@ -31,38 +26,14 @@ export default function RegisterPage() {
       return;
     }
 
-    const existing = findByEmail(trimmed);
-    if (existing && existing.isVerified) {
-      setError("This email is already registered. Try logging in instead.");
-      return;
-    }
-
     setSubmitting(true);
-
-    const result = requestOtp(trimmed);
-    if (!result.ok) {
-      setError("Could not generate an OTP. Please try again.");
+    try {
+      setPendingOtp(await authApi.register(trimmed));
+      navigate("/otp");
+    } catch (caught) {
+      setError(errorMessage(caught));
       setSubmitting(false);
-      return;
     }
-
-    if (!existing) {
-      const newUser: UserAccount = {
-        id: `USR-${crypto.randomUUID()}`,
-        email: trimmed,
-        role: "Applicant",
-        isVerified: false,
-        createdAt: new Date().toISOString(),
-      };
-      add(newUser);
-    }
-
-    setDevCode(result.code);
-    localStorage.setItem(PENDING_EMAIL_KEY, trimmed);
-
-    setTimeout(() => {
-      navigate("/otp", { state: { email: trimmed, devCode: result.code } });
-    }, 400);
   }
 
   return (
@@ -94,8 +65,6 @@ export default function RegisterPage() {
         </label>
 
         {error ? <AuthError>{error}</AuthError> : null}
-
-        {devCode ? <DevCodeNote label={`OTP for ${email}:`} code={devCode} /> : null}
 
         <Button type="submit" disabled={submitting} className="w-full">
           {submitting ? "Sending code…" : "Send verification code →"}

@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 import useRequisitions from "@/features/requisitions/hooks/useRequisitions";
-import useAllocations from "@/features/requisitions/hooks/useAllocations";
+import { allocationsOf } from "@/features/requisitions/utils/allocationUtils";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
 import StatCard from "@/shared/ui/StatCard";
 import { isInActiveQueue } from "@/features/requisitions/utils/requisitionUtils";
@@ -13,7 +13,7 @@ export default function TransportAdministratorDashboard() {
   const { vehicles } = useVehicles();
   const { drivers } = useDrivers();
   const { requisitions } = useRequisitions();
-  const { allocations } = useAllocations();
+  const allocations = allocationsOf(requisitions);
   const { unreadCount } = useNotifications();
 
   const today = todayString();

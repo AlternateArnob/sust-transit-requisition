@@ -109,16 +109,11 @@ export interface Requisition {
   /** ISO timestamp of the latest resubmission after a send-back. */
   resubmittedAt?: string;
   /**
-   * The optional file uploaded in the
-   * Details step of the application form (FRD §5.1 "Supporting document, where
-   * applicable"). Stored as a data URL alongside the requisition, same
-   * pattern as `signatureDataUrl` on UserAccount, so it can persist in
-   * localStorage without a separate file-storage layer. Only visible to
-   * Transport Office staff reviewing the application — it is not part
-   * of the confirmation slip (FRD §20's field list doesn't include it).
+   * The optional file uploaded with the application (FRD §5.1). `supportingDocumentUrl` is
+   * `/api/v1/files/:id`; it needs the bearer token, so it is opened as a blob (`useFileUrl`).
    */
   supportingDocumentName?: string;
-  supportingDocumentDataUrl?: string;
+  supportingDocumentUrl?: string;
   createdAt: string;
   trips: Trip[];
 }
