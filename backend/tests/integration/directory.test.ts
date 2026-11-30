@@ -142,6 +142,9 @@ describe("admin account seed", () => {
       vi.stubEnv("NODE_ENV", "production");
       vi.stubEnv("OTP_DEV_ECHO", "false");
       vi.stubEnv("COOKIE_SECURE", "true");
+      // Production refuses the public placeholders that the test setup uses.
+      vi.stubEnv("JWT_ACCESS_SECRET", "a-production-secret-of-more-than-32-characters");
+      vi.stubEnv("DB_PASSWORD", "a-production-password-1");
       if (adminPassword) vi.stubEnv("SEED_ADMIN_PASSWORD", adminPassword);
       else vi.stubEnv("SEED_ADMIN_PASSWORD", "Admin@123");
     };

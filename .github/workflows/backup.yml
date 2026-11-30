@@ -1,0 +1,74 @@
+name: Database backup
+
+# Dumps the production database (TiDB Cloud) once a day and keeps the encrypted dump as a workflow
+# artifact for 30 days (Part 1 §19.4: the free tier has no backup guarantee).
+#
+# The dump holds emails, phone numbers and signature images, and artifacts of a PUBLIC repository
+# can be downloaded by any GitHub user, so the file is always encrypted (GnuPG, AES-256) before it
+# is uploaded. Keep BACKUP_PASSPHRASE somewhere other than GitHub too: without it a backup is useless.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   BACKUP_DB_HOST        e.g. gateway01.ap-southeast-1.prod.aws.tidbcloud.com
+#   BACKUP_DB_PORT        4000 for TiDB Cloud (3306 for plain MySQL)
+#   BACKUP_DB_USER        a database user that may read every table (a read-only user is enough)
+#   BACKUP_DB_PASSWORD
+#   BACKUP_DB_NAME        sust_transit
+#   BACKUP_PASSPHRASE     32+ random characters, e.g. `openssl rand -base64 36`
+#
+# GitHub switches scheduled workflows off after 60 days without repository activity: if the
+# Actions tab says so, press "Enable workflow". Restore: backend/docs/BACKUP.md.
+
+on:
+  schedule:
+    # 02:41 in Dhaka (UTC+6) = 20:41 UTC the day before. Off the hour on purpose: GitHub delays jobs at :00.
+    - cron: "41 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the secrets
+        env:
+          BACKUP_DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          BACKUP_DB_USER: ${{ secrets.BACKUP_DB_USER }}
+          BACKUP_DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          BACKUP_DB_NAME: ${{ secrets.BACKUP_DB_NAME }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+        run: |
+          for name in BACKUP_DB_HOST BACKUP_DB_USER BACKUP_DB_PASSWORD BACKUP_DB_NAME BACKUP_PASSPHRASE; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Set the $name repository secret."
+              exit 1
+            fi
+          done
+
+      - name: Install the MySQL client
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq mysql-client
+
+      - name: Dump and encrypt
+        working-directory: backend
+        env:
+          DB_HOST: ${{ secrets.BACKUP_DB_HOST }}
+          DB_PORT: ${{ secrets.BACKUP_DB_PORT }}
+          DB_USER: ${{ secrets.BACKUP_DB_USER }}
+          DB_PASSWORD: ${{ secrets.BACKUP_DB_PASSWORD }}
+          DB_NAME: ${{ secrets.BACKUP_DB_NAME }}
+          DB_SSL: "true"
+          STORAGE_DRIVER: db # production keeps files in the database, so the dump already holds them
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          BACKUP_DIR: ${{ runner.temp }}/backup
+        run: bash scripts/backup.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup/*
+          retention-days: 30
+          if-no-files-found: error

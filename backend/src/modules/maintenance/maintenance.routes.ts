@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type RequestHandler } from "express";
 import { env } from "../../config/env.js";
 import { notFound, unauthenticated } from "../../errors/AppError.js";
+import { cleanupLimiter } from "../../middleware/rateLimit.js";
 import { validate } from "../../middleware/validate.js";
 import { cleanupQuery } from "./maintenance.schemas.js";
 import { runCleanup } from "./maintenance.service.js";
@@ -29,6 +30,7 @@ export const internalRouter = Router();
 
 internalRouter.post(
   "/cleanup",
+  cleanupLimiter,
   requireCleanupToken,
   validate({ query: cleanupQuery }),
   async (req, res) => {

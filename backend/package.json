@@ -22,7 +22,10 @@
     "migrate:rollback:all": "tsx node_modules/knex/bin/cli.js migrate:rollback --all",
     "seed": "tsx node_modules/knex/bin/cli.js seed:run",
     "db:reset": "tsx scripts/assert-dev.ts && tsx node_modules/knex/bin/cli.js migrate:rollback --all && tsx node_modules/knex/bin/cli.js migrate:latest && tsx node_modules/knex/bin/cli.js seed:run",
-    "openapi": "tsx scripts/generate-openapi.ts"
+    "openapi": "tsx scripts/generate-openapi.ts",
+    "perf:profile": "tsx scripts/perf/profile.ts",
+    "backup": "bash scripts/backup.sh",
+    "restore": "bash scripts/restore.sh"
   },
   "dependencies": {
     "argon2": "^0.45.2",

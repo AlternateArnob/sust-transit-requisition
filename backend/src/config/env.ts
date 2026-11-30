@@ -111,6 +111,13 @@ const baseSchema = z.object({
   SEED_ADMIN_PASSWORD: z.string().min(1).default(DEFAULT_SEED_ADMIN_PASSWORD),
 });
 
+/** Values that ship in `.env.example` and the test setup: public, so never acceptable in production. */
+const PLACEHOLDER_SECRETS = new Set([
+  "long-random-string-at-least-32-chars",
+  "test-secret-that-is-at-least-32-characters-long",
+]);
+const PLACEHOLDER_DB_PASSWORDS = new Set(["change-me", "root-change-me"]);
+
 export const envSchema = baseSchema.superRefine((cfg, ctx) => {
   if (cfg.DB_POOL_MIN > cfg.DB_POOL_MAX) {
     ctx.addIssue({
@@ -161,6 +168,20 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
         code: "custom",
         path: ["JWT_ACCESS_SECRET"],
         message: "must be at least 32 characters in production",
+      });
+    } else if (PLACEHOLDER_SECRETS.has(cfg.JWT_ACCESS_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["JWT_ACCESS_SECRET"],
+        message: "is the public placeholder from .env.example; generate a random secret",
+      });
+    }
+    if (PLACEHOLDER_DB_PASSWORDS.has(cfg.DB_PASSWORD)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["DB_PASSWORD"],
+        message:
+          "is the public placeholder from .env.example / docker-compose; set a real password",
       });
     }
   }

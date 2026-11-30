@@ -96,6 +96,28 @@ export const otpLimiter = createRateLimiter({
   store: trackedStore(),
 });
 
+/**
+ * 300 refresh/logout calls per 15 minutes per IP. The cookie is the credential, so this only has to
+ * stop a flood of guessed tokens; it is generous because every page load of every user behind a
+ * shared campus address refreshes the session.
+ */
+export const sessionLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 300,
+  message: "Too many requests. Please try again later.",
+  keyGenerator: clientIp,
+  store: trackedStore(),
+});
+
+/** 20 calls per 15 minutes per IP to `/internal/cleanup`, counted before the token is checked. */
+export const cleanupLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 20,
+  message: "Too many requests. Please try again later.",
+  keyGenerator: clientIp,
+  store: trackedStore(),
+});
+
 // --- Per-user limiters (Part 1 §8.5) --------------------------------------------------------------
 
 /** Limits by the logged-in user, falling back to the IP. Run after `authenticate`. */

@@ -14,6 +14,7 @@ const production = {
   NODE_ENV: "production",
   OTP_DEV_ECHO: "false",
   COOKIE_SECURE: "true",
+  DB_PASSWORD: "a-real-password-1",
 };
 
 function issuesFor(source: Record<string, string>): string[] {
@@ -141,6 +142,23 @@ describe("parseEnv in production", () => {
       "JWT_ACCESS_SECRET",
     );
     expect(() => parseEnv({ ...production, JWT_ACCESS_SECRET: "y".repeat(32) })).not.toThrow();
+  });
+
+  it("refuses the public placeholder secrets and database passwords", () => {
+    for (const secret of [
+      "long-random-string-at-least-32-chars",
+      "test-secret-that-is-at-least-32-characters-long",
+    ]) {
+      expect(issuesFor({ ...production, JWT_ACCESS_SECRET: secret }).join("\n")).toContain(
+        "JWT_ACCESS_SECRET",
+      );
+    }
+    for (const password of ["change-me", "root-change-me"]) {
+      expect(issuesFor({ ...production, DB_PASSWORD: password }).join("\n")).toContain(
+        "DB_PASSWORD",
+      );
+    }
+    expect(() => parseEnv({ ...production, DB_PASSWORD: "a-real-password-1" })).not.toThrow();
   });
 
   it("does not apply the production rules in development", () => {
