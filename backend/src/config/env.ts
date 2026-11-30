@@ -98,6 +98,15 @@ const baseSchema = z.object({
   MAX_SIGNATURE_BYTES: positiveInt.default(1_048_576),
   MAX_DOCUMENT_BYTES: positiveInt.default(5_242_880),
 
+  // --- Maintenance (Part 2 Step 24) ---
+  /** Run the in-process cron jobs (server.ts only; tests never start them). */
+  JOBS_ENABLED: booleanString.default(true),
+  /**
+   * Bearer secret for `POST /internal/cleanup`, called by a scheduled GitHub Actions job because a
+   * sleeping free-tier service does not run cron. Empty = the endpoint does not exist (404).
+   */
+  CLEANUP_TOKEN: z.string().default(""),
+
   // --- Seed ---
   SEED_ADMIN_PASSWORD: z.string().min(1).default(DEFAULT_SEED_ADMIN_PASSWORD),
 });
@@ -115,6 +124,14 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
       code: "custom",
       path: ["BREVO_API_KEY"],
       message: "is required when MAIL_DRIVER=brevo",
+    });
+  }
+  if (cfg.CLEANUP_TOKEN !== "" && cfg.CLEANUP_TOKEN.length < 32) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["CLEANUP_TOKEN"],
+      message:
+        "must be at least 32 characters when set (or leave it empty to disable the endpoint)",
     });
   }
   if (cfg.COOKIE_SAMESITE === "none" && !cfg.COOKIE_SECURE) {

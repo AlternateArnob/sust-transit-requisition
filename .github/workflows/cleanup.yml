@@ -1,0 +1,39 @@
+name: Scheduled cleanup
+
+# The free Render service sleeps, and node-cron does not run while it sleeps (Part 1 §19.4).
+# This job wakes it once a day and runs the same housekeeping as the in-process jobs:
+# expired OTP challenges, expired refresh tokens and orphan files.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   API_URL        the backend's base URL without a trailing slash, e.g. https://sust-transit.onrender.com
+#   CLEANUP_TOKEN  the same value as CLEANUP_TOKEN in the Render dashboard (32+ random characters)
+
+on:
+  schedule:
+    # 03:17 in Dhaka (UTC+6) = 21:17 UTC the day before. Off the hour on purpose: GitHub delays jobs at :00.
+    - cron: "17 21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call POST /internal/cleanup
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          CLEANUP_TOKEN: ${{ secrets.CLEANUP_TOKEN }}
+        run: |
+          if [ -z "$API_URL" ] || [ -z "$CLEANUP_TOKEN" ]; then
+            echo "::error::Set the API_URL and CLEANUP_TOKEN repository secrets."
+            exit 1
+          fi
+          # A sleeping Render service needs about a minute to wake, so retry for a while.
+          curl --fail-with-body --silent --show-error \
+            --retry 6 --retry-delay 20 --retry-all-errors --max-time 120 \
+            -X POST \
+            -H "Authorization: Bearer ${CLEANUP_TOKEN}" \
+            "${API_URL}/api/v1/internal/cleanup"
+          echo

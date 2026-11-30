@@ -75,6 +75,18 @@ export const componentSchemas: Record<string, Json> = {
     "time",
   ]),
   Version: looseObject({ version: str }),
+  CleanupResult: obj(
+    {
+      task: oneOf(["all", "auth", "files"]),
+      auth: obj({ otpChallenges: int, refreshTokens: int }, ["otpChallenges", "refreshTokens"]),
+      files: obj({ deletedRows: int, deletedStrayFiles: int }, [
+        "deletedRows",
+        "deletedStrayFiles",
+      ]),
+      durationMs: int,
+    },
+    ["task", "durationMs"],
+  ),
 
   PublicUser: obj(
     {

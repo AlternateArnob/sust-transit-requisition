@@ -493,3 +493,37 @@ Deviations / notes:
 
 - Responses of the slip endpoints and the three mileage lists are documented only as "an object" (`Slip`, `MileageList`); their payloads follow §15 and are not pinned field by field here. Tighten them when the frontend cut-over (Step 23) needs typed slips.
 - Not generated from `zod-to-openapi` (not Zod 4 ready); `z.toJSONSchema` from Zod itself is used instead.
+
+## Step 23 — Frontend cut-over — 2026-11-30
+
+- The React app runs on the API in twelve sub-steps (`docs/STEP_23_FRONTEND_CUTOVER_PLAN.md`, commits `Step 23.N`). Server state is read and changed through TanStack Query; the access token lives in memory and the refresh cookie is httpOnly. No `localStorage` data store is left in `frontend/src` (`grep -rn localStorage frontend/src` finds only a comment in `shared/api/client.ts`).
+- 23.12 removed the last leftovers: `useLocalStorageCollection`, `storageKeys`, `useRequisitions` (an empty localStorage list), `useLegacyUsers`.
+- Browser journeys: `frontend/e2e/` (Playwright, `npm run e2e`) has one spec per role of §21 item 7, against the real API and `sust_transit_test`; see `frontend/e2e/README.md`.
+
+Deviations / notes:
+
+- **The five journeys have been written but not run.** The authoring environment could not download a Playwright browser or start MySQL, so the selectors and request shapes were checked against the component source and the OpenAPI file, not executed. The first `npm run e2e` on a machine with Docker is the real check; expect to adjust some locators. The step is not fully done until the five specs pass.
+- The specs prepare data through the API and drive the role's own screens in the browser. The long requisition form is not driven; the Transport Office steps inside the applicant journey are API calls.
+- The staff requisition view no longer shows the requester's signature: the requisition API does not expose another user's signature (it appears on the slips), and the old lookup returned an empty list, so the block always read "No signature on file".
+- A Department Head's dashboard is the applicant dashboard, shown inside the admin layout at `/admin`.
+- "Pending Requisitions" on the Transport dashboards is the caller's own queue (as Step 20 documented), so it differs from the old prototype whenever the other queue is non-empty.
+
+## Step 24 — Hardening, jobs and performance — 2026-11-30
+
+### 24.0 Repository layout
+
+- The backend had been committed under `.github/backend/`, while the plan, the CI workflow (`working-directory: backend`), the Render/Vercel settings and every document say `backend/`. It now lives in `backend/` (a pure rename, no file changed). `server-ci.yml` started to match its own `paths` filter again. The Step 23 progress entry that sat in `step-23-progress-entry.md` at the repo root was moved into this file.
+
+### 24.1 Scheduled jobs (Part 1 §19.3)
+
+- `modules/maintenance/maintenance.service.ts`: `purgeExpiredOtpChallenges`, `purgeExpiredRefreshTokens`, `runAuthCleanup`, and `runCleanup(task)` (`all` | `auth` | `files`, the file part being Step 21's `purgeOrphanFiles`). Deletes run in batches of 1000 (`DELETE … LIMIT ?`, at most 50 batches per table per run) with bound parameters. Two overlapping calls for the same task share one run.
+- `jobs/scheduler.ts` (`node-cron`, time zone `Asia/Dhaka`, `noOverlap`): `auth-cleanup` daily 03:00, `file-cleanup` daily 03:30. `server.ts` starts them unless `NODE_ENV=test` or `JOBS_ENABLED=false`, and stops them in the graceful shutdown. A failing run is logged, never thrown.
+- `POST /internal/cleanup[?task=all|auth|files]` for a host that sleeps. It needs `Authorization: Bearer <CLEANUP_TOKEN>` (compared with `timingSafeEqual` over SHA-256 digests) and answers `404` when `CLEANUP_TOKEN` is empty, so the endpoint does not exist until it is configured. `CLEANUP_TOKEN` must be 32+ characters when set. Documented in `openapi.yaml` (81 operations).
+- `.github/workflows/cleanup.yml` calls it every day at 03:17 Dhaka time (retries for the cold start; secrets `API_URL`, `CLEANUP_TOKEN`).
+- Tests: `tests/integration/maintenance.test.ts` (22), `tests/unit/scheduler.test.ts` (6), `tests/unit/maintenanceEnv.test.ts` (3).
+
+Deviations / notes:
+
+- **Revoked refresh tokens are kept until they expire.** Part 2 says "expired/revoked". Presenting a revoked token is how a replayed token is detected and its family revoked (§8.4); deleting revoked rows early would make a stolen token look merely unknown. The purge is therefore by `expires_at`; logged-out sessions disappear when their 14 days are over.
+- **An expired OTP challenge is kept until its send window has also passed.** `otp_challenges` carries the per-email send counter (§8.2, 5 sends per hour; migration 007). Deleting a row 10 minutes after expiry would reset the counter and let a caller get past the hourly cap. The purge needs `expires_at < now` **and** `COALESCE(send_window_started_at, last_sent_at) < now - 1 h`.
+- The lazy purge at login (the other option of Part 2) was not added: the endpoint plus the GitHub Actions call covers a sleeping host without putting deletes on the login path.

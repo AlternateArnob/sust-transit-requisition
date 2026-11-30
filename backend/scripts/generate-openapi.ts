@@ -4,6 +4,7 @@ import { stringify } from "yaml";
 import { z } from "zod";
 import { env } from "../src/config/env.js";
 import { listAuditLogsQuery } from "../src/modules/audit/audit.schemas.js";
+import { cleanupQuery } from "../src/modules/maintenance/maintenance.schemas.js";
 import {
   loginBody,
   registerBody,
@@ -58,7 +59,7 @@ import { componentSchemas, ref } from "./openapi/schemas.js";
 // tests/integration/openapi.test.ts fails when a registered route is missing from it.
 
 type Json = Record<string, unknown>;
-type Auth = "none" | "bearer" | "onboarding" | "cookie";
+type Auth = "none" | "bearer" | "onboarding" | "cookie" | "cleanup";
 
 interface Operation {
   method: "get" | "post" | "put" | "patch" | "delete";
@@ -99,6 +100,18 @@ const operations: Operation[] = [
     summary: "Build version",
     auth: "none",
     ok: { 200: "Version" },
+  }),
+
+  o({
+    method: "post",
+    path: "/internal/cleanup",
+    tag: "Meta",
+    summary:
+      "Purge expired OTP challenges and refresh tokens and orphan files (for a scheduled job; 404 when CLEANUP_TOKEN is not set)",
+    auth: "cleanup",
+    query: cleanupQuery,
+    ok: { 200: "CleanupResult" },
+    errors: [404],
   }),
 
   // --- auth -----------------------------------------------------------------------------------
@@ -994,7 +1007,13 @@ function buildOperation(op: Operation): Json {
 
   const parameters = [...pathParameters(op.path), ...(op.query ? queryParameters(op.query) : [])];
   const security =
-    op.auth === "none" ? [] : op.auth === "cookie" ? [{ refreshCookie: [] }] : [{ bearerAuth: [] }];
+    op.auth === "none"
+      ? []
+      : op.auth === "cookie"
+        ? [{ refreshCookie: [] }]
+        : op.auth === "cleanup"
+          ? [{ cleanupToken: [] }]
+          : [{ bearerAuth: [] }];
 
   return {
     tags: [op.tag],
@@ -1054,6 +1073,11 @@ export function buildDocument(): Json {
     components: {
       securitySchemes: {
         bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+        cleanupToken: {
+          type: "http",
+          scheme: "bearer",
+          description: "The shared CLEANUP_TOKEN secret, not a user access token.",
+        },
         refreshCookie: {
           type: "apiKey",
           in: "cookie",

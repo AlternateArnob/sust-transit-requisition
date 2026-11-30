@@ -59,6 +59,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Version"
+  /internal/cleanup:
+    post:
+      tags:
+        - Meta
+      summary: Purge expired OTP challenges and refresh tokens and orphan files (for a scheduled job; 404 when CLEANUP_TOKEN is not set)
+      operationId: postInternalCleanup
+      parameters:
+        - name: task
+          in: query
+          required: false
+          schema:
+            default: all
+            type: string
+            enum:
+              - all
+              - auth
+              - files
+      security:
+        - cleanupToken: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CleanupResult"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /auth/register:
     post:
       tags:
@@ -4430,6 +4474,10 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+    cleanupToken:
+      type: http
+      scheme: bearer
+      description: The shared CLEANUP_TOKEN secret, not a user access token.
     refreshCookie:
       type: apiKey
       in: cookie
@@ -4490,6 +4538,35 @@ components:
       properties:
         version: *a1
       additionalProperties: true
+    CleanupResult:
+      type: object
+      properties:
+        task:
+          type: string
+          enum:
+            - all
+            - auth
+            - files
+        auth:
+          type: object
+          properties:
+            otpChallenges: *a2
+            refreshTokens: *a2
+          required:
+            - otpChallenges
+            - refreshTokens
+        files:
+          type: object
+          properties:
+            deletedRows: *a2
+            deletedStrayFiles: *a2
+          required:
+            - deletedRows
+            - deletedStrayFiles
+        durationMs: *a2
+      required:
+        - task
+        - durationMs
     PublicUser:
       type: object
       properties:

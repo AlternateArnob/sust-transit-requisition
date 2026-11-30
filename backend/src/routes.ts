@@ -20,6 +20,7 @@ import {
   scheduleLookupRouter,
   transportScheduleRouter,
 } from "./modules/transportSchedule/transportSchedule.routes.js";
+import { internalRouter } from "./modules/maintenance/maintenance.routes.js";
 import { meRouter } from "./modules/users/profile.routes.js";
 import { usersRouter } from "./modules/users/user.admin.routes.js";
 import { vehiclesRouter } from "./modules/vehicles/vehicle.routes.js";
@@ -28,6 +29,7 @@ import { vehiclesRouter } from "./modules/vehicles/vehicle.routes.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
+apiRouter.use("/internal", internalRouter);
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/directory", directoryRouter);
 apiRouter.use("/me", meRouter);
