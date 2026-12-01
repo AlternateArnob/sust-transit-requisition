@@ -5,7 +5,7 @@
 **Delivery:** the work is done step by step on a clone of the repo, verified after every step, and handed over as a **patch file** (plus a fallback archive). See [Delivery](#delivery).
 
 ---
-
+ 
 ## Ground rules
 
 1. **No functional changes.** Every screen, rule, route and stored value behaves exactly as before. After each step `npm run build` and `npm run lint` must pass and the role click-through must show no console errors.
