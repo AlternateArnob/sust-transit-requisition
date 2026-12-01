@@ -5,6 +5,7 @@ import { buttonClass } from "@/shared/ui/buttonStyles";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { ApiRole, ApiUser } from "@/shared/api/types";
 import type { UpdateUserInput } from "@/shared/api/users";
+import { roleLabel } from "@/shared/utils/roleLabel";
 import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
 
 const ALL_ROLES: ApiRole[] = [
@@ -109,7 +110,7 @@ export default function EditAccountForm({
         >
           {ALL_ROLES.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {roleLabel(item)}
             </option>
           ))}
         </select>

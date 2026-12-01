@@ -1,5 +1,6 @@
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import type { ApiUser } from "@/shared/api/types";
+import { roleLabel } from "@/shared/utils/roleLabel";
 import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 
 interface UsersTableProps {
@@ -46,7 +47,7 @@ export default function UsersTable({
                     )}
                   </td>
                   <td className="px-4 py-3 text-text-muted">{user.email}</td>
-                  <td className="px-4 py-3 text-text-muted">{user.role}</td>
+                  <td className="px-4 py-3 text-text-muted">{roleLabel(user.role)}</td>
                   <td className="px-4 py-3">
                     <span
                       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${

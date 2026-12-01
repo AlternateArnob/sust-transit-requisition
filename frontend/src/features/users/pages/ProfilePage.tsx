@@ -8,6 +8,7 @@ import { saveProfile } from "@/shared/api/profile";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
 import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import { roleLabel } from "@/shared/utils/roleLabel";
 
 /**
  * Self-service profile editing for Transport Office and Super Admin accounts: name and mobile.
@@ -59,7 +60,7 @@ export default function ProfilePage() {
     <div className="mx-auto max-w-lg space-y-6">
       <PageTitle
         title="Edit Profile"
-        subtitle={<>{currentUser.role} — update your own account details.</>}
+        subtitle={<>{roleLabel(currentUser.role)} — update your own account details.</>}
       />
 
       <form
