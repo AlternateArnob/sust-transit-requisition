@@ -17,9 +17,11 @@ const clock = (seconds: number): string =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 export default function OtpPage() {
-  const { pendingOtp } = useAuth();
+  const { pendingOtp, currentUser } = useAuth();
   // The code is only known in memory. After a reload there is nothing to verify: start again.
-  if (!pendingOtp) return <Navigate to="/register" replace />;
+  // Right after a successful verification `pendingOtp` is cleared and the user is signed in for
+  // onboarding; they are on their way to the profile page, not back to the start.
+  if (!pendingOtp) return <Navigate to={currentUser ? "/profile-setup" : "/register"} replace />;
   return <OtpForm pending={pendingOtp} />;
 }
 
