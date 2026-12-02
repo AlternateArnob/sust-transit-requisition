@@ -129,8 +129,8 @@ export const IDEMPOTENCY_TTL_HOURS = 24;
 export const IDEMPOTENCY_KEY_MAX_LENGTH = 100;
 
 /** Part 1 §8.1: after this many consecutive wrong passwords the account is locked for a while. */
-export const LOGIN_MAX_FAILED_ATTEMPTS = 5;
-export const LOGIN_LOCKOUT_MINUTES = 15;
+export const LOGIN_MAX_FAILED_ATTEMPTS = 10;
+export const LOGIN_LOCKOUT_MINUTES = 1;
 
 /** Part 1 §8.4: /auth/refresh and /auth/logout require this header (a cheap CSRF defence). */
 export const CSRF_HEADER = "x-requested-with";
