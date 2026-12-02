@@ -19,8 +19,8 @@ function readFrontendList(source: string, name: string): string[] {
 }
 
 describe("directory seed data", () => {
-  it("has 27 departments and 15 offices (Part 1 §16.1)", () => {
-    expect(DEPARTMENT_SEEDS).toHaveLength(27);
+  it("has 28 departments and 15 offices (Part 1 §16.1)", () => {
+    expect(DEPARTMENT_SEEDS).toHaveLength(28);
     expect(OFFICE_SEEDS).toHaveLength(15);
   });
 

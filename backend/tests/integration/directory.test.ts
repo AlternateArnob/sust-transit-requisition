@@ -19,11 +19,11 @@ afterAll(async () => {
 });
 
 describe("GET /directory/departments", () => {
-  it("is public and returns the 27 seeded departments, alphabetically", async () => {
+  it("is public and returns the 28 seeded departments, alphabetically", async () => {
     const res = await request(app).get(`${BASE}/directory/departments`);
     expect(res.status).toBe(200);
     const names = res.body.data as string[];
-    expect(names).toHaveLength(27);
+    expect(names).toHaveLength(28);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(names).toContain("Computer Science and Engineering");
     expect(names).not.toContain("Central Library");
@@ -32,7 +32,7 @@ describe("GET /directory/departments", () => {
   it("leaves out a department that has been switched off", async () => {
     await db("directory_units").where({ name: "Physics" }).update({ is_active: 0 });
     const res = await request(app).get(`${BASE}/directory/departments`);
-    expect(res.body.data).toHaveLength(26);
+    expect(res.body.data).toHaveLength(27);
     expect(res.body.data).not.toContain("Physics");
   });
 
@@ -80,7 +80,7 @@ describe("directory seed", () => {
     await seedDirectoryUnits(db);
     await seedDirectoryUnits(db);
     const total = await db("directory_units").count({ count: "*" }).first();
-    expect(Number(total?.count)).toBe(42);
+    expect(Number(total?.count)).toBe(43);
     const physics = await db("directory_units").where({ name: "Physics" }).first();
     expect(physics.is_active).toBe(0);
   });

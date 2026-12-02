@@ -53,6 +53,7 @@ export const DEPARTMENT_SEEDS: readonly DepartmentSeed[] = [
     school: "School of Agriculture and Mineral Sciences",
   },
   { name: "Business Administration", school: "School of Management & Business Administration" },
+  { name: "Software Engineering", school: "Institute of Information and Communication Technology" },
 ];
 
 export const OFFICE_SEEDS: readonly string[] = [
