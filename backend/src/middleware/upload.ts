@@ -1,5 +1,6 @@
 import express, { type RequestHandler } from "express";
 import multer from "multer";
+import { DIRECTORY_IMPORT_MAX_BYTES } from "../config/constants.js";
 import { env } from "../config/env.js";
 import { AppError } from "../errors/AppError.js";
 
@@ -90,6 +91,34 @@ export function acceptDocument(): RequestHandler {
           415,
           "UNSUPPORTED_MEDIA_TYPE",
           `Send the document as multipart/form-data (field "${DOCUMENT_FIELD}").`,
+        ),
+      );
+      return;
+    }
+    multipart(req, res, (error?: unknown) => next(error ? toUploadError(error) : undefined));
+  };
+}
+
+export const CSV_FIELD = "file";
+
+/**
+ * Reads the directory CSV sent as `multipart/form-data` (field `file`, one file, no other fields),
+ * held in memory and capped at `DIRECTORY_IMPORT_MAX_BYTES`. The file's type and content are
+ * checked by the import. Run it after `authenticate` and `requireRole`.
+ */
+export function acceptCsv(): RequestHandler {
+  const multipart = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: DIRECTORY_IMPORT_MAX_BYTES, files: 1, fields: 0 },
+  }).single(CSV_FIELD);
+
+  return (req, res, next) => {
+    if (!req.is("multipart/form-data")) {
+      next(
+        new AppError(
+          415,
+          "UNSUPPORTED_MEDIA_TYPE",
+          `Send the CSV as multipart/form-data (field "${CSV_FIELD}").`,
         ),
       );
       return;

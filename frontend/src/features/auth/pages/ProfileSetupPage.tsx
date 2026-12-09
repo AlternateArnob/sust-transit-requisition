@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import useAuth from "@/features/auth/hooks/useAuth";
 import ProfileField from "@/features/auth/components/ProfileField";
@@ -6,25 +6,16 @@ import SignatureUpload from "@/features/auth/components/SignatureUpload";
 import SustLogo from "@/shared/ui/SustLogo";
 import { SECTION_TITLE } from "@/features/requisitions/components/application/formTheme";
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
-import { APPLICANT_PROFILES } from "@/types";
-import type { ApplicantProfile, UserAccount } from "@/types";
-import { requiresProfileFields } from "@/features/auth/utils/authUtils";
 import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
 import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
-import { useDirectory } from "@/shared/api/directory";
 import { saveProfile, uploadSignature } from "@/shared/api/profile";
 import useFileUrl from "@/shared/api/useFileUrl";
 import { errorMessage, fieldErrors, getTokenKind } from "@/shared/api/client";
+import { profileLabel } from "@/shared/utils/profileLabel";
 
 interface ProfileFormErrors {
-  fullName?: string;
   mobile?: string;
-  department?: string;
-  office?: string;
-  designation?: string;
-  studentRegNumber?: string;
   signature?: string;
-  applicantProfile?: string;
   password?: string;
   confirmPassword?: string;
 }
@@ -32,17 +23,8 @@ interface ProfileFormErrors {
 export default function ProfileSetupPage() {
   const navigate = useNavigate();
   const { currentUser, isAuthenticated, login, reloadUser } = useAuth();
-  const { departments, offices } = useDirectory();
 
-  const [fullName, setFullName] = useState(currentUser?.fullName ?? "");
   const [mobile, setMobile] = useState(currentUser?.mobile ?? "");
-  const [applicantProfile, setApplicantProfile] = useState<ApplicantProfile | "">(
-    currentUser?.applicantProfile ?? "",
-  );
-  const [department, setDepartment] = useState(currentUser?.department ?? "");
-  const [office, setOffice] = useState(currentUser?.office ?? "");
-  const [designation, setDesignation] = useState(currentUser?.designation ?? "");
-  const [studentRegNumber, setStudentRegNumber] = useState(currentUser?.studentRegNumber ?? "");
   const [signatureFile, setSignatureFile] = useState<File | undefined>();
   const existingSignatureUrl = useFileUrl(currentUser?.signatureUrl);
   // The server reports `nextStep` until the password and profile are complete.
@@ -66,44 +48,11 @@ export default function ProfileSetupPage() {
     }
   }, [isAuthenticated, currentUser, navigate]);
 
-  const requiredFields = useMemo(
-    () => (applicantProfile ? requiresProfileFields(applicantProfile) : []),
-    [applicantProfile],
-  );
-
-  // Locking is temporarily disabled: for now the applicant should be able
-  // to change department/designation/office/studentRegNumber at any time,
-  // including after verification. The lock infrastructure below
-  // (isLocked/requiredFields, and the `disabled={lockActive && ...}` wiring
-  // on each field) is left in place, just dormant, so it can be
-  // re-enabled later by restoring `Boolean(currentUser?.isVerified)` here
-  // without having to rebuild it.
-  const lockActive = false;
-
-  function isLocked(field: keyof UserAccount): boolean {
-    if (!lockActive) return false;
-    return requiredFields.includes(field);
-  }
-
   function validate(): ProfileFormErrors {
     const next: ProfileFormErrors = {};
 
-    if (!fullName.trim()) next.fullName = "Full name is required.";
     if (!mobile.trim()) next.mobile = "Mobile number is required.";
     if (!signatureFile && !currentUser?.hasSignature) next.signature = "Signature is required.";
-
-    if (applicantProfile === "Student") {
-      if (!department.trim()) next.department = "Department is required.";
-      if (!studentRegNumber.trim()) next.studentRegNumber = "Registration number is required.";
-    }
-    if (applicantProfile === "Teacher") {
-      if (!department.trim()) next.department = "Department is required.";
-      if (!designation.trim()) next.designation = "Designation is required.";
-    }
-    if (applicantProfile === "Officer") {
-      if (!office.trim()) next.office = "Office is required.";
-      if (!designation.trim()) next.designation = "Designation is required.";
-    }
 
     // The password is chosen once, here. Changing it later asks for the current one (below).
     if (!hasExistingPassword) {
@@ -135,16 +84,7 @@ export default function ProfileSetupPage() {
     try {
       // The server only accepts the profile once a signature exists, so the image goes first.
       if (signatureFile) await uploadSignature(signatureFile);
-      await saveProfile({
-        ...(applicantProfile ? { applicantProfile } : {}),
-        fullName: fullName.trim(),
-        mobile: mobile.trim(),
-        department: department.trim(),
-        office: office.trim(),
-        designation: designation.trim(),
-        studentRegNumber: studentRegNumber.trim(),
-        ...(hasExistingPassword ? {} : { password }),
-      });
+      await saveProfile({ mobile: mobile.trim(), ...(hasExistingPassword ? {} : { password }) });
 
       if (getTokenKind() === "onboarding") {
         // The onboarding token cannot be refreshed: sign in with the new password for a full session.
@@ -156,14 +96,13 @@ export default function ProfileSetupPage() {
       navigate(currentUser.role === "DepartmentHead" ? "/admin" : "/dashboard");
     } catch (error) {
       const fields = fieldErrors(error);
-      if (Object.keys(fields).length > 0) {
-        setErrors({
-          ...fields,
-          ...(fields.file ? { signature: fields.file } : {}),
-        });
-      } else {
-        setFormError(errorMessage(error));
-      }
+      const known: ProfileFormErrors = {
+        ...(fields.mobile ? { mobile: fields.mobile } : {}),
+        ...(fields.password ? { password: fields.password } : {}),
+        ...(fields.signature || fields.file ? { signature: fields.signature ?? fields.file } : {}),
+      };
+      if (Object.keys(known).length > 0) setErrors(known);
+      else setFormError(errorMessage(error));
       setSubmitting(false);
     }
   }
@@ -204,166 +143,51 @@ export default function ProfileSetupPage() {
           </header>
 
           <p className="mt-5 text-sm text-form-muted">
-            Update your details below at any time — this information is shown on your requisitions.
+            Your name and affiliation are shown on your requisitions. You only add your mobile
+            number, your signature and your password.
           </p>
 
+          {currentUser.identityFromDirectory ? null : (
+            <p className="mt-6 rounded-md border border-form-seal px-3 py-2 text-sm text-form-seal">
+              This account is not linked to the university records. Contact the Transport Office.
+            </p>
+          )}
+
           <form onSubmit={handleSubmit} className="mt-8 space-y-8">
-            <ProfileSection title="Applicant Type">
-              <div className="flex flex-col gap-4">
-                <ProfileField label="Applicant profile" required error={errors.applicantProfile}>
-                  <select
-                    value={applicantProfile}
-                    onChange={(event) =>
-                      setApplicantProfile(event.target.value as ApplicantProfile)
-                    }
-                    className={inputClass()}
-                  >
-                    <option value="">Select…</option>
-                    {APPLICANT_PROFILES.map((profile) => (
-                      <option key={profile} value={profile}>
-                        {profile}
-                      </option>
-                    ))}
-                  </select>
-                </ProfileField>
-              </div>
+            <ProfileSection title="From the University Records">
+              <p className="mb-4 text-sm text-form-muted">
+                These details come from the university records and cannot be changed here. If
+                something is wrong, contact the Transport Office.
+              </p>
+              <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <ReadOnlyValue label="Name" value={currentUser.fullName} />
+                <ReadOnlyValue
+                  label="Applicant type"
+                  value={
+                    currentUser.applicantProfile
+                      ? profileLabel(currentUser.applicantProfile)
+                      : undefined
+                  }
+                />
+                <ReadOnlyValue label="Department" value={currentUser.department} />
+                <ReadOnlyValue label="Office" value={currentUser.office} />
+                <ReadOnlyValue label="Designation" value={currentUser.designation} />
+                <ReadOnlyValue
+                  label="Student registration number"
+                  value={currentUser.studentRegNumber}
+                />
+              </dl>
             </ProfileSection>
 
-            <ProfileSection title="Personal and Affiliation Details">
-              <div className="flex flex-col gap-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <ProfileField label="Full name" required error={errors.fullName}>
-                    <input
-                      value={fullName}
-                      onChange={(event) => setFullName(event.target.value)}
-                      className={inputClass(!!errors.fullName)}
-                    />
-                  </ProfileField>
-
-                  <ProfileField label="Mobile" required error={errors.mobile}>
-                    <input
-                      type="tel"
-                      value={mobile}
-                      onChange={(event) => setMobile(event.target.value)}
-                      className={inputClass(!!errors.mobile)}
-                    />
-                  </ProfileField>
-                </div>
-
-                {applicantProfile === "Student" ? (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <ProfileField
-                      label="Department"
-                      required
-                      locked={isLocked("department")}
-                      error={errors.department}
-                    >
-                      <select
-                        value={department}
-                        onChange={(event) => setDepartment(event.target.value)}
-                        disabled={lockActive && isLocked("department")}
-                        className={inputClass(!!errors.department)}
-                      >
-                        <option value="">Select department…</option>
-                        {departments.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                    </ProfileField>
-                    <ProfileField
-                      label="Student registration number"
-                      required
-                      locked={isLocked("studentRegNumber")}
-                      error={errors.studentRegNumber}
-                    >
-                      <input
-                        value={studentRegNumber}
-                        onChange={(event) => setStudentRegNumber(event.target.value)}
-                        disabled={lockActive && isLocked("studentRegNumber")}
-                        className={inputClass(!!errors.studentRegNumber)}
-                      />
-                    </ProfileField>
-                  </div>
-                ) : null}
-
-                {applicantProfile === "Teacher" ? (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <ProfileField
-                      label="Department"
-                      required
-                      locked={isLocked("department")}
-                      error={errors.department}
-                    >
-                      <select
-                        value={department}
-                        onChange={(event) => setDepartment(event.target.value)}
-                        disabled={lockActive && isLocked("department")}
-                        className={inputClass(!!errors.department)}
-                      >
-                        <option value="">Select department…</option>
-                        {departments.map((dept) => (
-                          <option key={dept} value={dept}>
-                            {dept}
-                          </option>
-                        ))}
-                      </select>
-                    </ProfileField>
-                    <ProfileField
-                      label="Designation"
-                      required
-                      locked={isLocked("designation")}
-                      error={errors.designation}
-                    >
-                      <input
-                        value={designation}
-                        onChange={(event) => setDesignation(event.target.value)}
-                        disabled={lockActive && isLocked("designation")}
-                        className={inputClass(!!errors.designation)}
-                      />
-                    </ProfileField>
-                  </div>
-                ) : null}
-
-                {applicantProfile === "Officer" ? (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <ProfileField
-                      label="Office"
-                      required
-                      locked={isLocked("office")}
-                      error={errors.office}
-                    >
-                      <select
-                        value={office}
-                        onChange={(event) => setOffice(event.target.value)}
-                        disabled={lockActive && isLocked("office")}
-                        className={inputClass(!!errors.office)}
-                      >
-                        <option value="">Select office…</option>
-                        {offices.map((off) => (
-                          <option key={off} value={off}>
-                            {off}
-                          </option>
-                        ))}
-                      </select>
-                    </ProfileField>
-                    <ProfileField
-                      label="Designation"
-                      required
-                      locked={isLocked("designation")}
-                      error={errors.designation}
-                    >
-                      <input
-                        value={designation}
-                        onChange={(event) => setDesignation(event.target.value)}
-                        disabled={lockActive && isLocked("designation")}
-                        className={inputClass(!!errors.designation)}
-                      />
-                    </ProfileField>
-                  </div>
-                ) : null}
-              </div>
+            <ProfileSection title="Contact">
+              <ProfileField label="Mobile" required error={errors.mobile}>
+                <input
+                  type="tel"
+                  value={mobile}
+                  onChange={(event) => setMobile(event.target.value)}
+                  className={inputClass(!!errors.mobile)}
+                />
+              </ProfileField>
             </ProfileSection>
 
             <ProfileSection title="Signature">
@@ -427,7 +251,7 @@ export default function ProfileSetupPage() {
               </button>
               <button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || !currentUser.identityFromDirectory}
                 className="h-10 rounded-md bg-form-action px-5 text-sm font-medium text-white hover:bg-secondary disabled:opacity-60"
               >
                 {submitting ? "Saving…" : "Save Profile →"}
@@ -442,6 +266,19 @@ export default function ProfileSetupPage() {
           ) : null}
         </div>
       </main>
+    </div>
+  );
+}
+
+/** A value from the university records, shown as text, never as an input. */
+function ReadOnlyValue({ label, value }: { label: string; value: string | undefined }) {
+  if (!value) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <dt className="text-[13px] font-medium text-form-muted">{label}</dt>
+      <dd className="min-h-10 rounded-md border border-form-rule bg-form-band px-3 py-2 text-sm text-form-ink">
+        {value}
+      </dd>
     </div>
   );
 }

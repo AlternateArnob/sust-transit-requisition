@@ -33,18 +33,6 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const login = useCallback<AuthContextValue["login"]>(async (email, password) => {
-    const result = await authApi.login(email, password);
-    if (result.kind === "otp-required") {
-      setPendingOtp(result.dispatch);
-      return { kind: "otp-required" };
-    }
-    setAccessToken(result.session.accessToken);
-    const user = toSessionUser(result.session.user);
-    setSession({ loading: false, user });
-    return { kind: "session", user };
-  }, []);
-
   const startOnboarding = useCallback<AuthContextValue["startOnboarding"]>(
     async (onboardingToken) => {
       setAccessToken(onboardingToken, "onboarding");
@@ -59,6 +47,25 @@ export default function AuthProvider({ children }: { children: ReactNode }) {
       }
     },
     [],
+  );
+
+  const login = useCallback<AuthContextValue["login"]>(
+    async (email, password) => {
+      const result = await authApi.login(email, password);
+      if (result.kind === "otp-required") {
+        setPendingOtp(result.dispatch);
+        return { kind: "otp-required" };
+      }
+      if (result.kind === "onboarding") {
+        await startOnboarding(result.onboardingToken);
+        return { kind: "onboarding" };
+      }
+      setAccessToken(result.session.accessToken);
+      const user = toSessionUser(result.session.user);
+      setSession({ loading: false, user });
+      return { kind: "session", user };
+    },
+    [startOnboarding],
   );
 
   const reloadUser = useCallback(async () => {

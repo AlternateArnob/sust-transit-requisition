@@ -17,7 +17,7 @@ export const OTP_SEND_WINDOW_MS = 60 * 60 * 1000;
 export type OtpFailureReason = "no-challenge" | "expired" | "attempts-exceeded" | "wrong-code";
 
 export interface IssuedOtp {
-  /** The plain code. Hand it to the mailer; never persist or log it (except OTP_DEV_ECHO). */
+  /** The plain code. Hand it to the mailer; never persist or log it. */
   code: string;
   expiresAt: Date;
   /** When the next resend is allowed. */

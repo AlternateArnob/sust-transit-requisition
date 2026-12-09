@@ -32,9 +32,9 @@ export const canSendBackToApplicant = (role: MaybeRole): boolean => isTransportI
 export const canSendBackToTransportInCharge = (role: MaybeRole): boolean =>
   isTransportAdministrator(role);
 
-// Trip completion / mileage: operational staff (TIC or Administrator); Super Admin is view-only.
-export const canMarkTripCompleted = (role: MaybeRole): boolean =>
-  isTransportInCharge(role) || isTransportAdministrator(role);
+// Trip completion: the Transport In-Charge only. Mileage entry stays with the In-Charge and the
+// Administrator at the API, but only the In-Charge has the Mileage page. Super Admin is view-only.
+export const canMarkTripCompleted = (role: MaybeRole): boolean => isTransportInCharge(role);
 export const canRecordMileage = (role: MaybeRole): boolean =>
   isTransportInCharge(role) || isTransportAdministrator(role);
 

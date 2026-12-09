@@ -370,7 +370,7 @@ describe("POST /me/signature: transitional JSON upload", () => {
 });
 
 describe("POST /me/signature: replacing a signature", () => {
-  it("removes the previous file from disk and from the database", async () => {
+  it("keeps the previous file, because a requisition may have been signed with it", async () => {
     const user = await createFreshApplicant();
     await upload(bearer(user, "onboarding"), tinyPng());
     const [first] = await fileRows();
@@ -379,13 +379,13 @@ describe("POST /me/signature: replacing a signature", () => {
     expect(res.status).toBe(200);
 
     const rows = await fileRows();
-    expect(rows).toHaveLength(1);
-    expect(rows[0].id).not.toBe(first.id);
-    expect(rows[0].storage_name).toMatch(/\.jpg$/);
-    expect(existsSync(uploadPath(first.storage_name))).toBe(false);
-    expect(listUploads()).toEqual([rows[0].storage_name]);
-    expect((await userRow(user.id)).signature_file_id).toBe(rows[0].id);
-    expect(res.body.signatureUrl).toBe(`${BASE}/files/${rows[0].id}`);
+    expect(rows).toHaveLength(2);
+    const current = rows.find((row) => row.id !== first.id);
+    expect(current?.storage_name).toMatch(/\.jpg$/);
+    expect(existsSync(uploadPath(first.storage_name))).toBe(true);
+    expect(listUploads().sort()).toEqual([first.storage_name, current?.storage_name].sort());
+    expect((await userRow(user.id)).signature_file_id).toBe(current?.id);
+    expect(res.body.signatureUrl).toBe(`${BASE}/files/${current?.id}`);
   });
 
   it("keeps the old signature when the new upload is rejected", async () => {
@@ -407,7 +407,7 @@ describe("POST /me/signature: replacing a signature", () => {
     await upload(bearer(bob, "onboarding"), tinyPng());
     await upload(bearer(bob, "onboarding"), tinyJpeg(), "b2.jpg", "image/jpeg");
 
-    expect(await fileRows()).toHaveLength(2);
+    expect(await fileRows()).toHaveLength(3); // Alice's one, and Bob's old and new
     const aliceFile = await db("files").where({ owner_user_id: alice.id }).first();
     expect(existsSync(uploadPath(aliceFile.storage_name))).toBe(true);
     expect((await userRow(alice.id)).signature_file_id).toBe(aliceFile.id);

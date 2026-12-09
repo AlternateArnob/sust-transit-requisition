@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import {
-  DEPARTMENT,
   STAFF,
   STAFF_PASSWORD,
   PNG,
   USER_PASSWORD,
+  addToDirectory,
   apiContext,
   call,
   createDriver,
@@ -14,6 +14,7 @@ import {
   submitRequisition,
   unique,
 } from "./helpers/api.ts";
+import { latestOtpCode } from "./helpers/mail.ts";
 
 // Applicant: register → OTP → profile/signature → apply → sent back → edit → resubmit → approval →
 // confirmation slip → mileage. The onboarding and the applicant's own screens are driven in the
@@ -22,26 +23,32 @@ test("applicant journey", async ({ page }) => {
   const api = await apiContext();
   const email = `${unique("applicant")}@sust.edu`;
 
-  // Register and confirm the emailed code (the dev build shows it on the page).
+  // Registration needs the university records: the Super Admin lists the person first.
+  await addToDirectory(api, email, "E2E Applicant");
+
+  // An address that is not in the records is turned away.
+  await page.goto("/register");
+  await page.getByPlaceholder("you@sust.edu").fill(`${unique("stranger")}@sust.edu`);
+  await page.getByRole("button", { name: /Send verification code/ }).click();
+  await expect(page.getByText("Your email is not in the university records.")).toBeVisible();
+
+  // Register and confirm the code from the mail inbox.
   await page.goto("/register");
   await page.getByPlaceholder("you@sust.edu").fill(email);
   await page.getByRole("button", { name: /Send verification code/ }).click();
   await expect(page.getByText("Verify your email")).toBeVisible();
-  const note = await page.getByText(/Latest code:/).innerText();
-  const code = /(\d{6})/.exec(note)?.[1];
-  expect(code, "dev code shown on the OTP page").toBeTruthy();
-  for (const [index, digit] of [...code!].entries()) {
+  const code = await latestOtpCode(email);
+  for (const [index, digit] of [...code].entries()) {
     await page.getByLabel(`OTP digit ${index + 1}`).fill(digit);
   }
   await page.getByRole("button", { name: /Verify/ }).click();
 
-  // Profile, signature and a first password.
+  // Who the person is comes from the records and is only shown; the page asks for the rest.
   await expect(page).toHaveURL(/profile-setup/);
-  await page.getByLabel(/Applicant profile/).selectOption("Teacher");
-  await page.getByLabel(/Full name/).fill("E2E Applicant");
+  await expect(page.getByText("E2E Applicant").first()).toBeVisible();
+  await expect(page.getByText("Teacher", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/Full name/)).toHaveCount(0);
   await page.getByLabel(/Mobile/).fill("01711111111");
-  await page.getByLabel(/^Department/).selectOption(DEPARTMENT);
-  await page.getByLabel(/Designation/).fill("Professor");
   await page
     .locator('input[type="file"]')
     .setInputFiles({ name: "signature.png", mimeType: "image/png", buffer: PNG });

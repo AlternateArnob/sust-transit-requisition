@@ -13,6 +13,8 @@ describe("src/domain stays pure", () => {
         "accountStatus.ts",
         "allocationGuards.ts",
         "applicationNumber.ts",
+        "directoryImport.ts",
+        "directoryRules.ts",
         "mileage.ts",
         "onboarding.ts",
         "permissions.ts",

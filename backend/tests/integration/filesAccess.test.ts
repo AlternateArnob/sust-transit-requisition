@@ -8,7 +8,7 @@ import { insertFile } from "../../src/modules/files/file.repository.js";
 import { detectFileType, writeStoredFile } from "../../src/services/fileStorage.js";
 import { db, truncateAll } from "../helpers/db.js";
 import { createRequisition } from "../helpers/factories.js";
-import { resetUploads, tinyPdf, tinyPng } from "../helpers/files.js";
+import { resetUploads, tinyJpeg, tinyPdf, tinyPng } from "../helpers/files.js";
 import {
   createHead,
   createOnboardedUser,
@@ -147,7 +147,10 @@ describe("GET /files/:id - signature", () => {
   it("matches an office head to an officer's requisition", async () => {
     const officer = await createOnboardedUser("Officer");
     const signature = await giveSignature(officer);
-    await createRequisition(String(officer.id), { department: OFFICE });
+    await createRequisition(String(officer.id), {
+      department: OFFICE,
+      applicant_profile: "Officer",
+    });
     const officeHead = await createHead({ office: OFFICE });
     const deptHead = await createHead({ department: DEPARTMENT });
 
@@ -273,5 +276,58 @@ describe("GET /files/:id - supporting document", () => {
       .get(`${BASE}/files/${doc}`)
       .set(bearer(owner, "onboarding"));
     expect(onboarding.status).toBe(403);
+  });
+});
+
+describe("a signature that a submitted requisition keeps as history", () => {
+  it("is readable by the requester (the approver's) and by nobody unrelated; a draft keeps nothing", async () => {
+    const teacher = await createOnboardedUser("Teacher");
+    const head = await createHead({ department: DEPARTMENT });
+    const stranger = await createOnboardedUser("Teacher");
+    const headSignature = await storeFile(head.id, "signature");
+
+    const submitted = await createRequisition(String(teacher.id), {
+      status: "Pending on Transport Office",
+      department: DEPARTMENT,
+      recommender_signature_file_id: headSignature,
+    });
+
+    const res = await download(headSignature, teacher);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toMatch(/^image\/png/);
+    expect((await download(headSignature, stranger)).status).toBe(404);
+
+    await db("requisitions").where({ id: submitted.id }).update({ status: "Draft" });
+    expect((await download(headSignature, teacher)).status).toBe(404);
+  });
+
+  it("stays readable after its owner replaced it, for the requester, the head in scope and the Transport Office", async () => {
+    const teacher = await createOnboardedUser("Teacher");
+    const head = await createHead({ department: DEPARTMENT });
+    const outsider = await createHead({ department: "Physics" });
+    const stranger = await createOnboardedUser("Teacher");
+    const sign = (png: Buffer, type: string) =>
+      request(app)
+        .post(`${BASE}/me/signature`)
+        .set(bearer(teacher))
+        .attach("file", png, { filename: "signature", contentType: type });
+
+    const first = await sign(tinyPng(), "image/png");
+    const oldId = String(first.body.signatureUrl).split("/").pop();
+    await createRequisition(String(teacher.id), {
+      status: "Pending Recommendation",
+      department: DEPARTMENT,
+      requester_signature_file_id: oldId,
+    });
+
+    expect((await sign(tinyJpeg(), "image/jpeg")).status).toBe(200);
+    expect((await db("users").where({ id: teacher.id }).first()).signature_file_id).not.toBe(oldId);
+
+    for (const reader of [teacher, head, await createStaff("TransportAdministrator")]) {
+      const res = await download(oldId, reader);
+      expect(res.status, String(reader.role)).toBe(200);
+    }
+    expect((await download(oldId, outsider)).status).toBe(404);
+    expect((await download(oldId, stranger)).status).toBe(404);
   });
 });

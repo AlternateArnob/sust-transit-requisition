@@ -7,6 +7,7 @@ import {
   getStudentTransportEntry,
   getStudentTransportTimeForDate,
   getWeekdayFromDate,
+  hasTripEnded,
   isVehicleFreeAtTime,
   isVehicleOnOffDay,
   offDayFallsInRange,
@@ -199,5 +200,18 @@ describe("offDayFallsInRange", () => {
     expect(offDayFallsInRange(thursdays, { from: "2026-10-30", to: "2026-10-22" })).toBe(false);
     expect(offDayFallsInRange({ type: "One-time", date: null, weekday: null })).toBe(false);
     expect(offDayFallsInRange({ type: "Recurring", date: null, weekday: null })).toBe(false);
+  });
+});
+
+describe("hasTripEnded", () => {
+  it("compares the trip's end with the clock in Dhaka time", () => {
+    const now = new Date("2026-12-07T10:30:00Z"); // 16:30 in Dhaka
+    expect(hasTripEnded("2026-12-07", "16:00:00", now)).toBe(true);
+    expect(hasTripEnded("2026-12-07", "16:30", now)).toBe(true);
+    expect(hasTripEnded("2026-12-07", "17:00:00", now)).toBe(false);
+    expect(hasTripEnded("2026-12-06", "23:59:00", now)).toBe(true);
+    expect(hasTripEnded("2026-12-08", "00:30:00", now)).toBe(false);
+    // 19:00 UTC on the 6th is already 01:00 on the 7th in Dhaka.
+    expect(hasTripEnded("2026-12-06", "23:00:00", new Date("2026-12-06T19:00:00Z"))).toBe(true);
   });
 });

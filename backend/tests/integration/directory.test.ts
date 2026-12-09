@@ -2,8 +2,14 @@ import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
 import { env } from "../../src/config/env.js";
+import {
+  ensureIictDepartment,
+  IICT_NAME,
+  removeSoftwareEngineeringUnit,
+} from "../../migrations/013_directory_corrections.js";
 import { seed as seedDirectoryUnits } from "../../seeds/01_directory_units.js";
 import { db, truncateAll } from "../helpers/db.js";
+import { createDirectoryPerson, createUnit, createUser } from "../helpers/factories.js";
 import { seedDirectory } from "../helpers/session.js";
 
 const BASE = env.API_BASE_PATH;
@@ -44,11 +50,11 @@ describe("GET /directory/departments", () => {
 });
 
 describe("GET /directory/offices", () => {
-  it("is public and returns the 15 seeded offices, alphabetically", async () => {
+  it("is public and returns the 16 seeded offices, alphabetically", async () => {
     const res = await request(app).get(`${BASE}/directory/offices`);
     expect(res.status).toBe(200);
     const names = res.body.data as string[];
-    expect(names).toHaveLength(15);
+    expect(names).toHaveLength(16);
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
     expect(names).toContain("Central Library");
     expect(names).toContain("Office of the Director, Students' Counseling and Guidance");
@@ -58,7 +64,7 @@ describe("GET /directory/offices", () => {
   it("leaves out an office that has been switched off", async () => {
     await db("directory_units").where({ name: "Medical Centre" }).update({ is_active: 0 });
     const res = await request(app).get(`${BASE}/directory/offices`);
-    expect(res.body.data).toHaveLength(14);
+    expect(res.body.data).toHaveLength(15);
   });
 });
 
@@ -75,12 +81,35 @@ describe("directory seed", () => {
     expect(library).toMatchObject({ kind: "Office", school: null });
   });
 
+  it("gives CSE its short code, and never overwrites a changed one", async () => {
+    const code = async (name: string) =>
+      (await db("directory_units").where({ name }).first())?.short_code;
+    expect(await code("Computer Science and Engineering")).toBe("CSE");
+
+    await db("directory_units")
+      .where({ name: "Computer Science and Engineering" })
+      .update({ short_code: "CS" });
+    await seedDirectoryUnits(db);
+    expect(await code("Computer Science and Engineering")).toBe("CS");
+  });
+
+  it("has IICT once as an Office and once as a Department, both with the code IICT, and no Software Engineering", async () => {
+    const iict = await db("directory_units").where({
+      name: "Institute of Information and Communication Technology",
+    });
+    expect(iict.map((unit) => unit.kind).sort()).toEqual(["Department", "Office"]);
+    expect(iict.every((unit) => unit.short_code === "IICT")).toBe(true);
+    expect(await db("directory_units").where({ name: "Software Engineering" })).toHaveLength(0);
+    expect(await db("directory_units").where({ kind: "Department" })).toHaveLength(28);
+    expect(await db("directory_units").where({ kind: "Office" })).toHaveLength(16);
+  });
+
   it("is safe to run again: no duplicates, and a unit that was switched off stays off", async () => {
     await db("directory_units").where({ name: "Physics" }).update({ is_active: 0 });
     await seedDirectoryUnits(db);
     await seedDirectoryUnits(db);
     const total = await db("directory_units").count({ count: "*" }).first();
-    expect(Number(total?.count)).toBe(43);
+    expect(Number(total?.count)).toBe(44);
     const physics = await db("directory_units").where({ name: "Physics" }).first();
     expect(physics.is_active).toBe(0);
   });
@@ -140,8 +169,8 @@ describe("admin account seed", () => {
   describe("in production", () => {
     const useProduction = (adminPassword?: string) => {
       vi.stubEnv("NODE_ENV", "production");
-      vi.stubEnv("OTP_DEV_ECHO", "false");
       vi.stubEnv("COOKIE_SECURE", "true");
+      vi.stubEnv("SMTP_HOST", "localhost");
       // Production refuses the public placeholders that the test setup uses.
       vi.stubEnv("JWT_ACCESS_SECRET", "a-production-secret-of-more-than-32-characters");
       vi.stubEnv("DB_PASSWORD", "a-production-password-1");
@@ -174,5 +203,41 @@ describe("admin account seed", () => {
         restore();
       }
     });
+  });
+});
+
+describe("migration 013: removing the Software Engineering department", () => {
+  const SWE = "Software Engineering";
+
+  it("deletes it when nothing refers to it, and does nothing when it is already gone", async () => {
+    await createUnit({ kind: "Department", name: SWE });
+    await removeSoftwareEngineeringUnit(db);
+    expect(await db("directory_units").where({ name: SWE })).toHaveLength(0);
+    await expect(removeSoftwareEngineeringUnit(db)).resolves.toBeUndefined();
+  });
+
+  it("stops with a clear message, and deletes nothing, while a person refers to it", async () => {
+    const unit = await createUnit({ kind: "Department", name: SWE });
+    await createDirectoryPerson({ department_id: unit.id });
+
+    await expect(removeSoftwareEngineeringUnit(db)).rejects.toThrow(
+      /Cannot remove the "Software Engineering" department: 1 people still refer to it/,
+    );
+    expect(await db("directory_units").where({ name: SWE })).toHaveLength(1);
+  });
+
+  it("also counts an account that still names it", async () => {
+    await createUnit({ kind: "Department", name: SWE });
+    await createUser({ department: SWE });
+    await expect(removeSoftwareEngineeringUnit(db)).rejects.toThrow(/1 accounts/);
+  });
+
+  it("adds the IICT department once, and not again", async () => {
+    await db("directory_units").where({ kind: "Department", name: IICT_NAME }).delete();
+    await ensureIictDepartment(db);
+    await ensureIictDepartment(db);
+    const rows = await db("directory_units").where({ kind: "Department", name: IICT_NAME });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.short_code).toBe("IICT");
   });
 });

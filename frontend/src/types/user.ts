@@ -39,6 +39,8 @@ export interface UserAccount {
   /** Optional scope used by recommender workflows to map a DepartmentHead
    *  to a specific office. */
   headOfOffice?: string;
+  /** `true` when the identity fields above come from the university records (read-only). */
+  identityFromDirectory?: true;
   isVerified: boolean;
   /**
    * Account activation, distinct from

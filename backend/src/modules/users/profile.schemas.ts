@@ -9,13 +9,15 @@ const optionalText = (max: number) => z.string().trim().max(max).optional();
 const MOBILE_PATTERN = PHONE_PATTERN;
 
 /**
- * Part 1 §12.3. `fullName` and `mobile` are always required. The other fields depend on the
- * applicant type and on the role, which is checked in the service. An empty string counts as
- * "not given", so a form can send every field every time.
+ * Part 1 §12.3. `mobile` is always required. For an account linked to the university directory,
+ * the identity fields (`fullName`, `applicantProfile`, `department`, `office`, `designation`,
+ * `studentRegNumber`) must not be sent at all: they come from the directory. For any other
+ * account (the system accounts) `fullName` is required and the rest depends on the role; that is
+ * checked in the service. For those, an empty string counts as "not given".
  */
 export const updateProfileBody = z.strictObject({
   applicantProfile: z.enum(APPLICANT_PROFILES, "Select your applicant type.").optional(),
-  fullName: z.string().trim().min(1, "Full name is required.").max(150),
+  fullName: z.string().trim().max(150).optional(),
   mobile: z
     .string()
     .trim()

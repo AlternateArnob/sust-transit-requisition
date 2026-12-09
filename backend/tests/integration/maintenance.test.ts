@@ -5,6 +5,7 @@ import { app } from "../../src/app.js";
 import { env } from "../../src/config/env.js";
 import {
   CLEANUP_BATCH_SIZE,
+  purgeExpiredImportBatches,
   purgeExpiredOtpChallenges,
   purgeExpiredRefreshTokens,
   runCleanup,
@@ -157,12 +158,29 @@ describe("purgeExpiredRefreshTokens", () => {
   });
 });
 
+describe("purgeExpiredImportBatches", () => {
+  it("deletes directory previews a day after they expired and keeps newer ones", async () => {
+    const batch = (expiresAt: Date) => ({
+      id: randomUUID(),
+      payload: JSON.stringify({ rows: [] }),
+      expires_at: expiresAt,
+    });
+    const old = batch(ago(DAY + MINUTE));
+    const recent = batch(ago(DAY - MINUTE));
+    await db("directory_import_batches").insert([old, recent]);
+
+    expect(await purgeExpiredImportBatches(NOW)).toBe(1);
+    const left = await db("directory_import_batches").select("id");
+    expect(left.map((row) => row.id)).toEqual([recent.id]);
+  });
+});
+
 describe("runCleanup", () => {
   it("runs the auth and file parts and reports counts", async () => {
     const result = await runCleanup("all");
     expect(result).toMatchObject({
       task: "all",
-      auth: { otpChallenges: 0, refreshTokens: 0 },
+      auth: { otpChallenges: 0, refreshTokens: 0, importBatches: 0 },
       files: { deletedRows: 0, deletedStrayFiles: 0 },
     });
     expect(result.durationMs).toBeGreaterThanOrEqual(0);
@@ -241,7 +259,7 @@ describe("POST /internal/cleanup", () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       task: "all",
-      auth: { otpChallenges: 1, refreshTokens: 1 },
+      auth: { otpChallenges: 1, refreshTokens: 1, importBatches: 0 },
       files: { deletedRows: 0, deletedStrayFiles: 0 },
     });
     expect(await db("refresh_tokens").count({ n: "*" }).first()).toMatchObject({ n: 0 });
@@ -258,7 +276,7 @@ describe("POST /internal/cleanup", () => {
     const auth = await call(`Bearer ${TOKEN}`).query({ task: "auth" });
     expect(auth.status).toBe(200);
     expect(auth.body.files).toBeUndefined();
-    expect(auth.body.auth).toEqual({ otpChallenges: 1, refreshTokens: 1 });
+    expect(auth.body.auth).toEqual({ otpChallenges: 1, refreshTokens: 1, importBatches: 0 });
   });
 
   it("rejects an unknown task or query key with 422", async () => {

@@ -9,13 +9,8 @@ import { verifyPassword } from "../../src/services/password.js";
 import { createRefreshToken } from "../../src/services/tokens.js";
 import { db, truncateAll } from "../helpers/db.js";
 import { createRequisition, createUser } from "../helpers/factories.js";
-import {
-  bearer,
-  createFileRow,
-  createUserWithPassword,
-  PASSWORD,
-  seedDirectory,
-} from "../helpers/session.js";
+import { createHead } from "../helpers/requisitions.js";
+import { bearer, createFileRow, createUserWithPassword, PASSWORD } from "../helpers/session.js";
 
 const BASE = env.API_BASE_PATH;
 const app = createApp();
@@ -28,7 +23,9 @@ const post = (user: Row, body: object) =>
   request(app).post(`${BASE}/users`).set(auth(user)).send(body);
 const patch = (user: Row, id: unknown, body: object) =>
   request(app).patch(`${BASE}/users/${id}`).set(auth(user)).send(body);
-const del = (user: Row, id: unknown) => request(app).delete(`${BASE}/users/${id}`).set(auth(user));
+/** A permanent delete needs the account's email typed as confirmation. */
+const del = (user: Row, id: unknown, email: unknown) =>
+  request(app).delete(`${BASE}/users/${id}`).set(auth(user)).send({ email });
 
 const userRow = (id: unknown) => db("users").where({ id }).first();
 const auditRows = (action?: string) =>
@@ -84,7 +81,7 @@ describe("access control", () => {
           password: "long-enough-password",
         }),
         await patch(user, target.id, { fullName: "Hacked" }),
-        await del(user, target.id),
+        await del(user, target.id, target.email),
       ]) {
         expect(res.status).toBe(403);
         expect(res.body.error.code).toBe("FORBIDDEN");
@@ -667,8 +664,8 @@ describe("PATCH /users/:id", () => {
       await patch(admin, target.id, { isActive: false });
 
       const res = await request(app).get(`${BASE}/me`).set(headers);
-      expect(res.status).toBe(403);
-      expect(res.body.error.code).toBe("ACCOUNT_DEACTIVATED");
+      expect(res.status).toBe(401);
+      expect(res.body.error.code).toBe("UNAUTHENTICATED");
     });
 
     it("blocks login and refresh for a deactivated user", async () => {
@@ -724,6 +721,7 @@ describe("PATCH /users/:id", () => {
         "Your account was reactivated and role changed to TransportAdministrator by a Super Admin.",
       );
       expect((await auditRows()).map((r) => r.action).sort()).toEqual([
+        "user.access_revoked",
         "user.reactivated",
         "user.role_changed",
         "user.updated",
@@ -731,122 +729,40 @@ describe("PATCH /users/:id", () => {
     });
   });
 
-  describe("Department Head scope", () => {
-    beforeEach(seedDirectory);
-
-    it("requires a department or office when the role becomes DepartmentHead", async () => {
+  describe("Department Head role (D6: it follows the approval authorities)", () => {
+    it("does not let the role be set to DepartmentHead", async () => {
       const admin = await superAdmin();
       const target = await person();
       const res = await patch(admin, target.id, { role: "DepartmentHead" });
       expect(res.status).toBe(422);
-      expect(res.body.error.details[0].path).toBe("headOfDepartment");
-      expect((await userRow(target.id)).role).toBe("Applicant");
-      expect(await db("notifications")).toHaveLength(0);
-    });
-
-    it("accepts a department and stores the directory's spelling", async () => {
-      const admin = await superAdmin();
-      const target = await person();
-      const res = await patch(admin, target.id, {
-        role: "DepartmentHead",
-        headOfDepartment: "  computer science and engineering ",
-      });
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({
-        role: "DepartmentHead",
-        headOfDepartment: "Computer Science and Engineering",
-      });
-      expect(res.body).not.toHaveProperty("headOfOffice");
-    });
-
-    it("accepts an office", async () => {
-      const admin = await superAdmin();
-      const target = await person();
-      const [office] = await db("directory_units").where({ kind: "Office" }).limit(1);
-      const res = await patch(admin, target.id, {
-        role: "DepartmentHead",
-        headOfOffice: office.name.toUpperCase(),
-      });
-      expect(res.status).toBe(200);
-      expect(res.body.headOfOffice).toBe(office.name);
-    });
-
-    it("rejects a name that is not in the directory, or is in the wrong list", async () => {
-      const admin = await superAdmin();
-      const target = await person();
-      const [office] = await db("directory_units").where({ kind: "Office" }).limit(1);
-      const unknown = await patch(admin, target.id, {
-        role: "DepartmentHead",
-        headOfDepartment: "Department of Magic",
-      });
-      expect(unknown.status).toBe(422);
-      expect(unknown.body.error.details[0].path).toBe("headOfDepartment");
-
-      const wrongKind = await patch(admin, target.id, {
-        role: "DepartmentHead",
-        headOfDepartment: office.name,
-      });
-      expect(wrongKind.status).toBe(422);
+      expect(res.body.error.details[0].path).toBe("role");
       expect((await userRow(target.id)).role).toBe("Applicant");
     });
 
-    it("keeps the scope when the head is edited without sending it", async () => {
+    it("no longer accepts a head scope", async () => {
       const admin = await superAdmin();
-      const head = await person({
-        role: "DepartmentHead",
-        head_of_department: "Physics",
-      });
-      const res = await patch(admin, head.id, { fullName: "Renamed Head" });
-      expect(res.status).toBe(200);
-      expect(res.body.headOfDepartment).toBe("Physics");
+      const target = await person();
+      for (const body of [{ headOfDepartment: "Physics" }, { headOfOffice: "Registrar Office" }]) {
+        expect((await patch(admin, target.id, body)).status).toBe(422);
+      }
     });
 
-    it("refuses to clear the only scope of a Department Head", async () => {
+    it("does not let a head's role be changed here", async () => {
       const admin = await superAdmin();
-      const head = await person({ role: "DepartmentHead", head_of_department: "Physics" });
-      const res = await patch(admin, head.id, { headOfDepartment: null });
-      expect(res.status).toBe(422);
-      expect((await userRow(head.id)).head_of_department).toBe("Physics");
-    });
-
-    it("can move a head to another department", async () => {
-      const admin = await superAdmin();
-      const head = await person({ role: "DepartmentHead", head_of_department: "Physics" });
-      const res = await patch(admin, head.id, { headOfDepartment: "Chemistry" });
-      expect(res.status).toBe(200);
-      expect(res.body.headOfDepartment).toBe("Chemistry");
-      expect(await auditRows("user.updated")).toHaveLength(1);
-    });
-
-    it("clears the scope when the user stops being a Department Head", async () => {
-      const admin = await superAdmin();
-      const head = await person({ role: "DepartmentHead", head_of_department: "Physics" });
+      const head = await createHead({ department: "Physics" });
       const res = await patch(admin, head.id, { role: "Applicant" });
-      expect(res.status).toBe(200);
-      expect(res.body).not.toHaveProperty("headOfDepartment");
-      expect((await userRow(head.id)).head_of_department).toBeNull();
-    });
-
-    it("ignores a scope sent for a role that does not use it", async () => {
-      const admin = await superAdmin();
-      const target = await person({ role: "Applicant" });
-      const res = await patch(admin, target.id, { fullName: "Plain", headOfDepartment: "Physics" });
-      expect(res.status).toBe(200);
-      expect((await userRow(target.id)).head_of_department).toBeNull();
+      expect(res.status).toBe(422);
+      expect(res.body.error.details[0].path).toBe("role");
+      expect((await userRow(head.id)).role).toBe("DepartmentHead");
     });
   });
 
   it("saves nothing when a later check fails (all or nothing)", async () => {
-    await seedDirectory();
     const admin = await superAdmin();
-    const target = await person({ full_name: "Unchanged" });
-    const res = await patch(admin, target.id, {
-      fullName: "Changed",
-      role: "DepartmentHead",
-      headOfDepartment: "Nowhere",
-    });
+    const head = await createHead({ department: "Physics" }, { mobile: "01711111111" });
+    const res = await patch(admin, head.id, { mobile: "01722222222", role: "Applicant" });
     expect(res.status).toBe(422);
-    expect((await userRow(target.id)).full_name).toBe("Unchanged");
+    expect((await userRow(head.id)).mobile).toBe("01711111111");
     expect(await auditRows()).toHaveLength(0);
     expect(await db("notifications")).toHaveLength(0);
   });
@@ -864,7 +780,7 @@ describe("PATCH /users/:id", () => {
 });
 
 describe("DELETE /users/:id", () => {
-  it("deletes another Super Admin and everything hanging off the account", async () => {
+  it("deletes an account with no history, and everything hanging off it", async () => {
     const admin = await superAdmin();
     const target = await superAdmin({ email: "leaving@sust.edu" });
     await createRefreshToken(target.id as string);
@@ -887,9 +803,9 @@ describe("DELETE /users/:id", () => {
     const file = await createFileRow(target.id);
     await db("users").where({ id: target.id }).update({ signature_file_id: file.id });
 
-    const res = await del(admin, target.id);
-    expect(res.status).toBe(204);
-    expect(res.text).toBe("");
+    const res = await del(admin, target.id, "leaving@sust.edu");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ outcome: "deleted" });
 
     expect(await userRow(target.id)).toBeUndefined();
     expect(await db("refresh_tokens").where({ user_id: target.id })).toHaveLength(0);
@@ -898,79 +814,137 @@ describe("DELETE /users/:id", () => {
     expect(await db("files").where({ owner_user_id: target.id })).toHaveLength(0);
   });
 
-  it("writes a user.deleted audit row that keeps the account's last state", async () => {
+  it.each(["Applicant", "DepartmentHead", "TransportInCharge", "TransportAdministrator"])(
+    "deletes a %s account too",
+    async (role) => {
+      const admin = await superAdmin();
+      const target = await person({ role });
+      const res = await del(admin, target.id, target.email);
+      expect(res.status).toBe(200);
+      expect(await userRow(target.id)).toBeUndefined();
+    },
+  );
+
+  it("erases an account that has requisitions: the row stays as Deleted user and the history opens", async () => {
+    const admin = await superAdmin();
+    const target = await person({
+      email: "erased@sust.edu",
+      full_name: "Real Name",
+      mobile: "01712345678",
+      password_hash: "x",
+    });
+    const requisition = await createRequisition(target.id as string);
+    await createRefreshToken(target.id as string);
+    const file = await createFileRow(target.id);
+    await db("users").where({ id: target.id }).update({ signature_file_id: file.id });
+
+    const res = await del(admin, target.id, "erased@sust.edu");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ outcome: "erased" });
+
+    const row = await userRow(target.id);
+    expect(row).toMatchObject({
+      full_name: "Deleted user",
+      mobile: null,
+      password_hash: null,
+      signature_file_id: null,
+      directory_person_id: null,
+      is_active: 0,
+    });
+    expect(row.email).not.toBe("erased@sust.edu");
+    expect(row.email).toMatch(/@deleted\.invalid$/);
+    expect(
+      await db("refresh_tokens").where({ user_id: target.id }).whereNull("revoked_at"),
+    ).toHaveLength(0);
+    expect(await db("requisitions").where({ id: requisition.id }).first()).toBeDefined();
+  });
+
+  it("an erased account cannot log in, and its email can register again", async () => {
+    const admin = await superAdmin();
+    const target = await createUserWithPassword({
+      email: "again@sust.edu",
+      full_name: "Old Holder",
+    });
+    await createRequisition(target.id as string);
+    expect((await del(admin, target.id, "again@sust.edu")).status).toBe(200);
+
+    const login = await request(app)
+      .post(`${BASE}/auth/login`)
+      .send({ email: "again@sust.edu", password: PASSWORD });
+    expect(login.status).toBe(401);
+    expect(await db("users").where({ email: "again@sust.edu" })).toHaveLength(0);
+  });
+
+  it("writes one user.deleted audit row with who, what was erased and the counts", async () => {
     const admin = await superAdmin();
     const target = await superAdmin({ email: "audited@sust.edu", full_name: "Audited Admin" });
-    await del(admin, target.id);
+    await createRequisition(target.id as string);
+    await del(admin, target.id, "audited@sust.edu");
 
-    const [row] = await auditRows("user.deleted");
-    expect(row).toMatchObject({
+    const rows = await auditRows("user.deleted");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
       actor_user_id: admin.id,
       entity_type: "user",
       entity_id: target.id,
-      after_json: null,
     });
-    expect(row.before_json).toMatchObject({
+    expect(rows[0].before_json).toMatchObject({
       email: "audited@sust.edu",
       fullName: "Audited Admin",
       role: "SuperAdmin",
     });
+    expect(rows[0].after_json).toMatchObject({ outcome: "erased", requisitions: 1 });
   });
 
   it("invalidates the deleted user's access token", async () => {
     const admin = await superAdmin();
     const target = await superAdmin();
     const headers = auth(target);
-    await del(admin, target.id);
+    await del(admin, target.id, target.email);
     expect((await request(app).get(`${BASE}/users`).set(headers)).status).toBe(401);
+  });
+
+  it("needs the account's email typed as confirmation, and deletes nothing otherwise", async () => {
+    const admin = await superAdmin();
+    const target = await person();
+    const wrong = await del(admin, target.id, "someone-else@sust.edu");
+    expect(wrong.status).toBe(422);
+    const missing = await request(app)
+      .delete(`${BASE}/users/${target.id}`)
+      .set(auth(admin))
+      .send({});
+    expect(missing.status).toBe(422);
+    expect(await userRow(target.id)).toBeDefined();
+    expect(await auditRows()).toHaveLength(0);
   });
 
   it("refuses to delete yourself", async () => {
     const admin = await superAdmin();
     await superAdmin();
-    const res = await del(admin, admin.id);
+    const res = await del(admin, admin.id, admin.email);
     expect(res.status).toBe(403);
     expect(await userRow(admin.id)).toBeDefined();
   });
 
-  it.each(["Applicant", "DepartmentHead", "TransportInCharge", "TransportAdministrator"])(
-    "refuses to delete a %s",
-    async (role) => {
-      const admin = await superAdmin();
-      const target = await person({ role });
-      const res = await del(admin, target.id);
-      expect(res.status).toBe(403);
-      expect(res.body.error.message).toBe("Only Super Admin accounts can be deleted.");
-      expect(await userRow(target.id)).toBeDefined();
-      expect(await auditRows()).toHaveLength(0);
-    },
-  );
-
-  it("refuses when the account owns requisitions, and deletes nothing", async () => {
-    const admin = await superAdmin();
-    const target = await superAdmin();
-    await createRequisition(target.id as string);
-    await createRefreshToken(target.id as string);
-
-    const res = await del(admin, target.id);
-    expect(res.status).toBe(409);
-    expect(res.body.error.code).toBe("USER_HAS_HISTORY");
-    expect(await userRow(target.id)).toBeDefined();
-    expect(await db("refresh_tokens").where({ user_id: target.id })).toHaveLength(1);
-    expect(await auditRows()).toHaveLength(0);
+  it("an inactive Super Admin can be deleted", async () => {
+    // The caller is always an active Super Admin and cannot delete itself, so the last-active-admin
+    // guard only matters for two admins deleting each other at once; deactivation has that test.
+    const caller = await superAdmin();
+    const inactive = await superAdmin({ is_active: 0 });
+    expect((await del(caller, inactive.id, inactive.email)).status).toBe(200);
   });
 
   it("returns 404 for an unknown user and 422 for a malformed id", async () => {
     const admin = await superAdmin();
-    expect((await del(admin, randomUUID())).status).toBe(404);
-    expect((await del(admin, "nope")).status).toBe(422);
+    expect((await del(admin, randomUUID(), "a@sust.edu")).status).toBe(404);
+    expect((await del(admin, "nope", "a@sust.edu")).status).toBe(422);
   });
 
   it("can only delete once", async () => {
     const admin = await superAdmin();
     const target = await superAdmin();
-    expect((await del(admin, target.id)).status).toBe(204);
-    expect((await del(admin, target.id)).status).toBe(404);
+    expect((await del(admin, target.id, target.email)).status).toBe(200);
+    expect((await del(admin, target.id, target.email)).status).toBe(404);
   });
 });
 
@@ -994,12 +968,13 @@ describe("the Super Admin journey (Part 2 §21 item 7)", () => {
     expect(listed.body.data.map((u: Row) => u.id)).toEqual([id]);
 
     expect((await patch(admin, id, { isActive: false })).status).toBe(200);
-    expect((await del(admin, id)).status).toBe(204);
+    expect((await del(admin, id, "new-incharge@sust.edu")).status).toBe(200);
 
     expect((await auditRows()).map((r) => r.action)).toEqual([
       "user.created",
       "user.updated",
       "user.role_changed",
+      "user.access_revoked",
       "user.deactivated",
       "user.deleted",
     ]);

@@ -1,4 +1,5 @@
 import { expect, request as playwrightRequest, type APIRequestContext } from "@playwright/test";
+import { latestOtpCode } from "./mail.ts";
 
 // Fixtures for the journeys: accounts, fleet and requisitions are made through the API so each
 // spec only drives the screens it is about. Everything here uses the public endpoints.
@@ -39,17 +40,51 @@ export async function login(
   return ((await response.json()) as { accessToken: string }).accessToken;
 }
 
-/** Register, confirm the dev-echoed code and return the onboarding token. */
+const superAdminTokens = new WeakMap<APIRequestContext, string>();
+
+/**
+ * Lists a person in the university directory (Super Admin API), as registration now requires.
+ * The department is the e2e department and the designation is Professor, both from the seed.
+ */
+export async function addToDirectory(
+  api: APIRequestContext,
+  email: string,
+  fullName: string,
+): Promise<void> {
+  let token = superAdminTokens.get(api);
+  if (!token) {
+    token = await login(api, STAFF.superAdmin, STAFF_PASSWORD);
+    superAdminTokens.set(api, token);
+  }
+  const find = async (path: string, name: string): Promise<number> => {
+    const response = await api.get(path, { headers: bearer(token!), params: { q: name } });
+    expect(response.status(), path).toBe(200);
+    const { data } = (await response.json()) as { data: { id: number; name: string }[] };
+    const match = data.find((item) => item.name === name);
+    expect(match, `${name} in the seeded directory`).toBeDefined();
+    return match!.id;
+  };
+  const departmentId = await find("/directory/units?kind=Department", DEPARTMENT);
+  const designationId = await find("/directory/designations", "Professor");
+  const created = await api.post("/directory/people", {
+    headers: bearer(token),
+    data: { email, fullName, profile: "Teacher", departmentId, designationId },
+  });
+  expect(created.status(), `add ${email} to the directory`).toBe(201);
+}
+
+/** Register, confirm the code read from the mail inbox and return the onboarding token. */
 export async function registerAndVerify(api: APIRequestContext, email: string): Promise<string> {
   const registered = await api.post("/auth/register", { data: { email } });
   expect(registered.status()).toBe(202);
-  const { devCode } = (await registered.json()) as { devCode: string };
-  const verified = await api.post("/auth/otp/verify", { data: { email, code: devCode } });
+  const code = await latestOtpCode(email);
+  const verified = await api.post("/auth/otp/verify", { data: { email, code } });
   expect(verified.status()).toBe(200);
   return ((await verified.json()) as { onboardingToken: string }).onboardingToken;
 }
 
-export async function finishProfile(api: APIRequestContext, onboardingToken: string, name: string) {
+/** Signature, mobile and a first password: who the person is comes from the directory. */
+export async function finishProfile(api: APIRequestContext, onboardingToken: string) {
   const signature = await api.post("/me/signature", {
     headers: bearer(onboardingToken),
     multipart: { file: { name: "signature.png", mimeType: "image/png", buffer: PNG } },
@@ -57,14 +92,7 @@ export async function finishProfile(api: APIRequestContext, onboardingToken: str
   expect(signature.status()).toBe(200);
   const profile = await api.put("/me/profile", {
     headers: bearer(onboardingToken),
-    data: {
-      applicantProfile: "Teacher",
-      fullName: name,
-      mobile: "01711111111",
-      department: DEPARTMENT,
-      designation: "Professor",
-      password: USER_PASSWORD,
-    },
+    data: { mobile: "01711111111", password: USER_PASSWORD },
   });
   expect(profile.status()).toBe(200);
 }
@@ -80,23 +108,37 @@ export interface Account {
 export async function createTeacher(api: APIRequestContext, prefix: string): Promise<Account> {
   const email = `${unique(prefix)}@sust.edu`;
   const name = `E2E ${prefix}`;
-  await finishProfile(api, await registerAndVerify(api, email), name);
+  await addToDirectory(api, email, name);
+  await finishProfile(api, await registerAndVerify(api, email));
   const token = await login(api, email, USER_PASSWORD);
   const me = await api.get("/me", { headers: bearer(token) });
   return { email, name, token, id: ((await me.json()) as { id: string }).id };
 }
 
-/** Makes an existing account the head of the department (Super Admin action). */
+/**
+ * Makes an existing account the head of the department: the Super Admin gives the account's
+ * directory person an approval authority on it (the role then follows).
+ */
 export async function makeDepartmentHead(
   api: APIRequestContext,
   superAdminToken: string,
-  userId: string,
+  account: Pick<Account, "email">,
 ): Promise<void> {
-  const response = await api.patch(`/users/${userId}`, {
+  const found = await api.get("/directory/people", {
     headers: bearer(superAdminToken),
-    data: { role: "DepartmentHead", headOfDepartment: DEPARTMENT },
+    params: { q: account.email },
   });
-  expect(response.status()).toBe(200);
+  expect(found.status()).toBe(200);
+  const { data } = (await found.json()) as {
+    data: { id: string; email: string; department?: { id: number } }[];
+  };
+  const person = data.find((item) => item.email === account.email);
+  expect(person?.department, `${account.email} in the directory`).toBeDefined();
+  const response = await api.post("/directory/authorities", {
+    headers: bearer(superAdminToken),
+    data: { personId: person!.id, unitId: person!.department!.id },
+  });
+  expect(response.status()).toBe(201);
 }
 
 export async function createDriver(

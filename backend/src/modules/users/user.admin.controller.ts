@@ -21,7 +21,14 @@ export async function update(req: Request, res: Response): Promise<void> {
   res.json(await service.update(context(req), String(req.params.id), req.body));
 }
 
+export async function deactivate(req: Request, res: Response): Promise<void> {
+  res.json(await service.deactivate(context(req), String(req.params.id), req.body));
+}
+
+export async function activate(req: Request, res: Response): Promise<void> {
+  res.json(await service.activate(context(req), String(req.params.id)));
+}
+
 export async function remove(req: Request, res: Response): Promise<void> {
-  await service.remove(context(req), String(req.params.id));
-  res.status(204).end();
+  res.json(await service.remove(context(req), String(req.params.id), req.body));
 }

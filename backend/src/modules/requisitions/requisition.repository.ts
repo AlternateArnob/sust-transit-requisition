@@ -18,6 +18,18 @@ export interface RequisitionRow {
   requester_name: string;
   applicant_profile: ApplicantProfile | null;
   department: string | null;
+  /** The unit the requisition is routed to; empty until Directory D7 sets it at submit. */
+  routing_unit_id: number | null;
+  // Snapshots (Directory D7): what the directory said when the requisition was submitted and when
+  // it was recommended, so a later transfer, rename or change of head does not rewrite old records.
+  requester_email: string | null;
+  requester_designation: string | null;
+  requester_signature_file_id: string | null;
+  recommender_email: string | null;
+  recommender_department: string | null;
+  recommender_designation: string | null;
+  recommender_signature_file_id: string | null;
+  recommender_authority_id: string | null;
   contact_number: string | null;
   requisition_type: RequisitionType;
   purpose: string;
@@ -160,8 +172,20 @@ export async function listMileageRows(
     .whereIn("requisition_id", requisitionIds);
 }
 
+/** The snapshot a submission writes (a draft has none). */
+type SubmissionSnapshotColumns = Pick<
+  RequisitionRow,
+  "routing_unit_id" | "requester_email" | "requester_designation" | "requester_signature_file_id"
+>;
+
 export type NewRequisition = Omit<
   RequisitionRow,
+  | keyof SubmissionSnapshotColumns
+  | "recommender_email"
+  | "recommender_department"
+  | "recommender_designation"
+  | "recommender_signature_file_id"
+  | "recommender_authority_id"
   | "created_at"
   | "updated_at"
   | "document_name"
@@ -176,7 +200,8 @@ export type NewRequisition = Omit<
   | "sent_back_at"
   | "resubmitted_at"
   | "supporting_document_file_id"
->;
+> &
+  Partial<SubmissionSnapshotColumns>;
 
 export async function insertRequisition(executor: DbExecutor, row: NewRequisition): Promise<void> {
   await executor("requisitions").insert(row);
@@ -195,6 +220,7 @@ export type RequisitionChanges = Partial<
     | "start_date"
     | "end_date"
     | "status"
+    | keyof SubmissionSnapshotColumns
     | "supporting_document_file_id"
     | "transport_office_remarks"
     | "send_back_note"

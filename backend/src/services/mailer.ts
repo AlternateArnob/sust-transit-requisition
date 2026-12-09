@@ -100,11 +100,6 @@ export async function sendOtpEmail(
 ): Promise<void> {
   const ttl = options.ttlMinutes ?? env.OTP_TTL_MINUTES;
 
-  if (env.NODE_ENV === "development") {
-    // Convenience for local work without a mail catcher. Never in production or test.
-    console.info(`[mail] OTP for ${email}: ${code}`);
-  }
-
   await deliver({
     to: email,
     subject: "Your SUST Transport verification code",

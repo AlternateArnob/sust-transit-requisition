@@ -1,5 +1,6 @@
 import type { Requisition } from "@/types";
 import { apiRequest } from "./client";
+import type { PageMeta } from "./users";
 
 // Trip completion and mileage (Part 1 §11.7, §12.14). The server decides the status: the last
 // mileage entry moves the requisition to `Ready for Accounts`. A refusal is a `409` with its own
@@ -20,7 +21,52 @@ export interface MyMileageRequisition {
   entries: MyMileageEntry[];
 }
 
-/** Marks an Approved trip Completed (In-Charge, Administrator). Independent of mileage. */
+/** A trip that needs (or has) a distance, as the Mileage page lists it. */
+export interface MileageTrip {
+  tripId: string;
+  requisitionId: string;
+  requesterName: string;
+  department?: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  /** `Approved` = its scheduled time has ended; saving the distance completes it. */
+  tripStatus: "Approved" | "Completed";
+  route: string;
+  vehicle: { registrationNumber: string; category: string };
+  driverName?: string;
+}
+
+export interface RecordedMileage extends MileageTrip {
+  id: string;
+  distanceKm: number;
+  recordedAt: string;
+  recordedByName?: string;
+}
+
+export interface MileagePage<T> {
+  data: T[];
+  meta: PageMeta;
+}
+
+export interface MileageListParams {
+  page?: number;
+  pageSize?: number;
+}
+
+/** Trips still waiting for a distance: completed ones, and approved ones whose time has ended. */
+export const listAwaitingMileage = (
+  params: MileageListParams = {},
+): Promise<MileagePage<MileageTrip>> =>
+  apiRequest<MileagePage<MileageTrip>>("/mileage/awaiting", { query: { ...params } });
+
+/** Distances already recorded, newest first. */
+export const listRecordedMileage = (
+  params: MileageListParams = {},
+): Promise<MileagePage<RecordedMileage>> =>
+  apiRequest<MileagePage<RecordedMileage>>("/mileage", { query: { ...params } });
+
+/** Marks an Approved trip Completed (Transport In-Charge only). Independent of mileage. */
 export const completeTrip = (tripId: string): Promise<Requisition> =>
   apiRequest<Requisition>(`/trips/${tripId}/complete`, { method: "POST" });
 

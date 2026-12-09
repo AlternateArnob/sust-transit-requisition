@@ -5,11 +5,7 @@ import { withTransaction, type DbExecutor, type Trx } from "../../db/transaction
 import { db } from "../../db/knex.js";
 import { isAdminRole } from "../../domain/permissions.js";
 import { missingProfileFields } from "../../domain/onboarding.js";
-import {
-  departmentScopeMatches,
-  resolveSubmissionStatus,
-  snapshotDepartment,
-} from "../../domain/recommendation.js";
+import { resolveSubmissionStatus, snapshotDepartment } from "../../domain/recommendation.js";
 import { assertTransition } from "../../domain/requisitionStatus.js";
 import { todayString } from "../../domain/schedule.js";
 import {
@@ -21,6 +17,11 @@ import {
   validation,
 } from "../../errors/AppError.js";
 import { audit, type AuditEntry } from "../../services/audit.js";
+import {
+  findActiveAuthority,
+  resolveRoutingUnitId,
+  unitsWithHead,
+} from "../../services/authority.js";
 import { detectFileType, sanitizeOriginalName } from "../../services/fileStorage.js";
 import { getFileStore } from "../../services/fileStore.js";
 import type { AuthUser } from "../../middleware/auth.js";
@@ -81,6 +82,31 @@ export const viewerOf = (user: AuthUser): Viewer => ({ id: user.id, role: user.r
 
 // --- reading -------------------------------------------------------------------------------------
 
+/**
+ * Of the requisitions waiting for a recommendation, the ones whose unit has no active head
+ * (Directory D7: they show as "Waiting for authority assignment" until a Super Admin assigns one).
+ */
+async function awaitingAuthorityIds(
+  rows: RequisitionRow[],
+  executor: DbExecutor,
+): Promise<Set<string>> {
+  const pending = rows.filter((row) => row.status === "Pending Recommendation");
+  if (pending.length === 0) return new Set();
+  const unitOf = new Map<string, number | null>();
+  for (const row of pending) unitOf.set(row.id, await resolveRoutingUnitId(executor, row));
+  const withHead = await unitsWithHead(executor, [
+    ...new Set([...unitOf.values()].filter((id): id is number => id !== null)),
+  ]);
+  return new Set(
+    pending
+      .filter((row) => {
+        const unit = unitOf.get(row.id);
+        return unit === null || unit === undefined || !withHead.has(unit);
+      })
+      .map((row) => row.id),
+  );
+}
+
 /** The rows a DTO needs for each requisition, loaded in four queries whatever the number of rows. */
 export async function loadParts(
   rows: RequisitionRow[],
@@ -92,8 +118,10 @@ export async function loadParts(
     listAllocationRows(ids, executor),
     listMileageRows(ids, executor),
   ]);
+  const awaiting = await awaitingAuthorityIds(rows, executor);
   return rows.map((row) => ({
     row,
+    awaitingAuthority: awaiting.has(row.id),
     trips: trips.filter((trip) => trip.requisition_id === row.id),
     allocations: allocations.filter((allocation) => allocation.requisition_id === row.id),
     mileage: mileage.filter((entry) => entry.requisition_id === row.id),
@@ -124,7 +152,7 @@ export async function listMine(user: AuthUser): Promise<{ data: RequisitionDto[]
 
 /**
  * `GET /requisitions/:id`. Allowed for the owner; for the Transport Office roles; and for a
- * Department Head whose scope matches the requisition's department. A draft is private to its
+ * Department Head with an active authority on the unit it is routed to. A draft is private to its
  * owner, so everyone else gets a 404 for it (Part 2, Appendix C rule 2).
  */
 export async function getById(user: AuthUser, id: string): Promise<RequisitionDto> {
@@ -137,10 +165,7 @@ export async function getById(user: AuthUser, id: string): Promise<RequisitionDt
     (row.status !== "Draft" &&
       (isAdminRole(user.role) ||
         (user.role === "DepartmentHead" &&
-          departmentScopeMatches(row.department, {
-            headOfDepartment: user.record.headOfDepartment,
-            headOfOffice: user.record.headOfOffice,
-          }))));
+          (await findActiveAuthority(db, user.id, await resolveRoutingUnitId(db, row))) !== null)));
   if (!canSee) throw requisitionNotFound();
 
   const [parts] = await loadParts([row], db);
@@ -190,6 +215,35 @@ function snapshotRequester(
     applicant_profile: requester.applicantProfile,
     department: snapshotDepartment(requester),
     contact_number: clip(requester.mobile, 30) ?? clip(transportUser?.mobile, 30),
+  };
+}
+
+/**
+ * What a submission records (Directory D7): the requester's snapshot, the unit the requisition is
+ * routed to (the requester's department, or the office of an Officer) and whether the requester
+ * holds an active authority on it, in which case they are their own recommender.
+ */
+async function submissionSnapshot(
+  executor: DbExecutor,
+  requester: UserRecord,
+  transportUser: Parameters<typeof snapshotRequester>[1],
+) {
+  const base = snapshotRequester(requester, transportUser);
+  const routingUnitId = await resolveRoutingUnitId(executor, {
+    routing_unit_id: null,
+    department: base.department,
+    applicant_profile: base.applicant_profile,
+  });
+  const isHeadOfUnit = (await findActiveAuthority(executor, requester.id, routingUnitId)) !== null;
+  return {
+    isHeadOfUnit,
+    snapshot: {
+      ...base,
+      routing_unit_id: routingUnitId,
+      requester_email: requester.email,
+      requester_designation: requester.designation?.trim().slice(0, 150) || null,
+      requester_signature_file_id: requester.signatureFileId,
+    },
   };
 }
 
@@ -256,14 +310,17 @@ export async function create(
     if (submitting) assertProfileComplete(requester);
     const prepared = submitting ? prepareSubmission(body, today(now)) : prepareDraft(body);
 
-    const status = submitting
+    const submission = submitting
+      ? await submissionSnapshot(trx, requester, body.transportUser)
+      : null;
+    const status = submission
       ? resolveSubmissionStatus({
           profile: requester.applicantProfile,
           requisitionType: body.requisitionType,
-          role: requester.role,
+          isHeadOfUnit: submission.isHeadOfUnit,
         })
       : ("Draft" as const);
-    const snapshot = snapshotRequester(requester, body.transportUser);
+    const snapshot = submission?.snapshot ?? snapshotRequester(requester, body.transportUser);
     const firstDate = prepared.trips[0]?.date ?? null;
 
     const id = await reserveApplicationNumber(trx, year);
@@ -307,6 +364,8 @@ export async function create(
         requesterName: snapshot.requester_name,
         requisitionType: body.requisitionType,
         department: snapshot.department,
+        applicantProfile: snapshot.applicant_profile,
+        routingUnitId: submission?.snapshot.routing_unit_id ?? null,
         tripCount: prepared.trips.length,
         needsRecommendation: status === "Pending Recommendation",
       });
@@ -398,13 +457,15 @@ export async function submitDraft(
       today(now),
     );
 
+    // Refresh the snapshot: the profile may have changed since the draft was saved.
+    const { snapshot, isHeadOfUnit } = await submissionSnapshot(trx, requester, {
+      mobile: row.contact_number,
+    });
     const status = resolveSubmissionStatus({
       profile: requester.applicantProfile,
       requisitionType: row.requisition_type,
-      role: requester.role,
+      isHeadOfUnit,
     });
-    // Refresh the snapshot: the profile may have changed since the draft was saved.
-    const snapshot = snapshotRequester(requester, { mobile: row.contact_number });
     await updateRequisitionRow(trx, id, { ...snapshot, status });
 
     await audit.log(trx, {
@@ -421,6 +482,8 @@ export async function submitDraft(
       requesterName: snapshot.requester_name,
       requisitionType: row.requisition_type,
       department: snapshot.department,
+      applicantProfile: snapshot.applicant_profile,
+      routingUnitId: snapshot.routing_unit_id,
       tripCount: tripRows.length,
       needsRecommendation: status === "Pending Recommendation",
     });
@@ -449,13 +512,13 @@ export async function resubmit(
     assertProfileComplete(requester);
     const prepared = prepareSubmission({ ...body, mode: "submit" }, today(now));
 
+    const { snapshot, isHeadOfUnit } = await submissionSnapshot(trx, requester, body.transportUser);
     const status = resolveSubmissionStatus({
       profile: requester.applicantProfile,
       requisitionType: body.requisitionType,
-      role: requester.role,
+      isHeadOfUnit,
       hasRecommender: row.recommender_id !== null,
     });
-    const snapshot = snapshotRequester(requester, body.transportUser);
     const firstDate = prepared.trips[0]?.date ?? null;
 
     await updateAndStampResubmitted(trx, id, {
@@ -490,6 +553,8 @@ export async function resubmit(
       requesterName: snapshot.requester_name,
       requisitionType: body.requisitionType,
       department: snapshot.department,
+      applicantProfile: snapshot.applicant_profile,
+      routingUnitId: snapshot.routing_unit_id,
       tripCount: prepared.trips.length,
       needsRecommendation: status === "Pending Recommendation",
     });

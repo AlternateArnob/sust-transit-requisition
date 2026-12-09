@@ -6,16 +6,18 @@ import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 interface UsersTableProps {
   users: ApiUser[];
   currentUserId?: string;
-  canDelete: (user: ApiUser) => boolean;
   onEdit: (user: ApiUser) => void;
+  onActivate: (user: ApiUser) => void;
+  onDeactivate: (user: ApiUser) => void;
   onDelete: (user: ApiUser) => void;
 }
 
 export default function UsersTable({
   users,
   currentUserId,
-  canDelete,
   onEdit,
+  onActivate,
+  onDeactivate,
   onDelete,
 }: UsersTableProps) {
   return (
@@ -67,7 +69,27 @@ export default function UsersTable({
                         Edit
                       </button>
 
-                      {canDelete(user) && (
+                      {/* Only hints: the server refuses your own account and the last Super Admin. */}
+                      {user.id !== currentUserId &&
+                        (isActive ? (
+                          <button
+                            type="button"
+                            onClick={() => onDeactivate(user)}
+                            className={buttonClass("secondary", "sm")}
+                          >
+                            Deactivate
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onActivate(user)}
+                            className={buttonClass("secondary", "sm")}
+                          >
+                            Activate
+                          </button>
+                        ))}
+
+                      {user.id !== currentUserId && (
                         <button
                           type="button"
                           onClick={() => onDelete(user)}

@@ -53,6 +53,29 @@ afterEach(() => {
 });
 afterAll(() => db.destroy());
 
+describe("purgeOrphanFiles and signatures kept as history", () => {
+  it("keeps an old signature that a requisition kept (requester or recommender) and still removes a true orphan", async () => {
+    const owner = await createUserWithPassword();
+    const requesterSignature = await storeFile(owner.id, "signature", 100);
+    const recommenderSignature = await storeFile(owner.id, "signature", 100);
+    const orphan = await storeFile(owner.id, "signature", 100);
+    await createRequisition(String(owner.id), {
+      requester_signature_file_id: requesterSignature.id,
+      recommender_signature_file_id: recommenderSignature.id,
+    });
+
+    const result = await purgeOrphanFiles({ now: NOW });
+
+    expect(result.deletedRows).toBe(1);
+    for (const kept of [requesterSignature, recommenderSignature]) {
+      expect(await rowExists(kept.id)).toBe(true);
+      expect(existsSync(uploadPath(kept.storageName))).toBe(true);
+    }
+    expect(await rowExists(orphan.id)).toBe(false);
+    expect(existsSync(uploadPath(orphan.storageName))).toBe(false);
+  });
+});
+
 describe("purgeOrphanFiles", () => {
   it("removes old unreferenced files (row and bytes) and keeps everything else", async () => {
     const owner = await createUserWithPassword();

@@ -1,4 +1,4 @@
-import type { ApplicantProfile, RequisitionType, UserRole } from "../config/constants.js";
+import type { ApplicantProfile, RequisitionType } from "../config/constants.js";
 
 /** Acceptable email domains for SUST accounts (subdomains such as cse.sust.edu also count). */
 export const SUST_EMAIL_DOMAINS: ReadonlyArray<string> = ["sust.edu", "student.sust.edu"];
@@ -16,16 +16,17 @@ export function isSustEmail(email: string): boolean {
 }
 
 /**
- * Part 1 §11.3. A Department Head is their own recommender, and only Departmental/Official
- * requisitions by Students, Teachers or Officers need one. Always computed on the server from the
- * stored profile, never from a client-supplied flag.
+ * Part 1 §11.3, Directory D7. A requester who holds an active authority on the unit the
+ * requisition is routed to is their own recommender (`isHeadOfUnit`); a head of another unit is not.
+ * Only Departmental/Official requisitions by Students, Teachers or Officers need one. Always
+ * computed on the server from the stored profile and the authorities, never from a client flag.
  */
 export function requiresRecommendation(
   profile: ApplicantProfile | null | undefined,
   requisitionType: RequisitionType,
-  role?: UserRole,
+  isHeadOfUnit = false,
 ): boolean {
-  if (role === "DepartmentHead") return false;
+  if (isHeadOfUnit) return false;
   if (requisitionType !== "Departmental/Official") return false;
   return profile === "Student" || profile === "Teacher" || profile === "Officer";
 }
@@ -38,17 +39,14 @@ export function requiresRecommendation(
 export function resolveSubmissionStatus(input: {
   profile: ApplicantProfile | null | undefined;
   requisitionType: RequisitionType;
-  role?: UserRole;
+  isHeadOfUnit?: boolean;
   hasRecommender?: boolean;
 }): "Pending Recommendation" | "Pending on Transport Office" {
   if (input.hasRecommender) return "Pending on Transport Office";
-  return requiresRecommendation(input.profile, input.requisitionType, input.role)
+  return requiresRecommendation(input.profile, input.requisitionType, input.isHeadOfUnit)
     ? "Pending Recommendation"
     : "Pending on Transport Office";
 }
-
-const normalizeScope = (value: string | null | undefined): string =>
-  (value ?? "").trim().toLowerCase();
 
 /** The requisition's `department` snapshot: the requester's department, or office for officers. */
 export function snapshotDepartment(user: {
@@ -59,19 +57,4 @@ export function snapshotDepartment(user: {
   if (department) return department;
   const office = (user.office ?? "").trim();
   return office || null;
-}
-
-/**
- * Part 1 §11.11: a Department Head's scope matches when `head_of_department` or `head_of_office`
- * equals the requisition's department (case-insensitive, trimmed). An empty department never matches.
- */
-export function departmentScopeMatches(
-  requisitionDepartment: string | null | undefined,
-  head: { headOfDepartment?: string | null; headOfOffice?: string | null },
-): boolean {
-  const target = normalizeScope(requisitionDepartment);
-  if (!target) return false;
-  return (
-    normalizeScope(head.headOfDepartment) === target || normalizeScope(head.headOfOffice) === target
-  );
 }

@@ -8,16 +8,28 @@ import { env } from "../../src/config/env.js";
 import { resetRateLimitStores } from "../../src/middleware/rateLimit.js";
 import { setMailTransport } from "../../src/services/mailer.js";
 import { db, truncateAll } from "../helpers/db.js";
+import { createDesignation, listInDirectory } from "../helpers/factories.js";
 import { listUploads, resetUploads, tinyPng } from "../helpers/files.js";
 import { seedDirectory } from "../helpers/session.js";
 
 const BASE = env.API_BASE_PATH;
 const app = createApp();
-const stubTransport = { sendMail: vi.fn(async () => ({})) } as unknown as Transporter;
+const sendMail = vi.fn(async (_mail: { text: string }) => ({}));
+const stubTransport = { sendMail } as unknown as Transporter;
+
+/** The code in the most recent email: the only place a code is ever shown. */
+const lastCode = (): string => {
+  const text = sendMail.mock.calls.at(-1)?.[0].text ?? "";
+  const match = /code is (\d+)/.exec(text);
+  if (!match) throw new Error("No code in the captured email");
+  return match[1] as string;
+};
 const PASSWORD = "my-own-chosen-password";
 const COOKIE_NAME = env.REFRESH_COOKIE_NAME;
 
 const bearerOf = (token: string) => ({ Authorization: `Bearer ${token}` });
+const unitId = async (name: string): Promise<number> =>
+  (await db("directory_units").where({ name }).first()).id as number;
 
 beforeEach(async () => {
   await truncateAll();
@@ -33,12 +45,13 @@ afterAll(async () => {
 });
 
 /** Registers an address and confirms the emailed code; returns what the client then holds. */
-async function registerAndVerify(email: string) {
+async function registerAndVerify(email: string, person: Record<string, unknown> = {}) {
+  await listInDirectory(email, person);
   const registered = await request(app).post(`${BASE}/auth/register`).send({ email });
   expect(registered.status).toBe(202);
   const verified = await request(app)
     .post(`${BASE}/auth/otp/verify`)
-    .send({ email, code: registered.body.devCode });
+    .send({ email, code: lastCode() });
   expect(verified.status).toBe(200);
   return { onboardingToken: verified.body.onboardingToken as string, user: verified.body.user };
 }
@@ -48,16 +61,23 @@ describe("the new-applicant journey (Part 2 Step 6, 'done when')", () => {
     const email = "nusrat@student.sust.edu";
 
     // 1. Register and confirm the email: the client now holds an onboarding token only.
-    const { onboardingToken, user } = await registerAndVerify(email);
+    const { onboardingToken, user } = await registerAndVerify(email, {
+      full_name: "Nusrat Jahan",
+      department_id: await unitId("Physics"),
+      registration_number: "2019331001",
+    });
     const onboarding = bearerOf(onboardingToken);
     const start = await request(app).get(`${BASE}/auth/me`).set(onboarding);
-    expect(start.body).toMatchObject({ nextStep: "profile-setup", hasSignature: false });
+    expect(start.body).toMatchObject({
+      nextStep: "profile-setup",
+      hasSignature: false,
+      identityFromDirectory: true,
+      fullName: "Nusrat Jahan",
+      department: "Physics",
+    });
 
-    // 2. The directory lists feed the form's dropdowns; no login needed.
-    const departments = await request(app).get(`${BASE}/directory/departments`);
-    expect(departments.body.data).toContain("Physics");
-
-    // 3. Upload the signature, then complete the profile with a first password.
+    // 2. Upload the signature, then finish with a mobile number and a first password only:
+    //    who the person is comes from the university records.
     const signature = await request(app)
       .post(`${BASE}/me/signature`)
       .set(onboarding)
@@ -66,11 +86,7 @@ describe("the new-applicant journey (Part 2 Step 6, 'done when')", () => {
     expect(signature.body.hasSignature).toBe(true);
 
     const profile = await request(app).put(`${BASE}/me/profile`).set(onboarding).send({
-      applicantProfile: "Student",
-      fullName: "Nusrat Jahan",
       mobile: "01822222222",
-      department: "Physics",
-      studentRegNumber: "2019331001",
       password: PASSWORD,
     });
     expect(profile.status).toBe(200);
@@ -79,7 +95,9 @@ describe("the new-applicant journey (Part 2 Step 6, 'done when')", () => {
       email,
       role: "Applicant",
       applicantProfile: "Student",
+      fullName: "Nusrat Jahan",
       department: "Physics",
+      mobile: "01822222222",
       hasSignature: true,
     });
     expect(profile.body).not.toHaveProperty("nextStep");
@@ -126,16 +144,14 @@ describe("the new-applicant journey (Part 2 Step 6, 'done when')", () => {
   });
 
   it("cannot finish without a signature, then can once it is uploaded", async () => {
-    const { onboardingToken } = await registerAndVerify("teacher@sust.edu");
+    const professor = await createDesignation({ name: "Professor" });
+    const { onboardingToken } = await registerAndVerify("teacher@sust.edu", {
+      full_name: "Dr. Rahim Uddin",
+      department_id: await unitId("Computer Science and Engineering"),
+      designation_id: professor.id,
+    });
     const onboarding = bearerOf(onboardingToken);
-    const body = {
-      applicantProfile: "Teacher",
-      fullName: "Dr. Rahim Uddin",
-      mobile: "01711111111",
-      department: "Computer Science and Engineering",
-      designation: "Professor",
-      password: PASSWORD,
-    };
+    const body = { mobile: "01711111111", password: PASSWORD };
 
     const early = await request(app).put(`${BASE}/me/profile`).set(onboarding).send(body);
     expect(early.status).toBe(422);
@@ -164,27 +180,30 @@ describe("the new-applicant journey (Part 2 Step 6, 'done when')", () => {
 
   it("an applicant who is already registered can change their password afterwards only with the old one", async () => {
     const email = "later@sust.edu";
-    const { onboardingToken } = await registerAndVerify(email);
+    const librarian = await createDesignation({ name: "Assistant Librarian" });
+    const { onboardingToken } = await registerAndVerify(email, {
+      full_name: "Karim Mia",
+      profile: "Officer",
+      department_id: null,
+      office_id: await unitId("Central Library"),
+      designation_id: librarian.id,
+    });
     const onboarding = bearerOf(onboardingToken);
     await request(app)
       .post(`${BASE}/me/signature`)
       .set(onboarding)
       .attach("file", tinyPng(), "s.png");
-    await request(app).put(`${BASE}/me/profile`).set(onboarding).send({
-      applicantProfile: "Officer",
-      fullName: "Karim Mia",
-      mobile: "01933333333",
-      office: "Central Library",
-      designation: "Assistant Librarian",
-      password: PASSWORD,
-    });
+    await request(app)
+      .put(`${BASE}/me/profile`)
+      .set(onboarding)
+      .send({ mobile: "01933333333", password: PASSWORD });
     const login = await request(app).post(`${BASE}/auth/login`).send({ email, password: PASSWORD });
     const session = bearerOf(login.body.accessToken);
 
     const viaProfile = await request(app)
       .put(`${BASE}/me/profile`)
       .set(session)
-      .send({ fullName: "Karim Mia", mobile: "01933333333", password: "sneaky-new-password" });
+      .send({ mobile: "01933333333", password: "sneaky-new-password" });
     expect(viaProfile.status).toBe(422);
 
     const viaPassword = await request(app)

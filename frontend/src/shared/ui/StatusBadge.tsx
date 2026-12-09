@@ -29,6 +29,16 @@ export function ApplicationStatusBadge({ status }: { status: ApplicationStatus }
   return <StatusBadge tone={applicationStatusTone(status)}>{status}</StatusBadge>;
 }
 
+/** Shown beside the status of a requisition that waits for a recommendation nobody can give yet. */
+export function AwaitingAuthorityBadge({
+  requisition,
+}: {
+  requisition: Pick<Requisition, "awaitingAuthority">;
+}) {
+  if (!requisition.awaitingAuthority) return null;
+  return <StatusBadge tone="warning">Waiting for authority assignment</StatusBadge>;
+}
+
 export function TripStatusBadge({ status }: { status: Trip["status"] }) {
   return <StatusBadge tone={tripStatusTone(status)}>{status}</StatusBadge>;
 }

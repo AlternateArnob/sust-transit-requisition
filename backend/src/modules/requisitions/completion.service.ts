@@ -1,4 +1,5 @@
-import { withTransaction } from "../../db/transaction.js";
+import { withTransaction, type DbExecutor } from "../../db/transaction.js";
+import type { ApplicationStatus } from "../../config/constants.js";
 import {
   assertTransition,
   computeStatusAfterTripCompletion,
@@ -40,19 +41,34 @@ export async function completeTrip(
       throw invalidState(`Only an approved trip can be completed; this trip is "${trip.status}".`);
     }
 
-    await trx("trips").where({ id: tripId }).update({ status: "Completed" });
-    const trips = await listTripRows([row.id], trx);
-    const status = computeStatusAfterTripCompletion(trips, row.status);
-    if (status !== row.status) await trx("requisitions").where({ id: row.id }).update({ status });
-
-    await audit.log(trx, {
-      ...ctx,
-      action: "trip.completed",
-      entityType: "requisition",
-      entityId: row.id,
-      before: { tripId, tripStatus: "Approved", status: row.status },
-      after: { tripId, tripStatus: "Completed", status },
-    });
+    await completeApprovedTrip(ctx, trx, row, tripId);
     return loadDto(row.id, viewerOf(user), trx);
   });
+}
+
+/**
+ * Marks one locked `Approved` trip `Completed` and moves the requisition on when no trip is left
+ * open. Shared by the manual completion above and by recording mileage once a trip's scheduled
+ * time has ended. Returns the requisition's new status.
+ */
+export async function completeApprovedTrip(
+  ctx: RequestContext,
+  trx: DbExecutor,
+  row: { id: string; status: ApplicationStatus },
+  tripId: string,
+): Promise<ApplicationStatus> {
+  await trx("trips").where({ id: tripId }).update({ status: "Completed" });
+  const trips = await listTripRows([row.id], trx);
+  const status = computeStatusAfterTripCompletion(trips, row.status);
+  if (status !== row.status) await trx("requisitions").where({ id: row.id }).update({ status });
+
+  await audit.log(trx, {
+    ...ctx,
+    action: "trip.completed",
+    entityType: "requisition",
+    entityId: row.id,
+    before: { tripId, tripStatus: "Approved", status: row.status },
+    after: { tripId, tripStatus: "Completed", status },
+  });
+  return status;
 }

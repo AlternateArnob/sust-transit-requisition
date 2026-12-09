@@ -80,11 +80,21 @@ export const USER_ROLES = [
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
+export const ACCOUNT_STATES = ["active", "reverification_required", "reset_pending"] as const;
+export type AccountState = (typeof ACCOUNT_STATES)[number];
+
 export const APPLICANT_PROFILES = ["Teacher", "Student", "Officer"] as const;
 export type ApplicantProfile = (typeof APPLICANT_PROFILES)[number];
 
 export const DIRECTORY_KINDS = ["Department", "Office"] as const;
 export type DirectoryKind = (typeof DIRECTORY_KINDS)[number];
+
+/** CSV import of the directory (Requirements v3 §2.1): size and row limits, and how long a preview lives. */
+export const DIRECTORY_IMPORT_MAX_BYTES = 1024 * 1024;
+export const DIRECTORY_IMPORT_MAX_ROWS = 2000;
+export const DIRECTORY_IMPORT_TTL_MINUTES = 30;
+/** Stored previews are deleted by the nightly cleanup once they are this old. */
+export const DIRECTORY_IMPORT_KEEP_HOURS = 24;
 
 export const OFF_DAY_TYPES = ["One-time", "Recurring"] as const;
 export type OffDayType = (typeof OFF_DAY_TYPES)[number];

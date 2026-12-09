@@ -24,8 +24,14 @@ const email = z
   .pipe(z.email("Enter a valid email address."));
 const fullName = z.string().trim().min(1, "Full name is required.").max(150);
 const mobile = z.string().trim().regex(MOBILE_PATTERN, "Enter a valid mobile number.");
-/** An empty string clears a scope, like a cleared form field. */
-const scope = z.union([z.string().trim().max(200), z.null()]);
+/**
+ * Department Head is not a role that is set here: it follows the approval authorities of the
+ * account's person (Directory D6), so it is not among the roles a Super Admin can pick.
+ */
+const SETTABLE_ROLES = USER_ROLES.filter((role) => role !== "DepartmentHead") as [
+  Exclude<(typeof USER_ROLES)[number], "DepartmentHead">,
+  ...Exclude<(typeof USER_ROLES)[number], "DepartmentHead">[],
+];
 
 export const createUserBody = z.strictObject({
   fullName,
@@ -42,10 +48,10 @@ export const updateUserBody = z.strictObject({
   email: email.optional(),
   /** `null` or an empty string removes the number. */
   mobile: z.union([mobile, z.literal("").transform(() => null), z.null()]).optional(),
-  role: z.enum(USER_ROLES).optional(),
+  role: z
+    .enum(SETTABLE_ROLES, "Department Head follows the approval authorities; assign one instead.")
+    .optional(),
   isActive: z.boolean().optional(),
-  headOfDepartment: scope.optional(),
-  headOfOffice: scope.optional(),
 });
 
 const sortKeys = Object.keys(USER_SORT_COLUMNS) as [keyof typeof USER_SORT_COLUMNS];
@@ -68,8 +74,22 @@ export const listUsersQuery = z.strictObject({
   ...paginationShape,
 });
 
+/** Without `confirm` the call only reports what deactivating would do. */
+export const deactivateUserBody = z.strictObject({ confirm: z.boolean().optional() });
+
+/** The Super Admin types the account's email to confirm a permanent delete. */
+export const deleteUserBody = z.strictObject({ email });
+
+/** The first password of an account a Super Admin creates for a directory person. */
+export const createPersonAccountBody = z.strictObject({
+  password: z.string().min(1, "Password is required.").max(PASSWORD_MAX_LENGTH),
+});
+
 export const userIdParams = z.strictObject({ id: z.uuid("Invalid user id.") });
 
 export type CreateUserBody = z.infer<typeof createUserBody>;
 export type UpdateUserBody = z.infer<typeof updateUserBody>;
+export type DeactivateUserBody = z.infer<typeof deactivateUserBody>;
+export type DeleteUserBody = z.infer<typeof deleteUserBody>;
+export type CreatePersonAccountBody = z.infer<typeof createPersonAccountBody>;
 export type ListUsersQuery = z.infer<typeof listUsersQuery>;

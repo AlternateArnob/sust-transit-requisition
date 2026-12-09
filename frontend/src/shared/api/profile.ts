@@ -1,16 +1,17 @@
 import { apiRequest } from "./client";
-import type { ApiUser, MeResponse } from "./types";
+import type { MeResponse } from "./types";
 
 // `/me/*` (Part 1 §12.3): the signed-in user's own profile, signature and password.
 
+/**
+ * What a person may set about themselves. For an applicant, name, applicant type, department,
+ * office, designation and registration number come from the university records and the server
+ * refuses them: only `mobile` and the first `password` are sent. `fullName` is for the Transport
+ * Office and Super Admin accounts, which have no directory record.
+ */
 export interface ProfileInput {
-  applicantProfile?: NonNullable<ApiUser["applicantProfile"]>;
-  fullName: string;
+  fullName?: string;
   mobile: string;
-  department?: string;
-  office?: string;
-  designation?: string;
-  studentRegNumber?: string;
   /** Only while the account has no password yet (first completion); afterwards use `changePassword`. */
   password?: string;
 }

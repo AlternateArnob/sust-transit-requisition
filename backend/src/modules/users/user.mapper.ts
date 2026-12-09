@@ -21,6 +21,8 @@ export interface PublicUser {
   designation?: string;
   headOfDepartment?: string;
   headOfOffice?: string;
+  /** True when the name, type, department, office, designation and registration number come from the university records (read-only). */
+  identityFromDirectory?: true;
   hasSignature: boolean;
   signatureUrl?: string;
   isVerified: boolean;
@@ -51,6 +53,7 @@ export function toPublicUser(user: UserRecord): PublicUser {
     ...(user.designation ? { designation: user.designation } : {}),
     ...(user.headOfDepartment ? { headOfDepartment: user.headOfDepartment } : {}),
     ...(user.headOfOffice ? { headOfOffice: user.headOfOffice } : {}),
+    ...(user.identityFromDirectory ? { identityFromDirectory: true as const } : {}),
     hasSignature: user.signatureFileId !== null,
     ...(user.signatureFileId ? { signatureUrl: signatureUrlFor(user.signatureFileId) } : {}),
     isVerified: user.isVerified,
@@ -65,6 +68,7 @@ export function getUserNextStep(user: UserRecord): OnboardingStep | null {
     role: user.role,
     isVerified: user.isVerified,
     hasPassword: user.passwordHash !== null,
+    mustChangePassword: user.mustChangePassword,
     hasSignature: user.signatureFileId !== null,
     applicantProfile: user.applicantProfile,
     fullName: user.fullName,

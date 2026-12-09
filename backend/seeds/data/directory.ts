@@ -1,10 +1,11 @@
-// Generated from frontend/src/shared/config/sustDirectory.ts (Part 1 §16.1). Names are exact-match
-// routing keys, so keep the spelling identical to the frontend file; tests/unit/directorySeed.test.ts
-// fails when the two drift apart. The school comes from the section comments in that file.
+// Departments and offices (Part 1 §16.1, extended by Requirements v3 §4). Names are exact-match
+// routing keys: a requisition keeps the department name it was filed under. A short code is how a
+// CSV row can name a unit without its full spelling.
 
 export interface DepartmentSeed {
   name: string;
   school: string;
+  shortCode?: string;
 }
 
 export const DEPARTMENT_SEEDS: readonly DepartmentSeed[] = [
@@ -17,7 +18,11 @@ export const DEPARTMENT_SEEDS: readonly DepartmentSeed[] = [
     name: "Civil and Environmental Engineering",
     school: "School of Applied Sciences and Technology",
   },
-  { name: "Computer Science and Engineering", school: "School of Applied Sciences and Technology" },
+  {
+    name: "Computer Science and Engineering",
+    school: "School of Applied Sciences and Technology",
+    shortCode: "CSE",
+  },
   {
     name: "Electrical and Electronic Engineering",
     school: "School of Applied Sciences and Technology",
@@ -53,7 +58,13 @@ export const DEPARTMENT_SEEDS: readonly DepartmentSeed[] = [
     school: "School of Agriculture and Mineral Sciences",
   },
   { name: "Business Administration", school: "School of Management & Business Administration" },
-  { name: "Software Engineering", school: "Institute of Information and Communication Technology" },
+  // The Institute of Information and Communication Technology is both an Office (below) and a
+  // Department, with the same name and the same short code (a code is unique per kind).
+  {
+    name: "Institute of Information and Communication Technology",
+    school: "Institute of Information and Communication Technology",
+    shortCode: "IICT",
+  },
 ];
 
 export const OFFICE_SEEDS: readonly string[] = [
@@ -72,4 +83,24 @@ export const OFFICE_SEEDS: readonly string[] = [
   "Central Library",
   "Medical Centre",
   "Office of the Inspector of Colleges",
+  "Institute of Information and Communication Technology",
+];
+
+/** Short codes of offices, by name (departments carry theirs in `DEPARTMENT_SEEDS`). */
+export const OFFICE_SHORT_CODES: Readonly<Record<string, string>> = {
+  "Institute of Information and Communication Technology": "IICT",
+};
+
+/** Descriptive titles for Teachers and Officers; they never grant authority (Requirements v3 §4.3). */
+export const DESIGNATION_SEEDS: readonly string[] = [
+  "Professor",
+  "Associate Professor",
+  "Assistant Professor",
+  "Lecturer",
+  "Programmer",
+  "Assistant Registrar",
+  "Assistant Librarian",
+  "Assistant Maintenance Engineer",
+  "Director",
+  "Professor & Head",
 ];

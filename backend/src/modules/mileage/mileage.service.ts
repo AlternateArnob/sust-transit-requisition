@@ -1,8 +1,10 @@
 import { v4 as uuid } from "uuid";
+import { APP_TIME_ZONE, type ApplicationStatus } from "../../config/constants.js";
 import { db } from "../../db/knex.js";
 import { toHourMinute, toIso } from "../../db/time.js";
 import { withTransaction } from "../../db/transaction.js";
 import { isMileageEligibleRequisition } from "../../domain/mileage.js";
+import { hasTripEnded, todayString } from "../../domain/schedule.js";
 import { assertTransition } from "../../domain/requisitionStatus.js";
 import { conflict, invalidState, notFound } from "../../errors/AppError.js";
 import { offsetFor, toPage, type Page } from "../../http/pagination.js";
@@ -10,6 +12,7 @@ import type { AuthUser } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
 import { notifyUser } from "../../services/notify.js";
 import { findAllocationForTrip, findTrip } from "../allocations/allocation.repository.js";
+import { completeApprovedTrip } from "../requisitions/completion.service.js";
 import type { RequisitionDto } from "../requisitions/requisition.mapper.js";
 import { toRequisitionDto } from "../requisitions/requisition.mapper.js";
 import {
@@ -57,17 +60,26 @@ export async function recordMileage(
       })
     ) {
       throw invalidState(
-        "Mileage is recorded only for personal requisitions of teachers and officers.",
+        "Mileage is recorded only for personal requisitions of teachers and staff/officers.",
       );
     }
 
     const trip = await findTrip(tripId, trx, { forUpdate: true });
     if (!trip) throw notFound("Trip not found.");
-    if (trip.status !== "Completed") {
-      throw invalidState("Mileage can be recorded only after the trip is completed.");
-    }
     if (!(await findAllocationForTrip(tripId, trx))) {
       throw invalidState("This trip has no vehicle assigned.");
+    }
+
+    // A trip whose scheduled end has passed needs no separate "mark completed": saving its mileage
+    // completes it in this same transaction, so nothing is left half done.
+    let currentStatus: ApplicationStatus = row.status;
+    if (trip.status === "Approved" && hasTripEnded(trip.trip_date, trip.end_time, new Date())) {
+      assertTransition("complete_trip", row.status);
+      currentStatus = await completeApprovedTrip(ctx, trx, row, tripId);
+    } else if (trip.status !== "Completed") {
+      throw invalidState(
+        "Mileage can be recorded only after the trip is completed or its scheduled time has ended.",
+      );
     }
 
     await trx("mileage_entries").insert({
@@ -90,8 +102,9 @@ export async function recordMileage(
     const allRecorded = trips
       .filter((item) => item.status === "Completed")
       .every((item) => recorded.has(item.id));
-    const status = allRecorded ? "Ready for Accounts" : row.status;
-    if (status !== row.status) await trx("requisitions").where({ id: row.id }).update({ status });
+    const status = allRecorded ? "Ready for Accounts" : currentStatus;
+    if (status !== currentStatus)
+      await trx("requisitions").where({ id: row.id }).update({ status });
 
     await notifyUser(trx, {
       recipientUserId: row.requester_id,
@@ -122,6 +135,7 @@ interface TripRowView {
   trip_date: string;
   start_time: string;
   end_time: string;
+  trip_status: "Approved" | "Completed";
   route: string;
   registration_number: string;
   vehicle_category: string;
@@ -143,6 +157,7 @@ const tripView = (row: TripRowView) => ({
   date: row.trip_date,
   startTime: toHourMinute(row.start_time),
   endTime: toHourMinute(row.end_time),
+  tripStatus: row.trip_status,
   route: row.route,
   vehicle: { registrationNumber: row.registration_number, category: row.vehicle_category },
   ...(row.driver_name ? { driverName: row.driver_name } : {}),
@@ -156,14 +171,26 @@ const TRIP_COLUMNS = [
   "t.trip_date",
   "t.start_time",
   "t.end_time",
+  "t.status as trip_status",
   "t.route",
   "v.registration_number",
   "v.category as vehicle_category",
   "d.name as driver_name",
 ];
 
-/** `GET /mileage/awaiting`: eligible, Completed, allocated trips without an entry; oldest first. */
-export async function awaiting(query: MileageListQuery) {
+/**
+ * `GET /mileage/awaiting`: eligible, allocated trips without an entry that are Completed, or still
+ * Approved but past their scheduled end (Dhaka time); oldest first. Saving mileage for the second
+ * kind completes the trip.
+ */
+export async function awaiting(query: MileageListQuery, now: Date = new Date()) {
+  const today = todayString(now);
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone: APP_TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
   const base = () =>
     db("trips as t")
       .join("requisitions as r", "r.id", "t.requisition_id")
@@ -171,7 +198,22 @@ export async function awaiting(query: MileageListQuery) {
       .join("vehicles as v", "v.id", "a.vehicle_id")
       .leftJoin("drivers as d", "d.id", "a.driver_id")
       .leftJoin("mileage_entries as m", "m.trip_id", "t.id")
-      .where("t.status", "Completed")
+      .where((q) =>
+        q.where("t.status", "Completed").orWhere((ended) =>
+          ended
+            .where("t.status", "Approved")
+            .whereIn("r.status", ["Approved", "Partially Approved"])
+            .andWhere((past) =>
+              past
+                .where("t.trip_date", "<", today)
+                .orWhere((same) =>
+                  same
+                    .where("t.trip_date", today)
+                    .andWhereRaw("TIME_FORMAT(t.end_time, '%H:%i') <= ?", [clock]),
+                ),
+            ),
+        ),
+      )
       .whereNull("m.id")
       .where("r.requisition_type", "Personal")
       .whereIn("r.applicant_profile", ELIGIBLE_PROFILES);

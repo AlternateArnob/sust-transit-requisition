@@ -76,24 +76,3 @@ export function AuthError({ children }: { children: ReactNode }) {
     </p>
   );
 }
-
-/** Warm "dev preview" banner that shows the one-time code during local testing. */
-export function DevCodeNote({ label, code }: { label: string; code: string }) {
-  return (
-    <div
-      role="note"
-      className="flex items-start gap-2.5 rounded-md border border-form-warn-border bg-form-warn-bg px-3.5 py-2.5 text-sm text-form-warn-text"
-    >
-      <span
-        aria-hidden
-        className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-form-warn-text text-[10px] font-bold leading-none"
-      >
-        !
-      </span>
-      <p>
-        <span className="font-semibold">Dev preview · </span>
-        {label} <span className="font-mono font-semibold">{code}</span>
-      </p>
-    </div>
-  );
-}

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db.js";
-import { createUser } from "./factories.js";
+import { createDirectoryPerson, createUnit, createUser } from "./factories.js";
 import { createFileRow } from "./session.js";
 
 type Row = Record<string, unknown>;
@@ -43,16 +43,91 @@ export async function createOnboardedUser(
   return { ...user, signature_file_id: file.id };
 }
 
-/** An active Department Head whose scope is `department` (or `office`, if given). */
-export const createHead = (scope: { department?: string; office?: string }, overrides: Row = {}) =>
-  createUser({
-    email: `head${++n}-${randomUUID().slice(0, 6)}@sust.edu`,
+/** The department or office with this name (any letter case), created when the test needs it. */
+async function ensureUnit(kind: "Department" | "Office", name: string): Promise<Row> {
+  const existing = await db("directory_units")
+    .where({ kind })
+    .whereRaw("LOWER(TRIM(name)) = ?", [name.trim().toLowerCase()])
+    .first();
+  return existing ?? createUnit({ kind, name });
+}
+
+/**
+ * A Department Head: an account linked to a directory person who holds an active authority on the
+ * department (or office) named in `scope` (Directory D6). `createHead({})` is a head with no
+ * authority, i.e. one who may act on nothing. Overrides go to the account; its `full_name` (a
+ * default is given) also goes to the person, because a linked account takes its name from the
+ * directory.
+ */
+export async function createHead(
+  scope: { department?: string; office?: string },
+  overrides: Row = {},
+): Promise<Row> {
+  const base = {
     role: "DepartmentHead",
     is_verified: 1,
-    head_of_department: scope.department ?? null,
-    head_of_office: scope.office ?? null,
+    full_name: `Head Person ${++n}`,
     ...overrides,
+  };
+  if (!scope.department && !scope.office) {
+    return createUser({ email: `head${++n}-${randomUUID().slice(0, 6)}@sust.edu`, ...base });
+  }
+
+  const department = scope.department ? await ensureUnit("Department", scope.department) : null;
+  const office = scope.office ? await ensureUnit("Office", scope.office) : null;
+  const person = office
+    ? await createDirectoryPerson({
+        profile: "Officer",
+        office_id: office.id,
+        full_name: base.full_name,
+      })
+    : await createDirectoryPerson({ department_id: department!.id, full_name: base.full_name });
+  const user = await createUser({ email: person.email, directory_person_id: person.id, ...base });
+  for (const unit of [department, office]) {
+    if (!unit) continue;
+    await db("approval_authorities").insert({
+      id: randomUUID(),
+      person_id: person.id,
+      authority_type: unit.kind === "Office" ? "OfficeHead" : "DepartmentHead",
+      unit_id: unit.id,
+    });
+  }
+  return user;
+}
+
+/**
+ * Turns an existing (onboarded) account into a Department Head of `scope`: links it to a directory
+ * person that mirrors its identity and gives that person the authority (Directory D6).
+ */
+export async function makeHead(
+  user: Row,
+  scope: { department?: string; office?: string },
+): Promise<Row> {
+  const unit = scope.office
+    ? await ensureUnit("Office", scope.office)
+    : await ensureUnit("Department", scope.department!);
+  const isOffice = unit.kind === "Office";
+  const home = isOffice
+    ? await ensureUnit("Office", String(user.office ?? OFFICE))
+    : await ensureUnit("Department", String(user.department ?? DEPARTMENT));
+  const person = await createDirectoryPerson({
+    email: user.email,
+    full_name: user.full_name,
+    profile: isOffice ? "Officer" : "Teacher",
+    department_id: isOffice ? null : home.id,
+    office_id: isOffice ? home.id : null,
   });
+  await db("users")
+    .where({ id: user.id })
+    .update({ directory_person_id: person.id, role: "DepartmentHead" });
+  await db("approval_authorities").insert({
+    id: randomUUID(),
+    person_id: person.id,
+    authority_type: isOffice ? "OfficeHead" : "DepartmentHead",
+    unit_id: unit.id,
+  });
+  return { ...user, directory_person_id: person.id, role: "DepartmentHead" };
+}
 
 export const createStaff = (role: string, overrides: Row = {}) =>
   createUser({

@@ -75,8 +75,9 @@ export function canSendBackToTransportInCharge(role: UserRole | undefined): bool
 }
 
 // ---------------------------------------------------------------------
-// Trip completion / mileage — Transport Office operational staff
-// (TIC or Administrator); Super Admin is view-only (FRD §22, §23).
+// Trip completion — the Transport In-Charge only. Mileage entry is still
+// open to the Administrator at the API, but only the In-Charge has the
+// Mileage page. Super Admin is view-only (FRD §22, §23).
 //
 // Note: two unused helpers were removed from just above this block —
 // `canFinalApprove` (referenced the retired "Final Approve" step) and a `canGenerateSlips(role)` that name-collided
@@ -84,7 +85,7 @@ export function canSendBackToTransportInCharge(role: UserRole | undefined): bool
 // Neither had any callers.
 // ---------------------------------------------------------------------
 export function canMarkTripCompleted(role: UserRole | undefined): boolean {
-  return isTransportInCharge(role) || isTransportAdministrator(role);
+  return isTransportInCharge(role);
 }
 
 export function canRecordMileage(role: UserRole | undefined): boolean {

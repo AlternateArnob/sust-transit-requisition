@@ -65,6 +65,8 @@ export function useAdminRequisitionActions() {
       // Completing a trip or recording mileage changes what the slips list and the applicant sees.
       queryClient.invalidateQueries({ queryKey: ["duty-slips"] }),
       queryClient.invalidateQueries({ queryKey: ["my-mileage"] }),
+      // A completed trip joins the Mileage page's awaiting list at once.
+      queryClient.invalidateQueries({ queryKey: ["staff-mileage"] }),
     ]);
 
   const assign = useMutation({

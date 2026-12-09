@@ -118,3 +118,63 @@ export async function createScenario() {
   const vehicle = await createVehicle();
   return { requester, admin, requisition, trip, vehicle };
 }
+
+let unitSequence = 0;
+
+/** A department or office of its own, so a test never depends on the seeded names. */
+export async function createUnit(overrides: Row = {}): Promise<Row> {
+  unitSequence += 1;
+  const row = { kind: "Department", name: `Test Unit ${unitSequence}`, is_active: 1, ...overrides };
+  const [id] = await db("directory_units").insert(row);
+  return { id, ...row };
+}
+
+export async function createDesignation(overrides: Row = {}): Promise<Row> {
+  unitSequence += 1;
+  const row = { name: `Test Designation ${unitSequence}`, is_active: 1, ...overrides };
+  const [id] = await db("designations").insert(row);
+  return { id, ...row };
+}
+
+/**
+ * A directory person (fictional data only). A Teacher by default, in a new department and with a
+ * new designation; pass `profile: "Student"` or `"Officer"` and the matching columns for the others.
+ */
+export async function createDirectoryPerson(overrides: Row = {}): Promise<Row> {
+  const id = randomUUID();
+  const profile = (overrides.profile as string | undefined) ?? "Teacher";
+  const domain = profile === "Student" ? "student.sust.edu" : "sust.edu";
+  const unit = profile === "Officer" ? await createUnit({ kind: "Office" }) : await createUnit();
+  const designation = profile === "Student" ? null : await createDesignation();
+  const row = {
+    id,
+    email: `person-${id.slice(0, 8)}@${domain}`,
+    full_name: `Person ${id.slice(0, 4)}`,
+    profile,
+    department_id: profile === "Officer" ? null : unit.id,
+    office_id: profile === "Officer" ? unit.id : null,
+    designation_id: designation?.id ?? null,
+    registration_number: profile === "Student" ? `REG-${id.slice(0, 8)}` : null,
+    is_active: 1,
+    ...overrides,
+  };
+  await db("directory_people").insert(row);
+  return row;
+}
+
+/**
+ * Makes sure the directory lists `email` (a Student at `@student.sust.edu`, otherwise a Teacher), as
+ * registration now requires. Safe to call again and from parallel requests.
+ */
+export async function listInDirectory(email: string, overrides: Row = {}): Promise<Row> {
+  const normalised = email.trim().toLowerCase();
+  const existing = await db("directory_people").where({ email: normalised }).first();
+  if (existing) return existing;
+  const profile = normalised.endsWith("@student.sust.edu") ? "Student" : "Teacher";
+  try {
+    return await createDirectoryPerson({ email: normalised, profile, ...overrides });
+  } catch (error) {
+    if ((error as { code?: string }).code !== "ER_DUP_ENTRY") throw error;
+    return (await db("directory_people").where({ email: normalised }).first()) as Row;
+  }
+}

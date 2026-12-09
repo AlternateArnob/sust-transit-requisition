@@ -1,10 +1,16 @@
 import { withTransaction, type Trx } from "../../db/transaction.js";
 import { db } from "../../db/knex.js";
-import { departmentScopeMatches } from "../../domain/recommendation.js";
 import { assertTransition } from "../../domain/requisitionStatus.js";
 import { validation } from "../../errors/AppError.js";
 import type { AuthUser } from "../../middleware/auth.js";
 import { audit } from "../../services/audit.js";
+import {
+  activeAuthorityUnitIds,
+  assertActiveAuthority,
+  type AuthorityRef,
+  resolveRoutingUnitId,
+  whereRoutedTo,
+} from "../../services/authority.js";
 import { findTransportInCharge, notifyUser, notifyUsers } from "../../services/notify.js";
 import type { RequisitionDto } from "./requisition.mapper.js";
 import { toRequisitionDto } from "./requisition.mapper.js";
@@ -19,21 +25,15 @@ import {
 } from "./requisition.service.js";
 
 // Department Head use cases (Part 1 §11.2 transitions 4-6, §12.8). Every action locks the
-// requisition, hides it (404) from a head whose scope does not match, checks the state (409),
+// requisition, hides it (404) from a head without an active authority on its unit, checks the state (409),
 // and writes the change, its audit row and its notifications in one transaction.
 
-const scopeOf = (user: AuthUser) => ({
-  headOfDepartment: user.record.headOfDepartment,
-  headOfOffice: user.record.headOfOffice,
-});
+/** The name of the department or office a head acts for. */
+const unitName = async (trx: Trx, unitId: number): Promise<string | null> =>
+  (await trx("directory_units").where({ id: unitId }).first<{ name: string } | undefined>("name"))
+    ?.name ?? null;
 
 const headName = (user: AuthUser): string => user.record.fullName?.trim() || user.email;
-
-/** Lower-cased, trimmed scope names, as `departmentScopeMatches` compares them. */
-const scopeNames = (user: AuthUser): string[] =>
-  [user.record.headOfDepartment, user.record.headOfOffice]
-    .map((name) => name?.trim().toLowerCase() ?? "")
-    .filter((name) => name.length > 0);
 
 // --- reading -------------------------------------------------------------------------------------
 
@@ -42,22 +42,23 @@ async function toDtos(rows: RequisitionRow[], user: AuthUser): Promise<{ data: R
   return { data: parts.map((part) => toRequisitionDto(part, viewerOf(user))) };
 }
 
-/** Requisitions waiting for this head: in scope, `Pending Recommendation`, not their own. */
-const inboxQuery = (user: AuthUser) =>
-  db("requisitions as r")
-    .where("r.status", "Pending Recommendation")
-    .whereNot("r.requester_id", user.id)
-    .whereRaw(
-      `LOWER(TRIM(r.department)) IN (${scopeNames(user)
-        .map(() => "?")
-        .join(", ")})`,
-      scopeNames(user),
-    );
+/**
+ * Requisitions waiting for this head: routed to a unit the head holds an active authority on,
+ * `Pending Recommendation`, not their own. A newly assigned head sees what already waits there.
+ */
+const inboxQuery = (user: AuthUser, unitIds: number[]) =>
+  whereRoutedTo(
+    db("requisitions as r")
+      .where("r.status", "Pending Recommendation")
+      .whereNot("r.requester_id", user.id),
+    unitIds,
+  );
 
 /** `GET /recommender/inbox`, oldest first (the one waiting longest is on top). */
 export async function inbox(user: AuthUser): Promise<{ data: RequisitionDto[] }> {
-  if (scopeNames(user).length === 0) return { data: [] };
-  const rows = await inboxQuery(user)
+  const unitIds = await activeAuthorityUnitIds(db, user.id);
+  if (unitIds.length === 0) return { data: [] };
+  const rows = await inboxQuery(user, unitIds)
     .leftJoin("files as f", "f.id", "r.supporting_document_file_id")
     .select<RequisitionRow[]>("r.*", "f.original_name as document_name")
     .orderBy("r.created_at", "asc")
@@ -66,8 +67,11 @@ export async function inbox(user: AuthUser): Promise<{ data: RequisitionDto[] }>
 }
 
 export async function inboxCount(user: AuthUser): Promise<{ count: number }> {
-  if (scopeNames(user).length === 0) return { count: 0 };
-  const row = await inboxQuery(user).count<{ count: number | string }[]>({ count: "*" }).first();
+  const unitIds = await activeAuthorityUnitIds(db, user.id);
+  if (unitIds.length === 0) return { count: 0 };
+  const row = await inboxQuery(user, unitIds)
+    .count<{ count: number | string }[]>({ count: "*" })
+    .first();
   return { count: Number(row?.count ?? 0) };
 }
 
@@ -88,17 +92,16 @@ export async function history(user: AuthUser): Promise<{ data: RequisitionDto[] 
  * The requisition, locked, for a head to act on. A draft, another department's requisition and the
  * head's own requisition are all 404, so their existence is not revealed.
  */
-async function lockForHead(trx: Trx, user: AuthUser, id: string): Promise<RequisitionRow> {
+async function lockForHead(
+  trx: Trx,
+  user: AuthUser,
+  id: string,
+): Promise<{ row: RequisitionRow; authority: AuthorityRef }> {
   const row = await findRequisitionRow(id, trx, { forUpdate: true });
-  if (
-    !row ||
-    row.status === "Draft" ||
-    row.requester_id === user.id ||
-    !departmentScopeMatches(row.department, scopeOf(user))
-  ) {
-    throw requisitionNotFound();
-  }
-  return row;
+  if (!row || row.status === "Draft" || row.requester_id === user.id) throw requisitionNotFound();
+  // Directory D6: the head needs an active authority on the unit the requisition is routed to.
+  const authority = await assertActiveAuthority(trx, user, await resolveRoutingUnitId(trx, row));
+  return { row, authority };
 }
 
 /** `POST /requisitions/:id/recommend`. */
@@ -109,7 +112,7 @@ export async function recommend(
   body: RecommendBody,
 ): Promise<RequisitionDto> {
   return withTransaction(async (trx) => {
-    const row = await lockForHead(trx, user, id);
+    const { row, authority } = await lockForHead(trx, user, id);
     assertTransition("recommend", row.status);
 
     const name = headName(user);
@@ -121,6 +124,13 @@ export async function recommend(
         recommender_id: user.id,
         recommender_name: name,
         recommender_message: message,
+        // Directory D7: the head as the directory showed them now, and the authority they used, so a
+        // later change of head, name or signature does not rewrite this recommendation.
+        recommender_email: user.record.email,
+        recommender_department: await unitName(trx, authority.unitId),
+        recommender_designation: user.record.designation?.trim().slice(0, 150) || null,
+        recommender_signature_file_id: user.record.signatureFileId,
+        recommender_authority_id: authority.id,
         recommended_at: trx.raw("CURRENT_TIMESTAMP(3)"),
       });
 
@@ -164,7 +174,7 @@ export async function reject(
   body: RejectBody,
 ): Promise<RequisitionDto> {
   return withTransaction(async (trx) => {
-    const row = await lockForHead(trx, user, id);
+    const { row } = await lockForHead(trx, user, id);
     assertTransition("reject_by_head", row.status);
 
     const remarks = body.remarks || null;
@@ -209,7 +219,7 @@ export async function sendBackByHead(
     throw validation([{ path: "remarks", message: "Tell the applicant what to correct." }]);
   }
   return withTransaction(async (trx) => {
-    const row = await lockForHead(trx, user, id);
+    const { row } = await lockForHead(trx, user, id);
     assertTransition("send_back_by_head", row.status);
 
     const name = headName(user);

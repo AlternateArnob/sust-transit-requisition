@@ -12,6 +12,12 @@ import SchedulePage from "@/features/fleet/pages/SchedulePage";
 import NotificationsPage from "@/features/notifications/pages/NotificationsPage";
 import VehicleDetailsPage from "@/features/fleet/pages/VehicleDetailsPage";
 import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
+import MileagePage from "@/features/mileage/pages/MileagePage";
+import AuthoritiesPage from "@/features/directory/pages/AuthoritiesPage";
+import DesignationsPage from "@/features/directory/pages/DesignationsPage";
+import DirectoryUnitsPage from "@/features/directory/pages/DirectoryUnitsPage";
+import ImportPage from "@/features/directory/pages/ImportPage";
+import PeoplePage from "@/features/directory/pages/PeoplePage";
 import UsersPage from "@/features/users/pages/UsersPage";
 import ProfilePage from "@/features/users/pages/ProfilePage";
 import ApplyRequisitionPage from "@/features/requisitions/pages/ApplyRequisitionPage";
@@ -165,6 +171,15 @@ const router = createBrowserRouter([
         ),
       },
       {
+        // Mileage for the Transport In-Charge: trips waiting for a distance, and those recorded.
+        path: "mileage",
+        element: (
+          <RequireAuth roles={["TransportInCharge"]}>
+            <MileagePage />
+          </RequireAuth>
+        ),
+      },
+      {
         // Super Admin console. Narrower than the shared
         // ADMIN_ROLES guard every other admin page uses: this page is
         // genuinely Super-Admin-exclusive (account activation, role
@@ -173,6 +188,56 @@ const router = createBrowserRouter([
         element: (
           <RequireAuth roles={["SuperAdmin"]}>
             <UsersPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        // The university directory, Super Admin only: the people who may register, the departments
+        // and offices they and requisitions are filed under, and the designations people hold.
+        path: "directory/people",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <PeoplePage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "directory/import",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <ImportPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "directory/authorities",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <AuthoritiesPage />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "directory/departments",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <DirectoryUnitsPage kind="Department" />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "directory/offices",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <DirectoryUnitsPage kind="Office" />
+          </RequireAuth>
+        ),
+      },
+      {
+        path: "directory/designations",
+        element: (
+          <RequireAuth roles={["SuperAdmin"]}>
+            <DesignationsPage />
           </RequireAuth>
         ),
       },

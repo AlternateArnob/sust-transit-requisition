@@ -11,12 +11,10 @@ import {
 import Modal from "@/shared/ui/Modal";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import AllocationPicker from "./AllocationPicker";
-import GovFormMasthead from "./application/GovFormMasthead";
-import { SECTION_TITLE, SECTION_WRAP } from "./application/formTheme";
+import ApplicationView from "./view/ApplicationView";
 import MileageEntryForm from "@/features/mileage/components/MileageEntryForm";
 import DutySlipsSection from "./DutySlipsSection";
 import RejectTripForm from "./RejectTripForm";
-import RequesterSummary from "./RequesterSummary";
 import SendBackForm from "./SendBackForm";
 import TripCard, { type RequisitionDetailMode } from "./TripCard";
 
@@ -152,97 +150,74 @@ export default function RequisitionDetail({
 
   return (
     <div className="space-y-7">
-      <GovFormMasthead formTitle="Requisition Review" applicationNo={requisition.id} />
-
-      <RequesterSummary requisition={requisition} />
-
-      {requisition.recommenderName ? (
-        <div className="rounded-md border border-success/30 bg-success-bg/40 p-4 text-sm text-success">
-          <p className="font-medium">
-            Recommended by {requisition.recommenderName}
-            {requisition.recommendedAt
-              ? ` on ${new Date(requisition.recommendedAt).toLocaleDateString()}`
-              : ""}
-          </p>
-          {requisition.recommenderMessage ? (
-            <p className="mt-1 text-form-ink">“{requisition.recommenderMessage}”</p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Administrator's send-back reason, visible to Transport
-          In Charge until they forward it again. */}
-      {requisition.transportOfficeRemarks && mode === "transportInCharge" && (
-        <div className="rounded-md border border-form-warn-border bg-form-warn-bg p-4 text-sm text-form-warn-text">
-          <p className="font-medium">Sent back by Transport Administrator</p>
-          <p className="mt-1">{requisition.transportOfficeRemarks}</p>
-        </div>
-      )}
-
-      {actionError &&
-        !allocatingTrip &&
-        !mileageTrip &&
-        (actionConflict ? (
-          <GuardConflictNotice conflict={actionConflict} />
-        ) : (
-          <p
-            role="alert"
-            className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
-          >
-            {actionError}
-          </p>
-        ))}
-
-      {/* Trips */}
-      <div className={SECTION_WRAP}>
-        <h2 className={`${SECTION_TITLE} mb-3`}>
-          Journey Details ({requisition.trips.length}{" "}
-          {requisition.trips.length === 1 ? "trip" : "trips"})
-        </h2>
-
-        <div className="space-y-3">
-          {requisition.trips.map((trip, index) => (
-            <TripCard
-              key={trip.id}
-              trip={trip}
-              index={index}
-              mode={mode}
-              isRejecting={rejectingTripId === trip.id}
-              onAssignVehicle={() => {
-                setActionError(null);
-                setAllocatingTrip(trip);
-              }}
-              onRemoveVehicle={() => void run(() => onRemoveVehicleAssignment?.(trip.id))}
-              onApprove={() => void run(() => onApproveTrip?.(trip.id))}
-              onStartReject={() => startReject(trip.id)}
-              {...(onCompleteTrip
-                ? { onComplete: () => void run(() => onCompleteTrip(trip.id)) }
-                : {})}
-              {...(onRecordMileage && mileageAwaiting
-                ? {
-                    onRecordMileage: () => {
-                      setActionError(null);
-                      setMileageTrip(trip);
-                    },
-                  }
-                : {})}
-              recordedMileageKm={mileageOf(trip.id)}
-              onResetDecision={() => void run(() => onResetTripDecision?.(trip.id))}
+      <ApplicationView
+        requisition={requisition}
+        viewer="transport"
+        formTitle="Requisition Review"
+        notices={
+          requisition.transportOfficeRemarks && mode === "transportInCharge" ? (
+            <div className="rounded-md border border-form-warn-border bg-form-warn-bg p-4 text-sm text-form-warn-text">
+              <p className="font-medium">Sent back by Transport Administrator</p>
+              <p className="mt-1">{requisition.transportOfficeRemarks}</p>
+            </div>
+          ) : null
+        }
+        beforeJourney={
+          actionError &&
+          !allocatingTrip &&
+          !mileageTrip &&
+          (actionConflict ? (
+            <GuardConflictNotice conflict={actionConflict} />
+          ) : (
+            <p
+              role="alert"
+              className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
             >
-              {rejectingTripId === trip.id && (
-                <RejectTripForm
-                  reason={reason}
-                  remarks={remarks}
-                  onReasonChange={setReason}
-                  onRemarksChange={setRemarks}
-                  onCancel={() => setRejectingTripId(null)}
-                  onConfirm={() => void confirmReject(trip.id)}
-                />
-              )}
-            </TripCard>
-          ))}
-        </div>
-      </div>
+              {actionError}
+            </p>
+          ))
+        }
+        renderTrip={(trip, index) => (
+          <TripCard
+            key={trip.id}
+            trip={trip}
+            index={index}
+            mode={mode}
+            isRejecting={rejectingTripId === trip.id}
+            onAssignVehicle={() => {
+              setActionError(null);
+              setAllocatingTrip(trip);
+            }}
+            onRemoveVehicle={() => void run(() => onRemoveVehicleAssignment?.(trip.id))}
+            onApprove={() => void run(() => onApproveTrip?.(trip.id))}
+            onStartReject={() => startReject(trip.id)}
+            {...(onCompleteTrip
+              ? { onComplete: () => void run(() => onCompleteTrip(trip.id)) }
+              : {})}
+            {...(onRecordMileage && mileageAwaiting
+              ? {
+                  onRecordMileage: () => {
+                    setActionError(null);
+                    setMileageTrip(trip);
+                  },
+                }
+              : {})}
+            recordedMileageKm={mileageOf(trip.id)}
+            onResetDecision={() => void run(() => onResetTripDecision?.(trip.id))}
+          >
+            {rejectingTripId === trip.id && (
+              <RejectTripForm
+                reason={reason}
+                remarks={remarks}
+                onReasonChange={setReason}
+                onRemarksChange={setRemarks}
+                onCancel={() => setRejectingTripId(null)}
+                onConfirm={() => void confirmReject(trip.id)}
+              />
+            )}
+          </TripCard>
+        )}
+      />
 
       {/* Transport In Charge — forward / send back */}
       {mode === "transportInCharge" && (

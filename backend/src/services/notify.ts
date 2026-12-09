@@ -1,7 +1,7 @@
 import { v4 as uuid } from "uuid";
 import type { NotificationLinkType, NotificationType, UserRole } from "../config/constants.js";
 import type { DbExecutor } from "../db/transaction.js";
-import { departmentScopeMatches } from "../domain/recommendation.js";
+import { findHeadsOfUnit, resolveRoutingUnitId, type RoutingSubject } from "./authority.js";
 
 // Part 1 §13. Every notification has exactly one recipient and is created inside the transaction
 // of the change that caused it. Step 19 adds the multi-recipient helpers and the read API.
@@ -60,12 +60,6 @@ export async function notifyUsers(
 // returns only verified, active accounts, so a deactivated person never receives work.
 // ---------------------------------------------------------------------------------------------
 
-interface HeadRow {
-  id: string;
-  head_of_department: string | null;
-  head_of_office: string | null;
-}
-
 /** Ids of every active, verified user with `role`, oldest account first (a stable order). */
 async function findActiveUserIds(executor: DbExecutor, role: UserRole): Promise<string[]> {
   const rows = await executor("users")
@@ -86,28 +80,15 @@ export const findSuperAdmins = (executor: DbExecutor): Promise<string[]> =>
   findActiveUserIds(executor, "SuperAdmin");
 
 /**
- * The Department Heads who may recommend a requisition of `department` (Part 1 §11.11): verified
- * and active, and with that department or office as their scope (case-insensitive, trimmed).
- * `exceptUserId` keeps a head out of the list for their own requisition.
+ * The heads who may recommend a requisition (Part 1 §11.11): the verified, active accounts with an
+ * active authority on the unit it is routed to (Directory D6). `exceptUserId` keeps a head out of
+ * the list for their own requisition.
  */
-export async function findDepartmentHeadsForRequisition(
+export async function findHeadsForRequisition(
   executor: DbExecutor,
-  department: string | null | undefined,
+  requisition: RoutingSubject,
   exceptUserId?: string,
 ): Promise<string[]> {
-  if (!department || !department.trim()) return [];
-  const heads = await executor("users")
-    .select<HeadRow[]>(["id", "head_of_department", "head_of_office"])
-    .where({ role: "DepartmentHead", is_verified: 1, is_active: 1 })
-    .orderBy("created_at")
-    .orderBy("id");
-  return heads
-    .filter((head) => head.id !== exceptUserId)
-    .filter((head) =>
-      departmentScopeMatches(department, {
-        headOfDepartment: head.head_of_department,
-        headOfOffice: head.head_of_office,
-      }),
-    )
-    .map((head) => head.id);
+  const unitId = await resolveRoutingUnitId(executor, requisition);
+  return findHeadsOfUnit(executor, unitId, exceptUserId);
 }

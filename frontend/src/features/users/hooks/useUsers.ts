@@ -24,7 +24,15 @@ export default function useUsers(params: UserListParams = {}) {
       usersApi.updateUser(id, patch),
     onSuccess: refresh,
   });
-  const remove = useMutation({ mutationFn: usersApi.deleteUser, onSuccess: refresh });
+  const deactivate = useMutation({
+    mutationFn: (id: string) => usersApi.deactivateUser(id, true),
+    onSuccess: refresh,
+  });
+  const activate = useMutation({ mutationFn: usersApi.activateUser, onSuccess: refresh });
+  const remove = useMutation({
+    mutationFn: ({ id, email }: { id: string; email: string }) => usersApi.deleteUser(id, email),
+    onSuccess: refresh,
+  });
 
   return {
     users: query.data?.data ?? [],
@@ -33,6 +41,8 @@ export default function useUsers(params: UserListParams = {}) {
     error: query.error,
     create: create.mutateAsync,
     update: (id: string, patch: usersApi.UpdateUserInput) => update.mutateAsync({ id, patch }),
-    remove: remove.mutateAsync,
+    deactivate: deactivate.mutateAsync,
+    activate: activate.mutateAsync,
+    remove: (id: string, email: string) => remove.mutateAsync({ id, email }),
   };
 }

@@ -155,14 +155,28 @@ describe("unique keys", () => {
     ).resolves.toBeDefined();
   });
 
-  it("rejects a duplicate directory unit name", async () => {
-    await db("directory_units").insert({
-      kind: "Department",
-      name: "Computer Science and Engineering",
-    });
+  it("rejects a duplicate directory unit name within one kind, but lets an Office share a Department's name", async () => {
+    await db("directory_units").insert({ kind: "Department", name: "Software Engineering" });
     await expect(
-      db("directory_units").insert({ kind: "Office", name: "Computer Science and Engineering" }),
+      db("directory_units").insert({ kind: "Department", name: "Software Engineering" }),
     ).rejects.toMatchObject(DUPLICATE);
+    await expect(
+      db("directory_units").insert({ kind: "Office", name: "Software Engineering" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("rejects a duplicate short code within one kind, allows it across kinds, and allows many units without one", async () => {
+    await db("directory_units").insert({ kind: "Office", name: "Office A", short_code: "OA" });
+    await expect(
+      db("directory_units").insert({ kind: "Office", name: "Office B", short_code: "OA" }),
+    ).rejects.toMatchObject(DUPLICATE);
+    await expect(
+      db("directory_units").insert({ kind: "Department", name: "Dept B", short_code: "OA" }),
+    ).resolves.toBeDefined();
+    await db("directory_units").insert({ kind: "Department", name: "Dept C" });
+    await expect(
+      db("directory_units").insert({ kind: "Department", name: "Dept D" }),
+    ).resolves.toBeDefined();
   });
 });
 
@@ -453,5 +467,105 @@ describe("requisition_counters", () => {
     expect(await take(2026)).toBe(1);
     expect(await take(2026)).toBe(2);
     expect(await take(2027)).toBe(1);
+  });
+});
+
+describe("directory update tables", () => {
+  async function unit(kind: "Department" | "Office", name: string): Promise<number> {
+    const [id] = await db("directory_units").insert({ kind, name });
+    return id as number;
+  }
+  async function designation(name: string): Promise<number> {
+    const [id] = await db("designations").insert({ name });
+    return id as number;
+  }
+  const person = (email: string, fields: Record<string, unknown>) =>
+    db("directory_people").insert({ id: randomUUID(), email, full_name: "Person", ...fields });
+
+  it("lets each profile in only with its own fields (the CHECK behind the service rules)", async () => {
+    const department = await unit("Department", "Physics");
+    const office = await unit("Office", "Registrar");
+    const lecturer = await designation("Lecturer");
+
+    await expect(
+      person("s1@student.sust.edu", {
+        profile: "Student",
+        department_id: department,
+        registration_number: "2020331001",
+      }),
+    ).resolves.toBeDefined();
+    await expect(
+      person("t1@sust.edu", {
+        profile: "Teacher",
+        department_id: department,
+        designation_id: lecturer,
+      }),
+    ).resolves.toBeDefined();
+    await expect(
+      person("o1@sust.edu", { profile: "Officer", office_id: office, designation_id: lecturer }),
+    ).resolves.toBeDefined();
+
+    const invalid: Array<[string, Record<string, unknown>]> = [
+      [
+        "a Student without a registration number",
+        { profile: "Student", department_id: department },
+      ],
+      ["a Teacher without a designation", { profile: "Teacher", department_id: department }],
+      ["an Officer without an office", { profile: "Officer", designation_id: lecturer }],
+      [
+        "an Officer who also has a department",
+        {
+          profile: "Officer",
+          office_id: office,
+          department_id: department,
+          designation_id: lecturer,
+        },
+      ],
+      [
+        "a Teacher with a registration number",
+        {
+          profile: "Teacher",
+          department_id: department,
+          designation_id: lecturer,
+          registration_number: "2020331002",
+        },
+      ],
+    ];
+    for (const [index, [, fields]] of invalid.entries()) {
+      await expect(
+        person(`bad${index}@sust.edu`, fields),
+        invalid[index]?.[0],
+      ).rejects.toMatchObject(CHECK_FAILED);
+    }
+  });
+
+  it("keeps e-mail unique ignoring case, and a registration number unique", async () => {
+    const department = await unit("Department", "Physics");
+    const student = { profile: "Student", department_id: department };
+    await person("a@student.sust.edu", { ...student, registration_number: "2020331001" });
+    await expect(
+      person("A@Student.SUST.edu", { ...student, registration_number: "2020331002" }),
+    ).rejects.toMatchObject(DUPLICATE);
+    await expect(
+      person("b@student.sust.edu", { ...student, registration_number: "2020331001" }),
+    ).rejects.toMatchObject(DUPLICATE);
+  });
+
+  it("refuses to delete a signature file that a requisition kept as history", async () => {
+    const owner = await createUser();
+    const fileId = randomUUID();
+    await db("files").insert({
+      id: fileId,
+      owner_user_id: owner.id,
+      purpose: "signature",
+      original_name: "s.png",
+      mime_type: "image/png",
+      size_bytes: 10,
+      storage_name: `${randomUUID()}.png`,
+      sha256: "a".repeat(64),
+    });
+    await createRequisition(String(owner.id), { requester_signature_file_id: fileId });
+
+    await expect(db("files").where({ id: fileId }).delete()).rejects.toMatchObject(REFERENCED);
   });
 });

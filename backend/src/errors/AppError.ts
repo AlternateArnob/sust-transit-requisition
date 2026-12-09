@@ -33,7 +33,13 @@ export type ErrorCode =
   | "MILEAGE_ALREADY_RECORDED"
   | "OFFDAY_CLASHES_WITH_ALLOCATIONS"
   | "SCHEDULE_CLASHES_WITH_ALLOCATIONS"
-  | "IDEMPOTENCY_KEY_REUSED";
+  | "IDEMPOTENCY_KEY_REUSED"
+  | "DIRECTORY_ITEM_IN_USE"
+  | "REGISTRATION_NUMBER_TAKEN"
+  | "IMPORT_EXPIRED"
+  | "EMAIL_NOT_IN_DIRECTORY"
+  | "ACCOUNT_EXISTS"
+  | "SCOPE_CONFIRMATION_REQUIRED";
 
 export interface ErrorDetail {
   path?: string;
@@ -89,6 +95,20 @@ export const accountDeactivated = () =>
     403,
     "ACCOUNT_DEACTIVATED",
     "Your account has been deactivated. Contact a Super Admin.",
+  );
+
+/** Registration is only for people in the university directory (Directory D4.1). */
+export const emailNotInDirectory = () =>
+  new AppError(
+    422,
+    "EMAIL_NOT_IN_DIRECTORY",
+    "Your email is not in the university records. Contact the Transport Office.",
+    [
+      {
+        path: "email",
+        message: "Your email is not in the university records. Contact the Transport Office.",
+      },
+    ],
   );
 
 export const emailDeliveryFailed = () =>

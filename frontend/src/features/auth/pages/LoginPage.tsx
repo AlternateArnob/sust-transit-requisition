@@ -42,6 +42,10 @@ export default function LoginPage() {
         navigate("/otp");
         return;
       }
+      if (outcome.kind === "onboarding") {
+        navigate("/profile-setup");
+        return;
+      }
       const { role } = outcome.user;
       navigate(isAdminRole(role) || role === "DepartmentHead" ? "/admin" : "/dashboard");
     } catch (caught) {

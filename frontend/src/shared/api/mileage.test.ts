@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRequest } from "./client";
-import { completeTrip, listMyMileage, recordMileage } from "./mileage";
+import { completeTrip, listAwaitingMileage, listMyMileage, recordMileage } from "./mileage";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));
 const request = vi.mocked(apiRequest);
@@ -18,6 +18,16 @@ describe("mileage API", () => {
     expect(request.mock.calls[0]).toEqual([
       "/trips/T1/mileage",
       { method: "POST", body: { distanceKm: 42.5 } },
+    ]);
+  });
+
+  it("asks for the awaiting list a page at a time and keeps the page meta", async () => {
+    const page = { data: [{ tripId: "T1", tripStatus: "Approved" }], meta: { total: 1 } };
+    request.mockResolvedValueOnce(page);
+    await expect(listAwaitingMileage({ page: 2, pageSize: 20 })).resolves.toBe(page);
+    expect(request.mock.calls[0]).toEqual([
+      "/mileage/awaiting",
+      { query: { page: 2, pageSize: 20 } },
     ]);
   });
 

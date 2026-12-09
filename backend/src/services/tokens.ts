@@ -19,6 +19,8 @@ export interface AccessClaims {
   role: UserRole;
   scope: TokenScope;
   jti: string;
+  /** `users.token_version` when the token was issued; a token older than the account's is refused. */
+  tokenVersion: number;
 }
 
 /** `JWT_ACCESS_TTL` ("15m", "1h", "30s", "7d") in seconds. */
@@ -38,17 +40,26 @@ export const ONBOARDING_TTL_SECONDS = 30 * 60;
 
 const ALGORITHM = "HS256";
 
-export function signAccessToken(claims: { sub: string; role: UserRole; scope: TokenScope }): {
+export function signAccessToken(claims: {
+  sub: string;
+  role: UserRole;
+  scope: TokenScope;
+  tokenVersion?: number;
+}): {
   token: string;
   expiresIn: number;
 } {
   const expiresIn = claims.scope === "onboarding" ? ONBOARDING_TTL_SECONDS : ACCESS_TTL_SECONDS;
-  const token = jwt.sign({ role: claims.role, scope: claims.scope }, env.JWT_ACCESS_SECRET, {
-    algorithm: ALGORITHM,
-    subject: claims.sub,
-    jwtid: uuid(),
-    expiresIn,
-  });
+  const token = jwt.sign(
+    { role: claims.role, scope: claims.scope, tv: claims.tokenVersion ?? 0 },
+    env.JWT_ACCESS_SECRET,
+    {
+      algorithm: ALGORITHM,
+      subject: claims.sub,
+      jwtid: uuid(),
+      expiresIn,
+    },
+  );
   return { token, expiresIn };
 }
 
@@ -62,7 +73,7 @@ export function verifyAccessToken(token: string): AccessClaims {
   }
   if (typeof payload === "string") throw unauthenticated("Invalid access token");
 
-  const { sub, role, scope, jti } = payload as Record<string, unknown>;
+  const { sub, role, scope, jti, tv } = payload as Record<string, unknown>;
   if (
     typeof sub !== "string" ||
     typeof jti !== "string" ||
@@ -71,7 +82,8 @@ export function verifyAccessToken(token: string): AccessClaims {
   ) {
     throw unauthenticated("Invalid access token");
   }
-  return { sub, role: role as UserRole, scope, jti };
+  // A token issued before the version existed counts as version 0.
+  return { sub, role: role as UserRole, scope, jti, tokenVersion: typeof tv === "number" ? tv : 0 };
 }
 
 // ---------------------------------------------------------------------------------------------

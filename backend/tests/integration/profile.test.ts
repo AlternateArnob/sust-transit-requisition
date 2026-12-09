@@ -184,15 +184,22 @@ describe("PUT /me/profile: body validation", () => {
     expect((await userRow(user.id)).role).toBe("Applicant");
   });
 
-  it("requires full name and mobile, using the frontend's messages", async () => {
+  it("requires a mobile number, using the frontend's message", async () => {
     const user = await createFreshApplicant();
     const res = await put(bearer(user, "onboarding"), { applicantProfile: "Teacher" });
     expect(res.status).toBe(422);
+    expect(res.body.error.details).toEqual([{ path: "mobile", message: expect.any(String) }]);
+  });
+
+  it("requires a full name from an account that has no directory link", async () => {
+    const user = await createFreshApplicant();
+    const res = await put(bearer(user, "onboarding"), {
+      applicantProfile: "Teacher",
+      mobile: "01711111111",
+    });
+    expect(res.status).toBe(422);
     expect(res.body.error.details).toEqual(
-      expect.arrayContaining([
-        { path: "fullName", message: expect.any(String) },
-        { path: "mobile", message: expect.any(String) },
-      ]),
+      expect.arrayContaining([{ path: "fullName", message: "Full name is required." }]),
     );
   });
 

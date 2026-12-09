@@ -26,7 +26,8 @@ const RECOMMENDER_ITEM: NavItem = {
  * than one shared list with conditional filtering:
  *   - Transport In Charge keeps everything it always had.
  *   - Transport Administrator's only surface is Requisitions.
- *   - Super Admin's only surface is Accounts.
+ *   - Super Admin's surface is Accounts and the university directory (departments, offices,
+ *     designations).
  * These match the route guards in router.tsx exactly — a role never
  * sees a nav link for a route it would immediately get redirected away
  * from.
@@ -38,6 +39,7 @@ const TRANSPORT_IN_CHARGE_ITEMS: NavItem[] = [
   { label: "Transport Schedule", path: "/admin/transport-schedule" },
   { label: "Schedule Lookup", path: "/admin/schedule" },
   { label: "Requisitions", path: "/admin/requisitions" },
+  { label: "Mileage", path: "/admin/mileage" },
 ];
 
 const TRANSPORT_ADMINISTRATOR_ITEMS: NavItem[] = [
@@ -45,7 +47,16 @@ const TRANSPORT_ADMINISTRATOR_ITEMS: NavItem[] = [
   { label: "Requisitions", path: "/admin/requisitions" },
 ];
 
-const SUPER_ADMIN_ITEMS: NavItem[] = [DASHBOARD_ITEM, { label: "Accounts", path: "/admin/users" }];
+const SUPER_ADMIN_ITEMS: NavItem[] = [
+  DASHBOARD_ITEM,
+  { label: "Accounts", path: "/admin/users" },
+  { label: "People", path: "/admin/directory/people" },
+  { label: "Import people", path: "/admin/directory/import" },
+  { label: "Authorities", path: "/admin/directory/authorities" },
+  { label: "Departments", path: "/admin/directory/departments" },
+  { label: "Offices", path: "/admin/directory/offices" },
+  { label: "Designations", path: "/admin/directory/designations" },
+];
 
 export default function Sidebar() {
   const { currentUser } = useAuth();

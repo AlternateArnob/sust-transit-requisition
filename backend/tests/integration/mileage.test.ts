@@ -27,13 +27,13 @@ afterAll(() => db.destroy());
 
 describe("trip completion", () => {
   it("completes approved trips; the requisition is Completed only when none is left open", async () => {
-    const { tic, ta, id, tripIds } = await approvedRequisition(2);
+    const { tic, id, tripIds } = await approvedRequisition(2);
     const first = await complete(tic, tripIds[0]!);
     expect(first.status).toBe(200);
     expect(first.body.status).toBe("Approved"); // the second trip is still Approved
     expect(first.body.trips[0].status).toBe("Completed");
 
-    const second = await complete(ta, tripIds[1]!);
+    const second = await complete(tic, tripIds[1]!);
     expect(second.status).toBe(200);
     expect(second.body.status).toBe("Completed");
     expect(await db("audit_logs").where({ action: "trip.completed" })).toHaveLength(2);
@@ -51,11 +51,11 @@ describe("trip completion", () => {
     expect(res.body.status).toBe("Completed");
   });
 
-  it("only Approved trips, only the Transport Office, and only visible trips", async () => {
+  it("only Approved trips, only the Transport In-Charge, and only visible trips", async () => {
     const { tic, applicant, tripIds } = await forwardedRequisition(); // trip still Pending
     expect((await complete(tic, tripIds[0]!)).status).toBe(409); // requisition not decided yet
     const approved = await approvedRequisition();
-    for (const user of [approved.applicant, await createStaff("SuperAdmin")]) {
+    for (const user of [approved.applicant, approved.ta, await createStaff("SuperAdmin")]) {
       expect((await complete(user, approved.tripIds[0]!)).status).toBe(403);
     }
     expect((await complete(applicant, tripIds[0]!)).status).toBe(403);
@@ -139,7 +139,11 @@ describe("mileage lists", () => {
     const awaiting = await get(ta, "/mileage/awaiting");
     expect(awaiting.status).toBe(200);
     expect(awaiting.body.meta.total).toBe(1);
-    expect(awaiting.body.data[0]).toMatchObject({ tripId: tripIds[0], requisitionId: id });
+    expect(awaiting.body.data[0]).toMatchObject({
+      tripId: tripIds[0],
+      requisitionId: id,
+      tripStatus: "Completed",
+    });
     expect(awaiting.body.data[0].vehicle.registrationNumber).toBeTruthy();
     expect(await kindOf()).toBe("awaiting");
 
@@ -163,5 +167,54 @@ describe("mileage lists", () => {
     expect((await get(superAdmin, "/mileage/awaiting")).status).toBe(403);
     expect((await get(applicant, "/mileage")).status).toBe(403);
     expect((await get(tic, "/mileage/mine")).status).toBe(403);
+  });
+});
+
+describe("trips whose scheduled time has ended", () => {
+  const setDate = (tripId: string, offsetDays: number) =>
+    db("trips")
+      .where({ id: tripId })
+      .update({
+        trip_date: new Date(Date.now() + offsetDays * 86_400_000).toISOString().slice(0, 10),
+      });
+
+  it("are listed by themselves, and saving mileage completes the trip in the same step", async () => {
+    const { tic, applicant, id, tripIds } = await approvedRequisition(1, {
+      requisitionType: "Personal",
+      profile: "Teacher",
+    });
+    const tripId = tripIds[0]!;
+
+    // Before the scheduled end: not listed, and mileage is refused.
+    await setDate(tripId, 2);
+    expect((await get(tic, "/mileage/awaiting")).body.data).toEqual([]);
+    expect((await mileage(tic, tripId, { distanceKm: 5 })).status).toBe(409);
+
+    // After it: listed as Approved, with no manual "mark completed".
+    await setDate(tripId, -2);
+    const listed = await get(tic, "/mileage/awaiting");
+    expect(listed.body.data).toHaveLength(1);
+    expect(listed.body.data[0]).toMatchObject({ tripId, tripStatus: "Approved" });
+
+    const saved = await mileage(tic, tripId, { distanceKm: 12.5 });
+    expect(saved.status).toBe(201);
+    expect(saved.body.status).toBe("Ready for Accounts");
+    expect(saved.body.trips[0].status).toBe("Completed");
+    expect(await statusOf(id)).toBe("Ready for Accounts");
+    expect(await db("audit_logs").where({ action: "trip.completed", entity_id: id })).toHaveLength(
+      1,
+    );
+    expect((await get(tic, "/mileage/awaiting")).body.data).toEqual([]);
+    expect((await get(applicant, "/mileage/mine")).body.data[0].mileageStatus.kind).toBe(
+      "recorded",
+    );
+  });
+
+  it("never list a requisition that needs no mileage", async () => {
+    const { tic, tripIds } = await approvedRequisition(1, { requisitionType: "Club" });
+    await setDate(tripIds[0]!, -2);
+    expect((await get(tic, "/mileage/awaiting")).body.data).toEqual([]);
+    expect((await mileage(tic, tripIds[0]!, { distanceKm: 5 })).status).toBe(409);
+    expect((await db("trips").where({ id: tripIds[0] }).first()).status).toBe("Approved");
   });
 });

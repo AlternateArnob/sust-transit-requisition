@@ -6,7 +6,6 @@ import {
 } from "../../../src/config/constants.js";
 import {
   SUST_EMAIL_DOMAINS,
-  departmentScopeMatches,
   isSustEmail,
   requiresRecommendation,
   resolveSubmissionStatus,
@@ -22,11 +21,10 @@ describe("requiresRecommendation (Part 1 §11.3)", () => {
 
   for (const profile of profiles) {
     for (const type of REQUISITION_TYPES) {
-      for (const role of ["Applicant", "DepartmentHead", undefined] as const) {
-        const expected =
-          role !== "DepartmentHead" && type === "Departmental/Official" && Boolean(profile);
-        it(`${profile ?? "no profile"} + ${type} + ${role ?? "no role"} -> ${expected}`, () => {
-          expect(requiresRecommendation(profile, type, role)).toBe(expected);
+      for (const isHead of [false, true, undefined] as const) {
+        const expected = !isHead && type === "Departmental/Official" && Boolean(profile);
+        it(`${profile ?? "no profile"} + ${type} + head of unit ${isHead ?? "unset"} -> ${expected}`, () => {
+          expect(requiresRecommendation(profile, type, isHead)).toBe(expected);
         });
       }
     }
@@ -34,17 +32,15 @@ describe("requiresRecommendation (Part 1 §11.3)", () => {
 
   it("is only true for Departmental/Official requisitions by Students, Teachers and Officers", () => {
     for (const profile of APPLICANT_PROFILES) {
-      expect(requiresRecommendation(profile, "Departmental/Official", "Applicant")).toBe(true);
-      expect(requiresRecommendation(profile, "Personal", "Applicant")).toBe(false);
-      expect(requiresRecommendation(profile, "Club", "Applicant")).toBe(false);
+      expect(requiresRecommendation(profile, "Departmental/Official", false)).toBe(true);
+      expect(requiresRecommendation(profile, "Personal", false)).toBe(false);
+      expect(requiresRecommendation(profile, "Club", false)).toBe(false);
     }
   });
 
-  it("is never true for a Department Head (they are their own recommender)", () => {
+  it("is never true for the head of the unit (they are their own recommender)", () => {
     for (const profile of APPLICANT_PROFILES) {
-      expect(requiresRecommendation(profile, "Departmental/Official", "DepartmentHead")).toBe(
-        false,
-      );
+      expect(requiresRecommendation(profile, "Departmental/Official", true)).toBe(false);
     }
   });
 });
@@ -56,7 +52,6 @@ describe("resolveSubmissionStatus (§11.3 and §11.4)", () => {
         resolveSubmissionStatus({
           profile,
           requisitionType: "Departmental/Official",
-          role: "Applicant",
         }),
       ).toBe("Pending Recommendation");
     }
@@ -76,7 +71,7 @@ describe("resolveSubmissionStatus (§11.3 and §11.4)", () => {
       resolveSubmissionStatus({
         profile: "Teacher",
         requisitionType: "Departmental/Official",
-        role: "DepartmentHead",
+        isHeadOfUnit: true,
       }),
     ).toBe("Pending on Transport Office");
   });
@@ -86,7 +81,6 @@ describe("resolveSubmissionStatus (§11.3 and §11.4)", () => {
       resolveSubmissionStatus({
         profile: "Teacher",
         requisitionType: "Departmental/Official",
-        role: "Applicant",
         hasRecommender: true,
       }),
     ).toBe("Pending on Transport Office");
@@ -121,32 +115,6 @@ describe("isSustEmail", () => {
     "someone@",
   ])("rejects %j", (email) => {
     expect(isSustEmail(email)).toBe(false);
-  });
-});
-
-describe("departmentScopeMatches (§11.11)", () => {
-  const head = { headOfDepartment: "Computer Science and Engineering", headOfOffice: null };
-
-  it("matches head_of_department, ignoring case and surrounding spaces", () => {
-    expect(departmentScopeMatches("Computer Science and Engineering", head)).toBe(true);
-    expect(departmentScopeMatches("  computer science and engineering ", head)).toBe(true);
-  });
-
-  it("matches head_of_office for office requisitions", () => {
-    expect(departmentScopeMatches("Registrar Office", { headOfOffice: "registrar office" })).toBe(
-      true,
-    );
-  });
-
-  it("does not match another department", () => {
-    expect(departmentScopeMatches("Physics", head)).toBe(false);
-  });
-
-  it("never matches an empty department, even for a head with no scope", () => {
-    expect(departmentScopeMatches("", {})).toBe(false);
-    expect(departmentScopeMatches(null, {})).toBe(false);
-    expect(departmentScopeMatches(undefined, { headOfDepartment: "" })).toBe(false);
-    expect(departmentScopeMatches("   ", { headOfDepartment: "   " })).toBe(false);
   });
 });
 

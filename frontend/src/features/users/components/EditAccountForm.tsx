@@ -1,20 +1,16 @@
 import { useState } from "react";
 
-import { useDirectory } from "@/shared/api/directory";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
-import type { ApiRole, ApiUser } from "@/shared/api/types";
+import type { ApiUser } from "@/shared/api/types";
 import type { UpdateUserInput } from "@/shared/api/users";
+import {
+  buildUserPatch,
+  SETTABLE_ROLES,
+  type SettableRole,
+} from "@/features/users/utils/userPatch";
 import { roleLabel } from "@/shared/utils/roleLabel";
 import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
-
-const ALL_ROLES: ApiRole[] = [
-  "Applicant",
-  "DepartmentHead",
-  "TransportInCharge",
-  "TransportAdministrator",
-  "SuperAdmin",
-];
 
 export default function EditAccountForm({
   user,
@@ -26,41 +22,34 @@ export default function EditAccountForm({
   onSubmit: (patch: UpdateUserInput) => Promise<unknown>;
   onCancel: () => void;
 }) {
-  const { departments, offices } = useDirectory();
   const [fullName, setFullName] = useState(user.fullName ?? "");
   const [email, setEmail] = useState(user.email);
   const [mobile, setMobile] = useState(user.mobile ?? "");
-  const [role, setRole] = useState<ApiRole>(user.role);
-  const [isActive, setIsActive] = useState(user.isActive);
-  const [headOfDepartment, setHeadOfDepartment] = useState(user.headOfDepartment ?? "");
-  const [headOfOffice, setHeadOfOffice] = useState(user.headOfOffice ?? "");
+  const [role, setRole] = useState<SettableRole | "DepartmentHead">(
+    user.role === "DepartmentHead" ? "DepartmentHead" : user.role,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const isHead = user.role === "DepartmentHead";
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
 
-    const trimmedName = fullName.trim();
-    const trimmedEmail = email.trim().toLowerCase();
-    const trimmedMobile = mobile.trim();
-
-    if (!trimmedName || !trimmedEmail) {
+    if (!fullName.trim() || !email.trim()) {
       setError("Name and email are required.");
+      return;
+    }
+    const patch = buildUserPatch(user, { fullName, email, mobile, role });
+    if (Object.keys(patch).length === 0) {
+      onCancel();
       return;
     }
 
     setBusy(true);
     try {
-      await onSubmit({
-        fullName: trimmedName,
-        email: trimmedEmail,
-        mobile: trimmedMobile,
-        role,
-        isActive,
-        headOfDepartment: headOfDepartment || null,
-        headOfOffice: headOfOffice || null,
-      });
+      await onSubmit(patch);
     } catch (caught) {
       const fields = fieldErrors(caught);
       setError(Object.values(fields)[0] ?? errorMessage(caught));
@@ -75,9 +64,13 @@ export default function EditAccountForm({
         <input
           type="text"
           value={fullName}
+          readOnly={user.identityFromDirectory === true}
           onChange={(event) => setFullName(event.target.value)}
-          className={INPUT_CLASS}
+          className={`${INPUT_CLASS} read-only:bg-neutral-bg read-only:text-text-muted`}
         />
+        {user.identityFromDirectory ? (
+          <span className="text-xs text-text-muted">This comes from the university records.</span>
+        ) : null}
       </label>
 
       <label className="flex flex-col gap-1">
@@ -105,72 +98,27 @@ export default function EditAccountForm({
         <span className="text-sm font-medium text-text">Role</span>
         <select
           value={role}
-          onChange={(event) => setRole(event.target.value as ApiRole)}
-          className="h-10 rounded-md border border-border bg-white px-3 text-sm text-text outline-none focus:border-primary focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:bg-neutral-bg disabled:text-form-placeholder"
+          disabled={isHead}
+          onChange={(event) => setRole(event.target.value as SettableRole)}
+          className={`${SELECT_CLASS} disabled:cursor-not-allowed disabled:bg-neutral-bg disabled:text-form-placeholder`}
         >
-          {ALL_ROLES.map((item) => (
+          {isHead ? <option value="DepartmentHead">{roleLabel("DepartmentHead")}</option> : null}
+          {SETTABLE_ROLES.map((item) => (
             <option key={item} value={item}>
               {roleLabel(item)}
             </option>
           ))}
         </select>
+        {isHead ? (
+          <span className="text-xs text-text-muted">
+            This role follows the person's approval authorities, so it can't be changed here.
+          </span>
+        ) : (
+          <span className="text-xs text-text-muted">
+            A Department Head is made by giving a person an approval authority, not here.
+          </span>
+        )}
       </label>
-
-      {role === "DepartmentHead" ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-text">Head of Department</span>
-            <select
-              value={headOfDepartment}
-              onChange={(event) => setHeadOfDepartment(event.target.value)}
-              className={SELECT_CLASS}
-            >
-              <option value="">— none —</option>
-              {departments.map((dept) => (
-                <option key={dept} value={dept}>
-                  {dept}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="flex flex-col gap-1">
-            <span className="text-sm font-medium text-text">Head of Office</span>
-            <select
-              value={headOfOffice}
-              onChange={(event) => setHeadOfOffice(event.target.value)}
-              className={SELECT_CLASS}
-            >
-              <option value="">— none —</option>
-              {offices.map((off) => (
-                <option key={off} value={off}>
-                  {off}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <p className="text-xs text-text-muted sm:col-span-2">
-            Set one of these to determine which requisitions route to this person for recommendation
-            — a requisition's Department or Office must match exactly for it to reach them.
-          </p>
-        </div>
-      ) : null}
-
-      <div className="flex items-center justify-between rounded-md border border-border px-3 py-2">
-        <span className="text-sm font-medium text-text">Account Active</span>
-        <button
-          type="button"
-          onClick={() => setIsActive((current) => !current)}
-          className={`h-8 rounded-md border px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50 ${
-            isActive
-              ? "border-border text-success hover:bg-success-bg/40"
-              : "border-border text-error hover:bg-error-bg/50"
-          }`}
-        >
-          {isActive ? "Active" : "Deactivated"}
-        </button>
-      </div>
 
       {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
 

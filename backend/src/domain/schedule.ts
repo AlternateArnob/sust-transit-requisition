@@ -46,6 +46,27 @@ export function todayString(now: Date, timeZone: string = APP_TIME_ZONE): string
   }).format(now);
 }
 
+/**
+ * Whether a trip's scheduled end (`tripDate` as `YYYY-MM-DD`, `endTime` as `HH:MM` or `HH:MM:SS`)
+ * has been reached in the university time zone. The clock is passed in so the rule stays pure.
+ */
+export function hasTripEnded(
+  tripDate: string,
+  endTime: string,
+  now: Date,
+  timeZone: string = APP_TIME_ZONE,
+): boolean {
+  const today = todayString(now, timeZone);
+  if (today !== tripDate) return today > tripDate;
+  const clock = new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+  return clock >= endTime.slice(0, 5);
+}
+
 /** `YYYY-MM-DD` plus `days` calendar days (negative goes back). Throws on an invalid date. */
 export function addDays(dateString: string, days: number): string {
   getWeekdayFromDate(dateString); // validates the input

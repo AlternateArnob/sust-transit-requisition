@@ -18,6 +18,12 @@ const record = (overrides: Partial<UserRecord> = {}): UserRecord => ({
   designation: "Professor",
   headOfDepartment: null,
   headOfOffice: null,
+  directoryPersonId: null,
+  identityFromDirectory: false,
+  tokenVersion: 0,
+  accountState: "active",
+  createdByAdmin: false,
+  mustChangePassword: false,
   isVerified: true,
   isActive: true,
   failedLoginCount: 3,
@@ -78,6 +84,13 @@ describe("toPublicUser", () => {
       createdAt: "2026-11-25T08:00:00.000Z",
     });
     expect(user).not.toHaveProperty("signatureUrl");
+  });
+
+  it("flags an identity that comes from the directory, and says nothing otherwise", () => {
+    expect(toPublicUser(record({ identityFromDirectory: true }))).toMatchObject({
+      identityFromDirectory: true,
+    });
+    expect(toPublicUser(record())).not.toHaveProperty("identityFromDirectory");
   });
 
   it("includes the Department Head scope", () => {

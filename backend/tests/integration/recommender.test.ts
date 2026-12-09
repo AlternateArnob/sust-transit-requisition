@@ -8,6 +8,7 @@ import {
   DEPARTMENT,
   createHead,
   createOnboardedUser,
+  makeHead,
   createStaff,
   officialTrip,
   submitBody,
@@ -42,9 +43,8 @@ describe("inbox, count and history", () => {
     const physicsHead = await createHead({ department: "Physics" });
     const teacher = await createOnboardedUser("Teacher");
     const physicist = await createOnboardedUser("Teacher", { department: "Physics" });
-    const headAsApplicant = await createOnboardedUser("Teacher", {
-      role: "DepartmentHead",
-      head_of_department: DEPARTMENT,
+    const headAsApplicant = await makeHead(await createOnboardedUser("Teacher"), {
+      department: DEPARTMENT,
     });
 
     const mine = await create(teacher);
@@ -61,10 +61,7 @@ describe("inbox, count and history", () => {
   });
 
   it("never lists a head's own requisition in the inbox, even if one is pending", async () => {
-    const head = await createOnboardedUser("Teacher", {
-      role: "DepartmentHead",
-      head_of_department: DEPARTMENT,
-    });
+    const head = await makeHead(await createOnboardedUser("Teacher"), { department: DEPARTMENT });
     const own = await create(head);
     await db("requisitions").where({ id: own.id }).update({ status: "Pending Recommendation" });
     expect((await list(head, "/inbox")).body.data).toEqual([]);

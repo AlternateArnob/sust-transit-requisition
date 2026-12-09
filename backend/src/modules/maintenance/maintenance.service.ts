@@ -1,3 +1,4 @@
+import { DIRECTORY_IMPORT_KEEP_HOURS } from "../../config/constants.js";
 import { logger } from "../../config/logger.js";
 import { db } from "../../db/knex.js";
 import { OTP_SEND_WINDOW_MS } from "../../services/otp.js";
@@ -18,6 +19,7 @@ export type CleanupTask = (typeof CLEANUP_TASKS)[number];
 export interface AuthCleanupResult {
   otpChallenges: number;
   refreshTokens: number;
+  importBatches: number;
 }
 
 export interface CleanupResult {
@@ -64,10 +66,17 @@ export function purgeExpiredRefreshTokens(now: Date = new Date()): Promise<numbe
   return deleteInBatches("DELETE FROM refresh_tokens WHERE expires_at < ?", [now]);
 }
 
+/** Deletes directory CSV previews that expired a day ago or more, applied or not. */
+export function purgeExpiredImportBatches(now: Date = new Date()): Promise<number> {
+  const cutoff = new Date(now.getTime() - DIRECTORY_IMPORT_KEEP_HOURS * 60 * 60 * 1000);
+  return deleteInBatches("DELETE FROM directory_import_batches WHERE expires_at < ?", [cutoff]);
+}
+
 export async function runAuthCleanup(now: Date = new Date()): Promise<AuthCleanupResult> {
   const otpChallenges = await purgeExpiredOtpChallenges(now);
   const refreshTokens = await purgeExpiredRefreshTokens(now);
-  return { otpChallenges, refreshTokens };
+  const importBatches = await purgeExpiredImportBatches(now);
+  return { otpChallenges, refreshTokens, importBatches };
 }
 
 const inFlight = new Map<CleanupTask, Promise<CleanupResult>>();

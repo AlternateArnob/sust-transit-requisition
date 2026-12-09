@@ -19,7 +19,7 @@ import {
 } from "../../services/password.js";
 import { revokeAllForUser } from "../../services/tokens.js";
 import { resolveUnitName } from "../directory/directory.service.js";
-import { deleteFileRow, findFileById, insertFile } from "../files/file.repository.js";
+import { insertFile } from "../files/file.repository.js";
 import { signatureUrlFor } from "./user.mapper.js";
 import {
   findUserById,
@@ -58,15 +58,30 @@ const APPLICANT_ONLY_FIELDS = [
 
 const given = (value: string | undefined): boolean => value !== undefined && value.trim() !== "";
 
+/** What a linked account may not send: its identity is the university's record. */
+const DIRECTORY_IDENTITY_FIELDS = [
+  "fullName",
+  "applicantProfile",
+  "department",
+  "office",
+  "designation",
+  "studentRegNumber",
+] as const;
+
 /** Omitted keeps the stored value; anything sent (even blank) replaces it. */
 const pick = (provided: string | undefined, stored: string | null): string | null =>
   provided !== undefined ? provided : stored;
 
 /**
- * `PUT /me/profile`. Applicants and Department Heads fill in the full applicant profile (their
- * `headOfDepartment` / `headOfOffice` scope is never editable here); Transport Office and Super
- * Admin accounts may only change name and mobile. A password may be set here only while the
- * account has none (first-time completion); afterwards `PUT /me/password` is the only way.
+ * `PUT /me/profile`. An account linked to the university directory takes only `mobile` and, the
+ * first time, `password` (plus the signature, which has its own endpoint): any identity field in
+ * the body is refused, because name, type, department, office, designation and registration
+ * number come from the directory. An account with no directory link (an older applicant account)
+ * still fills in the full applicant profile; its `headOfDepartment` / `headOfOffice` scope is never
+ * editable here. Transport Office and Super Admin accounts may only change name and mobile. A
+ * password may be set here only while the account has none (first-time completion) or while it
+ * still has the one a Super Admin typed (it must then be replaced); afterwards
+ * `PUT /me/password` is the only way.
  */
 export async function updateProfile(
   userId: string,
@@ -89,6 +104,17 @@ export async function updateProfile(
     if (user.passwordHash === null) {
       if (!newPassword) errors.push({ path: "password", message: "Password is required." });
       else if (passwordProblem) errors.push({ path: "password", message: passwordProblem });
+    } else if (user.mustChangePassword) {
+      // A Super Admin typed this password. The person got here by proving it at login, and now
+      // replaces it with their own.
+      if (!newPassword) errors.push({ path: "password", message: "Choose your own password." });
+      else if (passwordProblem) errors.push({ path: "password", message: passwordProblem });
+      else if (await verifyPassword(user.passwordHash, newPassword)) {
+        errors.push({
+          path: "password",
+          message: "Choose a password different from the one you were given.",
+        });
+      }
     } else if (newPassword) {
       errors.push({
         path: "password",
@@ -100,7 +126,22 @@ export async function updateProfile(
     let affiliation: Record<AffiliationField, string | null> | null = null;
     let applicantProfile: UserRecord["applicantProfile"] = null;
 
-    if (needsApplicantProfile(user.role)) {
+    if (user.identityFromDirectory) {
+      for (const field of DIRECTORY_IDENTITY_FIELDS) {
+        if (input[field] !== undefined) {
+          errors.push({ path: field, message: "This comes from the university records." });
+        }
+      }
+      if (needsApplicantProfile(user.role) && user.signatureFileId === null) {
+        errors.push({ path: "signature", message: "Signature is required." });
+      }
+    } else if (!given(input.fullName)) {
+      errors.push({ path: "fullName", message: "Full name is required." });
+    }
+
+    if (user.identityFromDirectory) {
+      // Nothing else to check: the directory already supplies a complete identity.
+    } else if (needsApplicantProfile(user.role)) {
       applicantProfile = input.applicantProfile ?? user.applicantProfile;
       if (!applicantProfile) {
         errors.push({ path: "applicantProfile", message: "Select your applicant type." });
@@ -142,10 +183,10 @@ export async function updateProfile(
     await updateProfileColumns(
       user.id,
       {
-        fullName: input.fullName,
+        ...(user.identityFromDirectory ? {} : { fullName: input.fullName as string }),
         mobile: input.mobile,
         ...(affiliation && applicantProfile ? { applicantProfile, ...affiliation } : {}),
-        ...(passwordHash ? { passwordHash } : {}),
+        ...(passwordHash ? { passwordHash, clearMustChangePassword: true } : {}),
       },
       trx,
     );
@@ -172,8 +213,9 @@ export interface SignatureUpload {
 
 /**
  * `POST /me/signature`. Checks the bytes (PNG or JPEG, within the size limit), stores them under
- * a random name, points the user at the new file and removes the previous one. The old file on
- * disk is deleted only after the database commit, the new one is removed again if it fails.
+ * a random name and points the user at the new file. The previous file is kept, because a
+ * requisition or approval signed with it refers to it (the orphan cleanup removes it once nothing
+ * does). The new file is removed again if the database step fails.
  */
 export async function replaceSignature(
   userId: string,
@@ -192,7 +234,6 @@ export async function replaceSignature(
   const store = getFileStore();
   const written = await store.stage(upload.buffer, detected);
   const fileId = uuid();
-  const replaced: { storageName?: string } = {};
 
   try {
     await withTransaction(async (trx) => {
@@ -214,23 +255,16 @@ export async function replaceSignature(
         trx,
       );
       await store.persist(trx, fileId, written);
-      // Point the user at the new file first: deleting the old row first would trigger the
-      // foreign key's ON DELETE SET NULL on `users.signature_file_id`.
+      // The previous file is kept: a requisition or an approval that was signed with it refers to
+      // it for good (snapshots, Directory D1). The nightly orphan cleanup removes it later if
+      // nothing refers to it.
       await setSignatureFileId(user.id, fileId, trx);
-      if (user.signatureFileId) {
-        const old = await findFileById(user.signatureFileId, trx);
-        if (old) {
-          replaced.storageName = old.storage_name;
-          await deleteFileRow(old.id, trx);
-        }
-      }
     });
   } catch (error) {
     await store.discard(written.storageName);
     throw error;
   }
 
-  if (replaced.storageName) await store.discard(replaced.storageName);
   return { hasSignature: true, signatureUrl: signatureUrlFor(fileId) };
 }
 

@@ -65,10 +65,19 @@ export interface RequisitionDto {
   endDate: string;
   scheduleType: "Single";
   status: ApplicationStatus;
+  /** The requester as recorded when the application was submitted (Directory D1/D7). */
+  requesterDesignation?: string;
+  requesterSignatureUrl?: string;
   recommenderId?: string;
   recommenderName?: string;
   recommenderMessage?: string;
+  /** The head as recorded when they recommended (Directory D7), not as the directory says now. */
+  recommenderDesignation?: string;
+  recommenderDepartment?: string;
+  recommenderSignatureUrl?: string;
   recommendedAt?: string;
+  /** True while it waits for a head but nobody holds an active authority on its unit. */
+  awaitingAuthority?: true;
   transportOfficeRemarks?: string;
   sendBackNote?: string;
   sentBackBy?: string;
@@ -147,6 +156,8 @@ function toAllocationDto(row: AllocationRow): AllocationDto {
 
 export interface RequisitionParts {
   row: RequisitionRow;
+  /** Pending Recommendation, and no active head on the unit it is routed to. */
+  awaitingAuthority?: boolean;
   trips: TripRow[];
   allocations: AllocationRow[];
   mileage: MileageRow[];
@@ -178,9 +189,19 @@ export function toRequisitionDto(parts: RequisitionParts, viewer: Viewer): Requi
     endDate: row.end_date ?? "",
     scheduleType: row.schedule_type,
     status: row.status,
+    ...text("requesterDesignation", row.requester_designation),
+    ...(row.requester_signature_file_id
+      ? { requesterSignatureUrl: fileUrlFor(row.requester_signature_file_id) }
+      : {}),
     ...text("recommenderId", row.recommender_id),
     ...text("recommenderName", row.recommender_name),
     ...text("recommenderMessage", row.recommender_message),
+    ...text("recommenderDesignation", row.recommender_designation),
+    ...text("recommenderDepartment", row.recommender_department),
+    ...(row.recommender_signature_file_id
+      ? { recommenderSignatureUrl: fileUrlFor(row.recommender_signature_file_id) }
+      : {}),
+    ...(parts.awaitingAuthority ? { awaitingAuthority: true as const } : {}),
     ...text("recommendedAt", toIso(row.recommended_at)),
     ...(isStaff ? text("transportOfficeRemarks", row.transport_office_remarks) : {}),
     ...text("sendBackNote", row.send_back_note),

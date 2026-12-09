@@ -43,6 +43,15 @@ export async function login(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  if (result.kind === "password-change-required") {
+    res.json({
+      nextStep: "profile-setup",
+      onboardingToken: result.onboardingToken,
+      user: result.user,
+    });
+    return;
+  }
+
   const { session } = result;
   setRefreshCookie(res, session.refresh.token, session.refresh.expiresAt);
   res.json({

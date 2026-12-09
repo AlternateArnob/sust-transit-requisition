@@ -23,7 +23,7 @@ const MATRIX: Record<string, { fn: (role: UserRole | undefined) => boolean; allo
       fn: permissions.canSendBackToTransportInCharge,
       allowed: [TA],
     },
-    canMarkTripCompleted: { fn: permissions.canMarkTripCompleted, allowed: [TIC, TA] },
+    canMarkTripCompleted: { fn: permissions.canMarkTripCompleted, allowed: [TIC] },
     canRecordMileage: { fn: permissions.canRecordMileage, allowed: [TIC, TA] },
     canManageUserAccounts: { fn: permissions.canManageUserAccounts, allowed: [SA] },
     isOperationsViewOnly: { fn: permissions.isOperationsViewOnly, allowed: [SA] },

@@ -13,6 +13,7 @@ const valid = {
   DB_NAME: "sust_transit",
   JWT_ACCESS_SECRET: "x".repeat(32),
   CLIENT_ORIGIN: "http://localhost:5173",
+  SMTP_HOST: "localhost",
 };
 
 function issuesFor(source: Record<string, string>): string[] {

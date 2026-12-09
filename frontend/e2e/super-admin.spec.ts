@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { STAFF, STAFF_PASSWORD, unique } from "./helpers/api.ts";
 import { loginViaUi } from "./helpers/ui.ts";
 
-// Super Admin: create a Transport Office account → edit it → deactivate it; the guards for the
-// own account and the last Super Admin answer with the server's text; the audit log lists it all.
+// Super Admin: create a Transport Office account → edit it → deactivate and activate it → delete it
+// with its email typed; the own account has no deactivate or delete button.
 test("super admin journey", async ({ page }) => {
   const email = `${unique("staff")}@sust.edu`;
 
@@ -18,20 +18,36 @@ test("super admin journey", async ({ page }) => {
   const row = page.getByRole("row").filter({ hasText: email });
   await expect(row).toBeVisible();
 
-  // Edit: rename, then deactivate.
+  // Edit: rename.
   await row.getByRole("button", { name: "Edit" }).click();
   await page.getByLabel(/Full name/).fill("E2E Staff Renamed");
-  await page.getByRole("button", { name: "Active", exact: true }).click();
   await page.getByRole("button", { name: "Save Changes" }).click();
   await expect(row.getByText("E2E Staff Renamed")).toBeVisible();
 
-  // The own account cannot be deactivated: the server's refusal is shown as it is.
+  // Deactivate: the dialog says what it ends first, then confirms.
+  const dialog = page.locator(".fixed");
+  await row.getByRole("button", { name: "Deactivate" }).click();
+  await expect(dialog.getByText(/signed out at once/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Deactivate", exact: true }).click();
+  await expect(page.getByText(/was deactivated/)).toBeVisible();
+  await expect(row.getByText("Deactivated")).toBeVisible();
+
+  // Activate it again, then delete it: the email has to be typed.
+  await row.getByRole("button", { name: "Activate" }).click();
+  await expect(page.getByText(/is active again/)).toBeVisible();
+  await row.getByRole("button", { name: "Delete" }).click();
+  const confirm = dialog.getByRole("button", { name: "Delete permanently" });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel(/to confirm/).fill(email);
+  await confirm.click();
+  await expect(page.getByText(/was deleted/)).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: email })).toHaveCount(0);
+
+  // Your own account cannot be deactivated or deleted from the list.
   const own = page.getByRole("row").filter({ hasText: STAFF.superAdmin });
-  await own.getByRole("button", { name: "Edit" }).click();
-  await page.getByRole("button", { name: "Active", exact: true }).click();
-  await page.getByRole("button", { name: "Save Changes" }).click();
-  await expect(page.getByText(/own|yourself|your own/i)).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(own.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(own.getByRole("button", { name: "Deactivate" })).toHaveCount(0);
+  await expect(own.getByRole("button", { name: "Delete" })).toHaveCount(0);
 
   // The dashboard shows the server's account counts.
   await page.goto("/admin");

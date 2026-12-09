@@ -1,6 +1,7 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../src/app.js";
+import { LOGIN_MAX_FAILED_ATTEMPTS } from "../../src/config/constants.js";
 import { env } from "../../src/config/env.js";
 import { resetRateLimitStores } from "../../src/middleware/rateLimit.js";
 import { db, truncateAll } from "../helpers/db.js";
@@ -70,7 +71,7 @@ describe("audit: login and logout", () => {
 
   it("records wrong passwords, the lockout and the blocked attempt after it", async () => {
     const user = await createUserWithPassword();
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < LOGIN_MAX_FAILED_ATTEMPTS; i += 1) {
       expect((await login(user.email, "wrong-password-1")).status).toBe(401);
       resetRateLimitStores(); // the per-email limiter is not what is under test
     }
@@ -79,15 +80,11 @@ describe("audit: login and logout", () => {
 
     const failures = await rows("auth.login_failed");
     expect(failures.map((r) => r.after_json.reason)).toEqual([
-      "wrong_password",
-      "wrong_password",
-      "wrong_password",
-      "wrong_password",
-      "wrong_password",
+      ...Array<string>(LOGIN_MAX_FAILED_ATTEMPTS).fill("wrong_password"),
       "account_locked",
     ]);
     expect(failures.every((r) => r.entity_id === user.id && r.actor_user_id === null)).toBe(true);
-    expect(failures[4]!.after_json.lockedOut).toBe(true);
+    expect(failures[LOGIN_MAX_FAILED_ATTEMPTS - 1]!.after_json.lockedOut).toBe(true);
     expect(failures[0]!.after_json.lockedOut).toBeUndefined();
     expect(await rows("auth.login_succeeded")).toHaveLength(0);
   });
@@ -229,7 +226,7 @@ describe("audit: every event class of §19.2 leaves a row", () => {
         password: "a-long-enough-password",
       })
     ).body;
-    await as("delete", `/users/${second.id}`).expect(ok);
+    await as("delete", `/users/${second.id}`, { email: "other.admin@sust.edu" }).expect(ok);
 
     const actions = await allActions();
     for (const expected of [

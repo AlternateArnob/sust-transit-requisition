@@ -126,7 +126,10 @@ export async function confirmationSlip(ctx: RequestContext, user: AuthUser, id: 
     const [loaded] = await loadParts([row], trx);
     const parts = loaded!;
 
-    const requester = await findUserById(row.requester_id, trx);
+    const requester = row.requester_signature_file_id
+      ? null
+      : await findUserById(row.requester_id, trx);
+    const signatureFileId = row.requester_signature_file_id ?? requester?.signatureFileId ?? null;
     const generatedAt = new Date();
     const allocationByTrip = new Map(parts.allocations.map((a) => [a.trip_id, a]));
     const payload = {
@@ -176,8 +179,20 @@ export async function confirmationSlip(ctx: RequestContext, user: AuthUser, id: 
           ...(trip.rejection_remarks ? { rejectionRemarks: trip.rejection_remarks } : {}),
         };
       }),
-      ...(requester?.signatureFileId
-        ? { signatureUrl: signatureUrlFor(requester.signatureFileId) }
+      // Directory D7: the signature the requester had at submit; an old requisition without a
+      // snapshot falls back to the account's current one.
+      ...(signatureFileId ? { signatureUrl: signatureUrlFor(signatureFileId) } : {}),
+      ...(row.recommender_id
+        ? {
+            recommender: {
+              name: row.recommender_name,
+              designation: row.recommender_designation,
+              department: row.recommender_department,
+              ...(row.recommender_signature_file_id
+                ? { signatureUrl: signatureUrlFor(row.recommender_signature_file_id) }
+                : {}),
+            },
+          }
         : {}),
     };
 

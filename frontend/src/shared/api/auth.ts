@@ -17,18 +17,26 @@ export const verifyOtp = (email: string, code: string): Promise<OnboardingSessio
   publicPost<OnboardingSession>("/auth/otp/verify", { email, code });
 
 export type LoginResult =
-  { kind: "session"; session: LoginSession } | { kind: "otp-required"; dispatch: OtpDispatch };
+  | { kind: "session"; session: LoginSession }
+  | { kind: "otp-required"; dispatch: OtpDispatch }
+  | { kind: "onboarding"; onboardingToken: string };
 
-/** An unverified account, or one that never set a password, gets a fresh code instead of a session. */
+/**
+ * An unverified account, or one that never set a password, gets a fresh code instead of a session.
+ * An account a Super Admin created, still on the password they typed, gets an onboarding token: it
+ * proves who is signing in and opens only the profile setup, where they choose their own password.
+ */
 export async function login(email: string, password: string): Promise<LoginResult> {
-  const result = await publicPost<LoginSession | (OtpDispatch & { nextStep: "otp" })>(
-    "/auth/login",
-    {
-      email,
-      password,
-    },
-  );
+  const result = await publicPost<
+    LoginSession | OnboardingSession | (OtpDispatch & { nextStep: "otp" })
+  >("/auth/login", {
+    email,
+    password,
+  });
   if ("accessToken" in result) return { kind: "session", session: result };
+  if ("onboardingToken" in result) {
+    return { kind: "onboarding", onboardingToken: result.onboardingToken };
+  }
   return { kind: "otp-required", dispatch: result };
 }
 

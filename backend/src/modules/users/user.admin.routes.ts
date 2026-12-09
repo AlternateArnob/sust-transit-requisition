@@ -4,6 +4,8 @@ import { validate } from "../../middleware/validate.js";
 import * as controller from "./user.admin.controller.js";
 import {
   createUserBody,
+  deactivateUserBody,
+  deleteUserBody,
   listUsersQuery,
   updateUserBody,
   userIdParams,
@@ -21,4 +23,14 @@ usersRouter.patch(
   validate({ params: userIdParams, body: updateUserBody }),
   controller.update,
 );
-usersRouter.delete("/:id", validate({ params: userIdParams }), controller.remove);
+usersRouter.post(
+  "/:id/deactivate",
+  validate({ params: userIdParams, body: deactivateUserBody }),
+  controller.deactivate,
+);
+usersRouter.post("/:id/activate", validate({ params: userIdParams }), controller.activate);
+usersRouter.delete(
+  "/:id",
+  validate({ params: userIdParams, body: deleteUserBody }),
+  controller.remove,
+);

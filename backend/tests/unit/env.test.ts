@@ -7,12 +7,12 @@ const valid = {
   DB_NAME: "sust_transit",
   JWT_ACCESS_SECRET: "x".repeat(32),
   CLIENT_ORIGIN: "http://localhost:5173",
+  SMTP_HOST: "localhost",
 };
 
 const production = {
   ...valid,
   NODE_ENV: "production",
-  OTP_DEV_ECHO: "false",
   COOKIE_SECURE: "true",
   DB_PASSWORD: "a-real-password-1",
 };
@@ -49,12 +49,10 @@ describe("parseEnv", () => {
       PORT: "5050",
       TRUST_PROXY: "true",
       COOKIE_SECURE: "false",
-      OTP_DEV_ECHO: "false",
     });
     expect(env.PORT).toBe(5050);
     expect(env.TRUST_PROXY).toBe(true);
     expect(env.COOKIE_SECURE).toBe(false);
-    expect(env.OTP_DEV_ECHO).toBe(false);
   });
 
   it("rejects booleans that are not exactly true/false", () => {
@@ -119,16 +117,28 @@ describe("parseEnv", () => {
   });
 });
 
+describe("parseEnv mail settings", () => {
+  const withoutHost: Record<string, string> = { ...valid };
+  delete withoutHost.SMTP_HOST;
+
+  it("stops the app at start-up when the SMTP driver has no SMTP_HOST", () => {
+    const message = issuesFor(withoutHost).join("\n");
+    expect(message).toContain("SMTP_HOST");
+    expect(message).toContain("MAIL_DRIVER=smtp");
+    expect(issuesFor({ ...production, SMTP_HOST: "" }).join("\n")).toContain("SMTP_HOST");
+  });
+
+  it("does not need SMTP_HOST in tests, or when the Brevo driver is used", () => {
+    expect(() => parseEnv({ ...withoutHost, NODE_ENV: "test" })).not.toThrow();
+    expect(() =>
+      parseEnv({ ...withoutHost, MAIL_DRIVER: "brevo", BREVO_API_KEY: "key" }),
+    ).not.toThrow();
+  });
+});
+
 describe("parseEnv in production", () => {
   it("accepts a safe production config", () => {
     expect(() => parseEnv(production)).not.toThrow();
-  });
-
-  it("requires OTP_DEV_ECHO=false (and defaults to true, so it must be set explicitly)", () => {
-    const withoutEcho: Record<string, string> = { ...production };
-    delete withoutEcho.OTP_DEV_ECHO;
-    expect(issuesFor(withoutEcho).join("\n")).toContain("OTP_DEV_ECHO");
-    expect(issuesFor({ ...production, OTP_DEV_ECHO: "true" }).join("\n")).toContain("OTP_DEV_ECHO");
   });
 
   it("requires COOKIE_SECURE=true", () => {

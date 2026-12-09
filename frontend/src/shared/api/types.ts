@@ -18,6 +18,11 @@ export interface ApiUser {
   designation?: string;
   headOfDepartment?: string;
   headOfOffice?: string;
+  /**
+   * `true` when name, type, department, office, designation and registration number come from
+   * the university records: show them read-only. Left out for accounts without a directory link.
+   */
+  identityFromDirectory?: true;
   hasSignature: boolean;
   /** `/api/v1/files/:id`; the file needs the bearer token. */
   signatureUrl?: string;
@@ -31,12 +36,11 @@ export interface MeResponse extends ApiUser {
   nextStep?: "otp" | "profile-setup";
 }
 
-/** A code was emailed. `devCode` exists only while the server runs with `OTP_DEV_ECHO`. */
+/** A code was emailed. The code itself is never part of the response. */
 export interface OtpDispatch {
   email: string;
   otpExpiresAt: string;
   resendAvailableAt: string;
-  devCode?: string;
 }
 
 export interface LoginSession {

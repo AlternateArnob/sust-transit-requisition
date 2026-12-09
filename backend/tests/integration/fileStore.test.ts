@@ -106,18 +106,22 @@ describe("STORAGE_DRIVER=db", () => {
     expect(res.body.equals(png)).toBe(true);
   });
 
-  it("replacing the signature leaves exactly one blob, the new one", async () => {
+  it("replacing the signature keeps the old blob and points the user at the new one", async () => {
     const user = await createUserWithPassword();
-    await uploadSignature(bearer(user), tinyPng());
+    const png = tinyPng();
+    await uploadSignature(bearer(user), png);
     const jpeg = tinyJpeg();
     await uploadSignature(bearer(user), jpeg, "second.jpg");
 
     const files = await db("files").select();
     const rows = await blobs();
-    expect(files).toHaveLength(1);
-    expect(rows).toHaveLength(1);
-    expect(rows[0].file_id).toBe(files[0].id);
-    expect(Buffer.from(rows[0].content).equals(jpeg)).toBe(true);
+    expect(files).toHaveLength(2);
+    expect(rows).toHaveLength(2);
+    const current = (await db("users").where({ id: user.id }).first()).signature_file_id;
+    const bytesOf = (id: string) => Buffer.from(rows.find((row) => row.file_id === id)?.content);
+    expect(bytesOf(current).equals(jpeg)).toBe(true);
+    const old = files.find((file) => file.id !== current);
+    expect(bytesOf(old?.id).equals(png)).toBe(true);
   });
 
   it("a refused upload leaves no blob behind (the bytes roll back with the row)", async () => {

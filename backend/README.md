@@ -53,3 +53,41 @@ wiped on restart, whose outgoing SMTP is blocked and whose database requires TLS
 
 Pooled connections are also recycled after about five minutes, so a database that silently drops
 idle connections does not hand the app a dead one.
+
+## The university directory
+
+Registration, identity and approval authority come from the directory, which the Super Admin manages
+under **People**, **Departments**, **Offices**, **Designations**, **Import people** and
+**Authorities**. API reference: [`docs/openapi.yaml`](docs/openapi.yaml). What was built, step by
+step, is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
+
+- An account can only be made for a person listed in the directory. The email domain is exact:
+  `@student.sust.edu` for students, `@sust.edu` for teachers and staff/officers.
+- Self-registration is confirmed with an email code (the SMTP or Brevo settings above). The Super
+  Admin can also create an account with a typed first password; its owner must choose their own at the
+  first sign-in, and no mailbox is needed.
+- Who may recommend a requisition is an **approval authority** on a department or an office, assigned
+  under Authorities. A requisition whose unit has no one assigned waits and says so.
+- The old `DepartmentHead` role no longer grants anything.
+
+### Before you go live
+
+1. `npm run migrate` on the hosted database.
+2. `npm run purge:test-accounts` is a **dry run** that prints counts. Add `-- --yes` to delete the
+   Applicant and Department Head accounts that have no directory link, and everything hanging off
+   them. It never touches the Super Admin, Transport In-Charge or Transport Administrator accounts,
+   or any linked account. Run it yourself, on the database you mean.
+3. Import the real records on **Import people** (check the preview first), then assign the
+   authorities.
+
+### Leftover clean-ups for a later migration (nothing needs them to work today)
+
+- The identity columns of `users` that the directory replaced (`full_name`, `applicant_profile`,
+  `department`, `office`, `designation`, `student_reg_number`): an account linked to a person reads
+  them from `directory_people`. Drop them once you have checked that no linked account needs them.
+- `users.head_of_department` and `users.head_of_office`, and the `DepartmentHead` role value: no
+  longer a way to be a head. They are still read when an account is loaded, and a unit rename still
+  rewrites them, so drop them together with the code that touches them.
+- `isSustEmail`, in `src/domain/recommendation.ts` (used by `auth.service.ts`) and in the frontend's
+  `authUtils.ts` (used by the register page): the domain rule now follows the person's profile, so
+  this older check can be removed once nothing relies on it.

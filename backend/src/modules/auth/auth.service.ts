@@ -4,12 +4,14 @@ import { env } from "../../config/env.js";
 import { logger } from "../../config/logger.js";
 import { db } from "../../db/knex.js";
 import { fromDbDateTime } from "../../db/time.js";
+import { normaliseEmail } from "../../domain/directoryRules.js";
 import { isSustEmail } from "../../domain/recommendation.js";
 import {
   accountDeactivated,
   AppError,
   conflict,
   emailDeliveryFailed,
+  emailNotInDirectory,
   invalidCredentials,
   rateLimited,
   unauthenticated,
@@ -32,11 +34,14 @@ import {
   type IssuedRefreshToken,
   type RefreshMeta,
 } from "../../services/tokens.js";
+import { findActivePersonByEmail } from "../directory/directory.admin.repository.js";
 import { toPublicUser, type PublicUser } from "../users/user.mapper.js";
 import {
   createUnverifiedApplicant,
   findUserByEmail,
   findUserById,
+  linkDirectoryPerson,
+  markAccountActive,
   markEmailVerified,
   recordFailedLogin,
   recordSuccessfulLogin,
@@ -48,8 +53,6 @@ export interface OtpDispatch {
   email: string;
   otpExpiresAt: string;
   resendAvailableAt: string;
-  /** Only when `OTP_DEV_ECHO` is on (never in production, see config/env.ts). */
-  devCode?: string;
 }
 
 export interface SessionResult {
@@ -64,6 +67,7 @@ export type AuditRequestContext = Pick<AuditEntry, "ip" | "requestId">;
 
 export type LoginResult =
   | { kind: "session"; session: SessionResult }
+  | { kind: "password-change-required"; onboardingToken: string; user: PublicUser }
   | { kind: "otp-required"; nextStep: "otp"; dispatch: OtpDispatch };
 
 // ---------------------------------------------------------------------------------------------
@@ -73,9 +77,9 @@ export type LoginResult =
 /**
  * Creates a new code for `email`, emails it and returns the timings for the client.
  *
- * If the mail server is down the challenge is removed again so the user can retry at once instead
- * of waiting out the resend cooldown. With `OTP_DEV_ECHO` on (development only) a mail failure is
- * tolerated, because the code is returned in the response anyway.
+ * The code only ever travels by email. If the mail cannot be sent, the challenge is removed again
+ * and the request fails, so no code exists that nobody received and the user can retry at once
+ * instead of waiting out the resend cooldown.
  */
 async function dispatchOtp(email: string, purpose: OtpPurpose): Promise<OtpDispatch> {
   const issued = await issueOtp(email, purpose);
@@ -84,17 +88,14 @@ async function dispatchOtp(email: string, purpose: OtpPurpose): Promise<OtpDispa
     await sendOtpEmail(email, issued.code);
   } catch (error) {
     logger.error({ err: error, to: email }, "Could not send the OTP email");
-    if (!env.OTP_DEV_ECHO) {
-      await db("otp_challenges").where({ email }).delete();
-      throw emailDeliveryFailed();
-    }
+    await db("otp_challenges").where({ email }).delete();
+    throw emailDeliveryFailed();
   }
 
   return {
     email,
     otpExpiresAt: issued.expiresAt.toISOString(),
     resendAvailableAt: issued.resendAvailableAt.toISOString(),
-    ...(env.OTP_DEV_ECHO ? { devCode: issued.code } : {}),
   };
 }
 
@@ -113,8 +114,31 @@ export async function register(email: string): Promise<OtpDispatch> {
   }
 
   const existing = await findUserByEmail(email);
+  if (existing?.isVerified) {
+    throw conflict("EMAIL_TAKEN", "This email is already registered. Try logging in instead.");
+  }
+  if (existing && !existing.isActive) throw accountDeactivated();
+
+  // Only people in the university directory can register (Directory D4.1). The same answer covers
+  // an address that is not listed and one whose person is inactive. An account that is not an
+  // applicant is not part of this flow and is left as it was.
+  const requirePerson = async (): Promise<string> => {
+    const person = await findActivePersonByEmail(normaliseEmail(email));
+    if (!person) throw emailNotInDirectory();
+    return person.id;
+  };
+
   // A second registration of a still-unverified address just sends a fresh code.
-  const user = existing ?? (await createUnverifiedApplicant(email));
+  let user: UserRecord;
+  if (!existing) {
+    user = await createUnverifiedApplicant(email, await requirePerson());
+  } else {
+    user = existing;
+    if (existing.role === "Applicant") {
+      const personId = await requirePerson();
+      if (!existing.directoryPersonId) await linkDirectoryPerson(existing.id, personId);
+    }
+  }
 
   if (user.isVerified) {
     throw conflict("EMAIL_TAKEN", "This email is already registered. Try logging in instead.");
@@ -148,7 +172,16 @@ export async function verifyEmail(email: string, code: string): Promise<VerifyRe
     }
     if (!user.isActive) return { ok: false, error: accountDeactivated() };
 
-    if (!user.isVerified) await markEmailVerified(user.id, trx);
+    if (user.accountState !== "active") await markAccountActive(user.id, trx);
+    if (!user.isVerified) {
+      // The person may have been removed from the directory since the code was sent.
+      if (user.role === "Applicant") {
+        const person = await findActivePersonByEmail(normaliseEmail(user.email), trx);
+        if (!person) return { ok: false, error: emailNotInDirectory() };
+        await linkDirectoryPerson(user.id, person.id, trx);
+      }
+      await markEmailVerified(user.id, trx);
+    }
     return { ok: true, user: { ...user, isVerified: true } };
   });
 
@@ -158,6 +191,7 @@ export async function verifyEmail(email: string, code: string): Promise<VerifyRe
     sub: outcome.user.id,
     role: outcome.user.role,
     scope: "onboarding",
+    tokenVersion: outcome.user.tokenVersion,
   });
   return { onboardingToken: token, user: toPublicUser(outcome.user) };
 }
@@ -169,13 +203,16 @@ export async function verifyEmail(email: string, code: string): Promise<VerifyRe
  */
 export async function resendOtp(email: string): Promise<OtpDispatch> {
   const user = await findUserByEmail(email);
-  if (!user || user.isVerified || !user.isActive) {
+  if (!user || (user.isVerified && user.accountState === "active") || !user.isActive) {
     const now = Date.now();
     return {
       email,
       otpExpiresAt: new Date(now + env.OTP_TTL_MINUTES * 60_000).toISOString(),
       resendAvailableAt: new Date(now + env.OTP_RESEND_COOLDOWN_SECONDS * 1000).toISOString(),
     };
+  }
+  if (user.role === "Applicant" && !(await findActivePersonByEmail(normaliseEmail(user.email)))) {
+    throw emailNotInDirectory();
   }
   return dispatchOtp(user.email, "registration");
 }
@@ -185,7 +222,12 @@ export async function resendOtp(email: string): Promise<OtpDispatch> {
 // ---------------------------------------------------------------------------------------------
 
 async function startSession(user: UserRecord, meta: RefreshMeta): Promise<SessionResult> {
-  const { token, expiresIn } = signAccessToken({ sub: user.id, role: user.role, scope: "full" });
+  const { token, expiresIn } = signAccessToken({
+    sub: user.id,
+    role: user.role,
+    scope: "full",
+    tokenVersion: user.tokenVersion,
+  });
   const refresh = await createRefreshToken(user.id, meta);
   return { accessToken: token, expiresIn, user: toPublicUser(user), refresh };
 }
@@ -241,7 +283,9 @@ export async function login(
     throw accountDeactivated();
   }
 
-  if (!user.isVerified || !user.passwordHash) {
+  // A reactivated account must prove its mailbox again, and a reset one starts over: either way a
+  // code is sent first and the password is not even looked at.
+  if (!user.isVerified || !user.passwordHash || user.accountState !== "active") {
     const dispatch = await dispatchOtp(user.email, user.isVerified ? "resume" : "registration");
     return { kind: "otp-required", nextStep: "otp", dispatch };
   }
@@ -263,6 +307,19 @@ export async function login(
     entityType: "user",
     entityId: user.id,
   });
+
+  // The password is the one a Super Admin typed. It proves who is logging in, but it opens nothing
+  // else: the person gets an onboarding token (profile and signature routes only), chooses their
+  // own password there and logs in again.
+  if (user.mustChangePassword) {
+    const { token } = signAccessToken({
+      sub: user.id,
+      role: user.role,
+      scope: "onboarding",
+      tokenVersion: user.tokenVersion,
+    });
+    return { kind: "password-change-required", onboardingToken: token, user: toPublicUser(user) };
+  }
   return { kind: "session", session: await startSession(user, meta) };
 }
 
@@ -279,8 +336,17 @@ export async function refreshSession(rawToken: string, meta: RefreshMeta): Promi
     await revokeAllForUser(user.id);
     throw accountDeactivated();
   }
+  if (user.accountState !== "active" || user.mustChangePassword) {
+    await revokeAllForUser(user.id);
+    throw unauthenticated("Session expired. Please log in again.");
+  }
 
-  const { token, expiresIn } = signAccessToken({ sub: user.id, role: user.role, scope: "full" });
+  const { token, expiresIn } = signAccessToken({
+    sub: user.id,
+    role: user.role,
+    scope: "full",
+    tokenVersion: user.tokenVersion,
+  });
   return { accessToken: token, expiresIn, user: toPublicUser(user), refresh: rotated };
 }
 

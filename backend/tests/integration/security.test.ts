@@ -18,6 +18,7 @@ import { internalRouter } from "../../src/modules/maintenance/maintenance.routes
 import { apiRouter } from "../../src/routes.js";
 import { db, listAppTables, truncateAll } from "../helpers/db.js";
 import {
+  createDirectoryPerson,
   createDriver,
   createOffDay,
   createScheduleEntry,
@@ -47,6 +48,11 @@ interface Ctx {
   offDayId: string;
   notificationId: string;
   userId: string;
+  unitId: string;
+  designationId: string;
+  personId: string;
+  authorityId: string;
+  importBatchId: string;
 }
 
 interface Attack {
@@ -241,7 +247,81 @@ const SUPER_ADMIN_ATTACKS: Attack[] = [
     (c) => `/users/${c.userId}`,
     () => ({ role: "SuperAdmin" }),
   ),
-  attack("delete", "/users/{id}", (c) => `/users/${c.userId}`),
+  attack(
+    "delete",
+    "/users/{id}",
+    (c) => `/users/${c.userId}`,
+    () => ({ email: "someone@sust.edu" }),
+  ),
+  attack(
+    "post",
+    "/users/{id}/deactivate",
+    (c) => `/users/${c.userId}/deactivate`,
+    () => ({ confirm: true }),
+  ),
+  attack("post", "/users/{id}/activate", (c) => `/users/${c.userId}/activate`),
+  attack(
+    "post",
+    "/directory/people/{id}/account",
+    (c) => `/directory/people/${c.personId}/account`,
+    () => ({ password: "whatever-password-1" }),
+  ),
+  attack(
+    "patch",
+    "/directory/units/{id}",
+    (c) => `/directory/units/${c.unitId}`,
+    () => ({
+      name: "Hijacked",
+    }),
+  ),
+  attack(
+    "patch",
+    "/directory/designations/{id}",
+    (c) => `/directory/designations/${c.designationId}`,
+    () => ({ name: "Hijacked" }),
+  ),
+  attack("delete", "/directory/units/{id}", (c) => `/directory/units/${c.unitId}`),
+  attack(
+    "delete",
+    "/directory/designations/{id}",
+    (c) => `/directory/designations/${c.designationId}`,
+  ),
+  attack("get", "/directory/people/{id}", (c) => `/directory/people/${c.personId}`),
+  attack(
+    "patch",
+    "/directory/people/{id}",
+    (c) => `/directory/people/${c.personId}`,
+    () => ({
+      fullName: "Hijacked",
+    }),
+  ),
+  attack(
+    "post",
+    "/directory/people/{id}/deactivate",
+    (c) => `/directory/people/${c.personId}/deactivate`,
+    () => ({ confirm: true }),
+  ),
+  attack(
+    "post",
+    "/directory/people/{id}/reactivate",
+    (c) => `/directory/people/${c.personId}/reactivate`,
+  ),
+  attack(
+    "post",
+    "/directory/people/{id}/reset-account",
+    (c) => `/directory/people/${c.personId}/reset-account`,
+    () => ({ fullName: "Hijacked" }),
+  ),
+  attack(
+    "post",
+    "/directory/authorities/{id}/revoke",
+    (c) => `/directory/authorities/${c.authorityId}/revoke`,
+  ),
+  attack(
+    "post",
+    "/directory/import/{batchId}/confirm",
+    (c) => `/directory/import/${c.importBatchId}/confirm`,
+  ),
 ];
 
 /** Somebody else's notification. */
@@ -281,6 +361,21 @@ async function setup(): Promise<{ ctx: Ctx; victim: Row }> {
     off_date: null,
   });
   await createScheduleEntry(String(vehicle.id), { Sun: "09:00" });
+  const person = await createDirectoryPerson();
+  const authorityId = randomUUID();
+  await db("approval_authorities").insert({
+    id: authorityId,
+    person_id: person.id,
+    authority_type: "DepartmentHead",
+    unit_id: person.department_id,
+  });
+  const importBatchId = randomUUID();
+  await db("directory_import_batches").insert({
+    id: importBatchId,
+    payload: JSON.stringify({ rows: [] }),
+    expires_at: new Date(Date.now() + 30 * 60_000),
+  });
+
   const notification = await db("notifications").where({ recipient_user_id: victim.id }).first();
   expect(notification, "the workflow should have notified the applicant").toBeTruthy();
   return {
@@ -293,6 +388,11 @@ async function setup(): Promise<{ ctx: Ctx; victim: Row }> {
       offDayId: String(offDay.id),
       notificationId: String(notification.id),
       userId: String(victim.id),
+      unitId: String(person.department_id),
+      designationId: String(person.designation_id),
+      personId: String(person.id),
+      authorityId,
+      importBatchId,
     },
   };
 }

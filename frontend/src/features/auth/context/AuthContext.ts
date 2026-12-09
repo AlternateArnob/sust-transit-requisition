@@ -5,7 +5,11 @@ import type { SessionUser } from "@/types";
 /** The code that was just emailed, kept in memory (never in storage) between the pages that need it. */
 export type PendingOtp = OtpDispatch;
 
-export type LoginOutcome = { kind: "session"; user: SessionUser } | { kind: "otp-required" };
+export type LoginOutcome =
+  | { kind: "session"; user: SessionUser }
+  | { kind: "otp-required" }
+  /** Signed in for the profile setup only (a first password typed by a Super Admin must be replaced). */
+  | { kind: "onboarding" };
 
 export interface AuthContextValue {
   /** True until the first attempt to restore a session from the refresh cookie has finished. */

@@ -8,6 +8,8 @@ export interface OnboardingSubject {
   role: UserRole;
   isVerified: boolean;
   hasPassword: boolean;
+  /** The password is the one a Super Admin typed and must be replaced. */
+  mustChangePassword?: boolean;
   hasSignature: boolean;
   applicantProfile: ApplicantProfile | null;
   fullName: string | null;
@@ -100,7 +102,7 @@ export function isOnboardingComplete(user: OnboardingSubject): boolean {
  */
 export function getNextStep(user: OnboardingSubject): OnboardingStep | null {
   if (!user.isVerified) return "otp";
-  if (!user.hasPassword) return "profile-setup";
+  if (!user.hasPassword || user.mustChangePassword) return "profile-setup";
   if (missingProfileFields(user).length > 0) return "profile-setup";
   return null;
 }

@@ -2,11 +2,15 @@ import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import useAuth from "@/features/auth/hooks/useAuth";
 import * as authApi from "@/shared/api/auth";
-import { errorMessage } from "@/shared/api/client";
+import { ApiError, errorMessage } from "@/shared/api/client";
 import { isSustEmail } from "@/features/auth/utils/authUtils";
 import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import Button from "@/shared/ui/Button";
 import { FIELD_BOXED, FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
+
+/** Shown when the email is not in the university records (the server sends the same words). */
+export const NOT_IN_DIRECTORY_MESSAGE =
+  "Your email is not in the university records. Contact the Transport Office.";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
@@ -31,7 +35,11 @@ export default function RegisterPage() {
       setPendingOtp(await authApi.register(trimmed));
       navigate("/otp");
     } catch (caught) {
-      setError(errorMessage(caught));
+      setError(
+        caught instanceof ApiError && caught.code === "EMAIL_NOT_IN_DIRECTORY"
+          ? NOT_IN_DIRECTORY_MESSAGE
+          : errorMessage(caught),
+      );
       setSubmitting(false);
     }
   }

@@ -1,32 +1,22 @@
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { DEPARTMENT_SEEDS, OFFICE_SEEDS } from "../../seeds/data/directory.js";
-
-const frontendFile = fileURLToPath(
-  new URL("../../../frontend/src/shared/config/sustDirectory.ts", import.meta.url),
-);
-
-/** Quoted strings of one `export const NAME: string[] = [ ... ]` block, in order. */
-function readFrontendList(source: string, name: string): string[] {
-  const block = new RegExp(`export const ${name}: string\\[\\] = \\[([\\s\\S]*?)\\]\\.sort`).exec(
-    source,
-  )?.[1];
-  if (!block) throw new Error(`Could not find ${name} in the frontend directory file`);
-  return [...block.matchAll(/^\s*"((?:[^"\\]|\\.)*)",?\s*$/gm)].map(
-    (match) => JSON.parse(`"${match[1]}"`) as string,
-  );
-}
+import {
+  DEPARTMENT_SEEDS,
+  DESIGNATION_SEEDS,
+  OFFICE_SEEDS,
+  OFFICE_SHORT_CODES,
+} from "../../seeds/data/directory.js";
 
 describe("directory seed data", () => {
-  it("has 28 departments and 15 offices (Part 1 §16.1)", () => {
+  it("has 28 departments and 16 offices (Part 1 §16.1 and Requirements v3 §4)", () => {
     expect(DEPARTMENT_SEEDS).toHaveLength(28);
-    expect(OFFICE_SEEDS).toHaveLength(15);
+    expect(OFFICE_SEEDS).toHaveLength(16);
   });
 
-  it("has unique names, with no name shared between a department and an office", () => {
-    const names = [...DEPARTMENT_SEEDS.map((unit) => unit.name), ...OFFICE_SEEDS];
-    expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length);
+  it("has unique names within each kind (a department and an office may share one)", () => {
+    const departments = DEPARTMENT_SEEDS.map((unit) => unit.name.toLowerCase());
+    expect(new Set(departments).size).toBe(departments.length);
+    const offices = OFFICE_SEEDS.map((name) => name.toLowerCase());
+    expect(new Set(offices).size).toBe(offices.length);
   });
 
   it("gives every department a school and has no stray whitespace in any name", () => {
@@ -37,19 +27,25 @@ describe("directory seed data", () => {
     for (const office of OFFICE_SEEDS) expect(office).toBe(office.trim());
   });
 
-  // Names are exact-match routing keys, so the seed must never drift from what the frontend shows.
-  // The frontend lives in the same repository; the check is skipped if the backend is checked out alone.
-  describe.skipIf(!existsSync(frontendFile))("matches the frontend's sustDirectory.ts", () => {
-    const source = existsSync(frontendFile) ? readFileSync(frontendFile, "utf8") : "";
+  it("makes IICT both an office and a department with the same name and code, and has no Software Engineering", () => {
+    const iict = "Institute of Information and Communication Technology";
+    expect(OFFICE_SEEDS).toContain(iict);
+    expect(OFFICE_SHORT_CODES[iict]).toBe("IICT");
+    expect(DEPARTMENT_SEEDS.find((unit) => unit.name === iict)?.shortCode).toBe("IICT");
+    expect(DEPARTMENT_SEEDS.some((unit) => unit.name === "Software Engineering")).toBe(false);
+    expect(OFFICE_SEEDS).not.toContain("Software Engineering");
+    expect(
+      DEPARTMENT_SEEDS.find((unit) => unit.name === "Computer Science and Engineering")?.shortCode,
+    ).toBe("CSE");
+  });
 
-    it("has the same departments", () => {
-      expect(DEPARTMENT_SEEDS.map((unit) => unit.name).sort()).toEqual(
-        readFrontendList(source, "DEPARTMENTS").sort(),
-      );
-    });
-
-    it("has the same offices", () => {
-      expect([...OFFICE_SEEDS].sort()).toEqual(readFrontendList(source, "OFFICES").sort());
-    });
+  it("has unique short codes within each kind and unique designations", () => {
+    const departmentCodes = DEPARTMENT_SEEDS.flatMap((unit) =>
+      unit.shortCode ? [unit.shortCode] : [],
+    );
+    const officeCodes = Object.values(OFFICE_SHORT_CODES);
+    expect(new Set(departmentCodes).size).toBe(departmentCodes.length);
+    expect(new Set(officeCodes).size).toBe(officeCodes.length);
+    expect(new Set(DESIGNATION_SEEDS).size).toBe(DESIGNATION_SEEDS.length);
   });
 });

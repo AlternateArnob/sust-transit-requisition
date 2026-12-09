@@ -13,7 +13,10 @@ const backendEnv = {
   DB_NAME: "sust_transit_test",
   CLIENT_ORIGIN: `http://localhost:${WEB_PORT}`,
   JWT_ACCESS_SECRET: "e2e-secret-that-is-at-least-32-characters-long",
-  OTP_DEV_ECHO: "true",
+  // Codes are emailed only; the specs read them from the local MailHog inbox (e2e/helpers/mail.ts).
+  MAIL_DRIVER: "smtp",
+  SMTP_HOST: "localhost",
+  SMTP_PORT: "1025",
   SEED_ADMIN_PASSWORD: "Admin@123",
   UPLOAD_DIR: "./uploads-e2e",
 };

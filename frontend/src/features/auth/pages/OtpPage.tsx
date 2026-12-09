@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import AuthShell, { AuthError, DevCodeNote } from "@/features/auth/components/AuthShell";
+import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import Button from "@/shared/ui/Button";
 import { FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -92,12 +92,6 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
         </>
       }
     >
-      {pending.devCode && !import.meta.env.PROD ? (
-        <div className="mb-4">
-          <DevCodeNote label="Latest code:" code={pending.devCode} />
-        </div>
-      ) : null}
-
       <form onSubmit={handleVerify} className="flex flex-col gap-4">
         <div className="flex flex-col items-center">
           <span className={FIELD_LABEL}>Verification code</span>

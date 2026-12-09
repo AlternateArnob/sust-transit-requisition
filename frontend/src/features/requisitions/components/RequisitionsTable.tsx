@@ -1,4 +1,8 @@
-import { ApplicationStatusBadge, RequisitionTypeBadge } from "@/shared/ui/StatusBadge";
+import {
+  ApplicationStatusBadge,
+  AwaitingAuthorityBadge,
+  RequisitionTypeBadge,
+} from "@/shared/ui/StatusBadge";
 import {
   formatDateRange,
   getTripStatusCounts,
@@ -66,7 +70,10 @@ export default function RequisitionsTable({ requisitions, onView }: Requisitions
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      <ApplicationStatusBadge status={requisition.status} />
+                      <div className="flex flex-wrap gap-1">
+                        <ApplicationStatusBadge status={requisition.status} />
+                        <AwaitingAuthorityBadge requisition={requisition} />
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button

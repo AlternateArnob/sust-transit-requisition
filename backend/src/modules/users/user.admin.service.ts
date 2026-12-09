@@ -10,22 +10,37 @@ import {
   type ErrorDetail,
 } from "../../errors/AppError.js";
 import { audit, type AuditEntry } from "../../services/audit.js";
+import { syncHeadRole } from "../../services/headRole.js";
 import { getFileStore } from "../../services/fileStore.js";
 import { notifyUser } from "../../services/notify.js";
 import { assertPasswordPolicy, hashPassword } from "../../services/password.js";
 import { revokeAllForUser } from "../../services/tokens.js";
+import {
+  reportAuthorities,
+  switchAccountOff,
+  switchAccountOn,
+} from "../../services/accountLifecycle.js";
 import { toPage, type Page } from "../../http/pagination.js";
-import { resolveUnitName } from "../directory/directory.service.js";
+import { findAccountOfPerson, findPerson } from "../directory/directory.admin.repository.js";
 import {
   countRequisitionsOwnedBy,
   emailBelongsToOtherUser,
+  eraseUserRow,
+  hasHistory,
+  insertAdminCreatedApplicant,
   insertUser,
   listUsers,
   lockActiveSuperAdmins,
   updateUserColumns,
   type AdminUserColumns,
 } from "./user.admin.repository.js";
-import type { CreateUserBody, ListUsersQuery, UpdateUserBody } from "./user.admin.schemas.js";
+import type {
+  CreateUserBody,
+  DeactivateUserBody,
+  DeleteUserBody,
+  ListUsersQuery,
+  UpdateUserBody,
+} from "./user.admin.schemas.js";
 import { toPublicUser, type PublicUser } from "./user.mapper.js";
 import { findUserByEmail, findUserById, type UserRecord } from "./user.repository.js";
 
@@ -50,8 +65,6 @@ function snapshot(user: UserRecord) {
     mobile: user.mobile,
     role: user.role,
     isActive: user.isActive,
-    headOfDepartment: user.headOfDepartment,
-    headOfOffice: user.headOfOffice,
   };
 }
 
@@ -102,22 +115,6 @@ export async function create(ctx: RequestContext, body: CreateUserBody): Promise
   });
 }
 
-/** `undefined` keeps the stored scope; `null` or blank clears it; otherwise it must be in the directory. */
-async function resolveScope(
-  kind: "Department" | "Office",
-  provided: string | null | undefined,
-  stored: string | null,
-  path: string,
-  errors: ErrorDetail[],
-  executor: Parameters<typeof resolveUnitName>[2],
-): Promise<string | null> {
-  if (provided === undefined) return stored;
-  if (provided === null || provided === "") return null;
-  const name = await resolveUnitName(kind, provided, executor);
-  if (!name) errors.push({ path, message: `Unknown ${kind.toLowerCase()}: ${provided}` });
-  return name;
-}
-
 const isDeadlock = (error: unknown): boolean =>
   (error as { code?: string } | null)?.code === "ER_LOCK_DEADLOCK";
 
@@ -159,6 +156,8 @@ async function updateOnce(
       throw forbidden("You can't change your own role or active status here.");
     }
 
+    // Switching an account off or on is one rule everywhere (the lifecycle service); this edit only
+    // keeps the safeguards in front of it.
     const removesSuperAdmin =
       target.role === "SuperAdmin" && target.isActive && (nextRole !== "SuperAdmin" || !nextActive);
     if (removesSuperAdmin && activeSuperAdminIds.length <= 1) {
@@ -172,33 +171,17 @@ async function updateOnce(
       if (await emailBelongsToOtherUser(body.email, target.id, trx)) throw emailTaken();
     }
 
-    // Head scope only exists for Department Heads; leaving the role clears it.
     const errors: ErrorDetail[] = [];
-    let headOfDepartment: string | null = null;
-    let headOfOffice: string | null = null;
-    if (nextRole === "DepartmentHead") {
-      headOfDepartment = await resolveScope(
-        "Department",
-        body.headOfDepartment,
-        target.headOfDepartment,
-        "headOfDepartment",
-        errors,
-        trx,
-      );
-      headOfOffice = await resolveScope(
-        "Office",
-        body.headOfOffice,
-        target.headOfOffice,
-        "headOfOffice",
-        errors,
-        trx,
-      );
-      if (errors.length === 0 && !headOfDepartment && !headOfOffice) {
-        errors.push({
-          path: "headOfDepartment",
-          message: "Select the department or office this Department Head is responsible for.",
-        });
-      }
+    // A Department Head is whoever holds an active authority (Directory D6): the role follows the
+    // authorities, so it cannot be changed here. End the authorities instead.
+    if (roleChanged && target.role === "DepartmentHead") {
+      errors.push({
+        path: "role",
+        message: "A Department Head's role follows their approval authorities. End them instead.",
+      });
+    }
+    if (body.fullName !== undefined && target.identityFromDirectory) {
+      errors.push({ path: "fullName", message: "This comes from the university records." });
     }
     if (errors.length > 0) throw validation(errors);
 
@@ -208,18 +191,19 @@ async function updateOnce(
     if (body.email !== undefined && body.email !== target.email) columns.email = body.email;
     if (body.mobile !== undefined && body.mobile !== target.mobile) columns.mobile = body.mobile;
     if (roleChanged) columns.role = nextRole;
-    if (activeChanged) columns.is_active = nextActive ? 1 : 0;
-    if (headOfDepartment !== target.headOfDepartment) columns.head_of_department = headOfDepartment;
-    if (headOfOffice !== target.headOfOffice) columns.head_of_office = headOfOffice;
 
-    if (Object.keys(columns).length === 0) return toPublicUser(target);
+    if (Object.keys(columns).length === 0 && !activeChanged) return toPublicUser(target);
 
-    await updateUserColumns(trx, target.id, columns);
+    if (Object.keys(columns).length > 0) await updateUserColumns(trx, target.id, columns);
+    // A person who holds an authority is a Department Head once the account has no system role.
+    if (roleChanged && target.directoryPersonId) await syncHeadRole(trx, target.directoryPersonId);
+    if (activeChanged) {
+      if (nextActive) await switchAccountOn(trx, target, ctx);
+      else await switchAccountOff(trx, target, ctx);
+    }
     const updated = (await findUserById(target.id, trx))!;
     const before = snapshot(target);
     const after = snapshot(updated);
-
-    if (target.isActive && !updated.isActive) await revokeAllForUser(target.id, { trx });
 
     const message = buildAccountStatusMessage({
       activeChanged,
@@ -241,44 +225,248 @@ async function updateOnce(
       audit.log(trx, { ...ctx, action, entityType: "user", entityId: target.id, before, after });
     if (roleChanged) await audited("user.role_changed");
     if (activeChanged) await audited(updated.isActive ? "user.reactivated" : "user.deactivated");
-    const profileKeys = [
-      "fullName",
-      "email",
-      "mobile",
-      "headOfDepartment",
-      "headOfOffice",
-    ] as const;
+    const profileKeys = ["fullName", "email", "mobile"] as const;
     if (profileKeys.some((key) => before[key] !== after[key])) await audited("user.updated");
 
     return toPublicUser(updated);
   });
 }
 
-/** Only other Super Admin accounts can be deleted, and never one that owns requisitions (§12.4). */
-export async function remove(ctx: RequestContext, targetId: string): Promise<void> {
-  const diskFiles = await withTransaction(async (trx) => {
-    const target = await findUserById(targetId, trx, { forUpdate: true });
-    if (!target) throw notFound("User not found");
-    if (target.id === ctx.actor.id) throw forbidden("You can't delete your own account.");
-    if (target.role !== "SuperAdmin") throw forbidden("Only Super Admin accounts can be deleted.");
+/**
+ * Creates the account of a directory person (Q6): the Super Admin types the first password, so no
+ * email code is involved and the mailbox need not exist. The account is verified, linked to the
+ * person and flagged `must_change_password`: the first login only proves the typed password and
+ * then asks the person to choose their own.
+ */
+export async function createForPerson(
+  ctx: RequestContext,
+  personId: string,
+  password: string,
+): Promise<PublicUser> {
+  assertPasswordPolicy(password);
+  const passwordHash = await hashPassword(password); // slow, so outside the transaction
 
-    if ((await countRequisitionsOwnedBy(trx, target.id)) > 0) {
-      throw conflict("USER_HAS_HISTORY", "This account owns requisitions and cannot be deleted.");
+  return withTransaction(async (trx) => {
+    const person = await findPerson(personId, trx, true);
+    if (!person) throw notFound("Person not found.");
+    if (person.is_active !== 1) {
+      throw conflict("CONFLICT", "This person is inactive. Reactivate the person first.");
+    }
+    if (
+      (await findAccountOfPerson(trx, personId, true)) ||
+      (await findUserByEmail(person.email, trx))
+    ) {
+      throw conflict("ACCOUNT_EXISTS", "This person already has an account.");
     }
 
-    const files = await trx("files")
-      .where({ owner_user_id: target.id })
-      .select("id", "storage_name");
+    const id = uuid();
     try {
-      await trx("users").where({ id: target.id }).delete();
+      await insertAdminCreatedApplicant(trx, {
+        id,
+        email: person.email,
+        directory_person_id: personId,
+        password_hash: passwordHash,
+      });
     } catch (error) {
-      // Some other table still points at this account (an approval, a recommendation, ...).
-      if ((error as { code?: string }).code === "ER_ROW_IS_REFERENCED_2") {
-        throw conflict("USER_HAS_HISTORY", "This account is referenced by existing records.");
+      if (isDuplicateKey(error)) {
+        throw conflict("ACCOUNT_EXISTS", "This person already has an account.");
       }
       throw error;
     }
-    await trx("files").where({ owner_user_id: target.id }).delete();
+
+    const created = (await findUserById(id, trx))!;
+    await audit.log(trx, {
+      ...ctx,
+      action: "user.created",
+      entityType: "user",
+      entityId: id,
+      after: { ...snapshot(created), directoryPersonId: personId, createdByAdmin: true },
+    });
+    return toPublicUser(created);
+  });
+}
+
+export interface AccountAccessReport {
+  /** False when the call only reported what deactivating would do. */
+  deactivated: boolean;
+  user: PublicUser;
+  authorities: {
+    id: string;
+    type: "DepartmentHead" | "OfficeHead";
+    unit: { id: number; name: string };
+  }[];
+  waitingRequisitions: { total: number; sample: { id: string; department?: string }[] };
+}
+
+/** Never the last active Super Admin: the system must always have one. */
+function assertNotLastSuperAdmin(target: UserRecord, activeSuperAdminIds: string[]): void {
+  if (target.role === "SuperAdmin" && target.isActive && activeSuperAdminIds.length <= 1) {
+    throw conflict(
+      "LAST_SUPER_ADMIN",
+      "This is the only active Super Admin account. Make another account an active Super Admin first.",
+    );
+  }
+}
+
+/**
+ * Deactivates any account. Without `confirm` nothing changes: the answer lists the authorities that
+ * would end and the requisitions waiting for them. With `confirm: true` the authorities end, the
+ * account goes inactive and every session ends at once.
+ */
+export async function deactivate(
+  ctx: RequestContext,
+  targetId: string,
+  body: DeactivateUserBody,
+): Promise<AccountAccessReport> {
+  return withTransaction(async (trx) => {
+    const activeSuperAdminIds = await lockActiveSuperAdmins(trx);
+    const target = await findUserById(targetId, trx, { forUpdate: true });
+    if (!target) throw notFound("User not found");
+    if (target.id === ctx.actor.id) throw forbidden("You can't deactivate your own account.");
+    if (!target.isActive) throw conflict("CONFLICT", "This account is already inactive.");
+    assertNotLastSuperAdmin(target, activeSuperAdminIds);
+
+    const report = await reportAuthorities(trx, target.directoryPersonId);
+    const shape = (deactivated: boolean, user: UserRecord): AccountAccessReport => ({
+      deactivated,
+      user: toPublicUser(user),
+      authorities: report.authorities.map((a) => ({
+        id: a.id,
+        type: a.authority_type,
+        unit: { id: a.unit_id, name: a.unit_name },
+      })),
+      waitingRequisitions: {
+        total: report.waiting.total,
+        sample: report.waiting.sample.map((r) => ({
+          id: r.id,
+          ...(r.department ? { department: r.department } : {}),
+        })),
+      },
+    });
+    if (!body.confirm) return shape(false, target);
+
+    const { authoritiesEnded } = await switchAccountOff(trx, target, ctx, report);
+    const updated = (await findUserById(target.id, trx))!;
+    await notifyUser(trx, {
+      recipientUserId: target.id,
+      type: "Account Status Changed",
+      message: buildAccountStatusMessage({
+        activeChanged: true,
+        isActive: false,
+        roleChanged: false,
+        role: updated.role,
+      })!,
+      linkType: "user",
+      linkId: target.id,
+    });
+    await audit.log(trx, {
+      ...ctx,
+      action: "user.deactivated",
+      entityType: "user",
+      entityId: target.id,
+      before: snapshot(target),
+      after: {
+        ...snapshot(updated),
+        authoritiesEnded,
+        waitingRequisitions: report.waiting.total,
+      },
+    });
+    return shape(true, updated);
+  });
+}
+
+/**
+ * Activates any account. A self-registered account must prove its mailbox with an email code at its
+ * next login (password and signature are kept); an account a Super Admin created is activated
+ * directly. An account whose directory person is inactive is refused: reactivate the person first.
+ */
+export async function activate(ctx: RequestContext, targetId: string): Promise<PublicUser> {
+  return withTransaction(async (trx) => {
+    await lockActiveSuperAdmins(trx);
+    const target = await findUserById(targetId, trx, { forUpdate: true });
+    if (!target) throw notFound("User not found");
+    if (target.isActive) throw conflict("CONFLICT", "This account is already active.");
+
+    await switchAccountOn(trx, target, ctx);
+    const updated = (await findUserById(target.id, trx))!;
+    await notifyUser(trx, {
+      recipientUserId: target.id,
+      type: "Account Status Changed",
+      message: buildAccountStatusMessage({
+        activeChanged: true,
+        isActive: true,
+        roleChanged: false,
+        role: updated.role,
+      })!,
+      linkType: "user",
+      linkId: target.id,
+    });
+    await audit.log(trx, {
+      ...ctx,
+      action: "user.reactivated",
+      entityType: "user",
+      entityId: target.id,
+      before: snapshot(target),
+      after: snapshot(updated),
+    });
+    return toPublicUser(updated);
+  });
+}
+
+export interface DeleteResult {
+  /** `deleted`: nothing refers to the account, so it is gone. `erased`: it has history, so the row stays as "Deleted user". */
+  outcome: "deleted" | "erased";
+}
+
+/**
+ * Permanently deletes any account (Q5). The Super Admin types the account's email to confirm. An
+ * account with no history is removed completely; one with history is erased (login, email, name,
+ * signature link, mobile and directory link go) and the row stays as "Deleted user", so requisitions,
+ * slips and approvals keep working. The directory person is never touched.
+ */
+export async function remove(
+  ctx: RequestContext,
+  targetId: string,
+  body: DeleteUserBody,
+): Promise<DeleteResult> {
+  const { result, diskFiles } = await withTransaction(async (trx) => {
+    const activeSuperAdminIds = await lockActiveSuperAdmins(trx);
+    const target = await findUserById(targetId, trx, { forUpdate: true });
+    if (!target) throw notFound("User not found");
+    if (target.id === ctx.actor.id) throw forbidden("You can't delete your own account.");
+    if (body.email !== target.email) {
+      throw validation([
+        { path: "email", message: "The email you typed does not match this account." },
+      ]);
+    }
+    assertNotLastSuperAdmin(target, activeSuperAdminIds);
+
+    const requisitions = await countRequisitionsOwnedBy(trx, target.id);
+    const history = await hasHistory(trx, target.id);
+    const files = await trx("files")
+      .where({ owner_user_id: target.id })
+      .select("id", "storage_name");
+    const notifications = await trx("notifications")
+      .where({ recipient_user_id: target.id })
+      .count({ n: "*" })
+      .first();
+
+    let outcome: DeleteResult["outcome"];
+    let diskFiles: string[] = [];
+    if (!history) {
+      await trx("users").where({ id: target.id }).delete(); // tokens, notifications, keys cascade
+      await trx("files").where({ owner_user_id: target.id }).delete();
+      diskFiles = files.map((file) => file.storage_name as string);
+      outcome = "deleted";
+    } else {
+      await revokeAllForUser(target.id, { trx });
+      await trx("notifications").where({ recipient_user_id: target.id }).delete();
+      await trx("idempotency_keys").where({ user_id: target.id }).delete();
+      // The signature file stays: a requisition may carry it. The nightly cleanup removes it once
+      // nothing refers to it.
+      await eraseUserRow(trx, target.id, `deleted-${target.id}@deleted.invalid`);
+      outcome = "erased";
+    }
     await trx("otp_challenges").where({ email: target.email }).delete();
 
     await audit.log(trx, {
@@ -287,10 +475,17 @@ export async function remove(ctx: RequestContext, targetId: string): Promise<voi
       entityType: "user",
       entityId: target.id,
       before: snapshot(target),
+      after: {
+        outcome,
+        requisitions,
+        files: files.length,
+        notifications: Number(notifications?.n ?? 0),
+      },
     });
-    return files.map((file) => file.storage_name as string);
+    return { result: { outcome }, diskFiles };
   });
 
   // Disk files go only after the commit, so a rollback never leaves rows pointing at nothing.
   await Promise.all(diskFiles.map((name) => getFileStore().discard(name)));
+  return result;
 }

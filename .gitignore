@@ -11,3 +11,4 @@ dist-ssr/
 .vscode/*
 !.vscode/extensions.json
 *.patch
+*.zip

@@ -80,7 +80,20 @@ export interface Requisition {
   endDate: string;
   scheduleType: ScheduleType;
   status: ApplicationStatus;
+  /**
+   * Set while the requisition waits for a recommendation but no one holds an active authority on
+   * its department or office ("Waiting for authority assignment").
+   */
+  awaitingAuthority?: boolean;
   recommenderName?: string;
+  /** The requester as recorded when the application was submitted. */
+  requesterDesignation?: string;
+  /** The requester's signature as saved on the application; needs the bearer token (`useFileUrl`). */
+  requesterSignatureUrl?: string;
+  /** The head as recorded when they recommended, not as the directory says now. */
+  recommenderDesignation?: string;
+  recommenderDepartment?: string;
+  recommenderSignatureUrl?: string;
   /** Id of the Department Head who recommended this requisition, so the
    *  recommender can list "requisitions I recommended". */
   recommenderId?: string;

@@ -4,10 +4,11 @@ import { logger } from "../../config/logger.js";
 import { db } from "../../db/knex.js";
 import { isValidStorageName, uploadRoot, deleteStoredFile } from "../../services/fileStorage.js";
 
-// Orphan cleanup (Part 1 §14). Normally nothing is orphaned: an upload inserts its `files` row and
-// points a user or requisition at it in the same transaction, and replacing or deleting removes
-// the old row at once. Orphans appear only after a crash or a manual database edit, so this runs
-// as a nightly safety net (Part 2 Step 24 schedules it).
+// Orphan cleanup (Part 1 §14). An upload inserts its `files` row and points a user or requisition
+// at it in the same transaction. Replacing a signature keeps the old file (a requisition or
+// approval may have been signed with it), so it becomes an orphan unless a requisition kept it; the
+// rest appear after a crash or a manual database edit. This runs as a nightly safety net
+// (Part 2 Step 24 schedules it).
 
 /** A file must be this old before it can count as an orphan, so an upload in flight is never hit. */
 export const ORPHAN_MIN_AGE_HOURS = 24;
@@ -29,8 +30,12 @@ export interface PurgeResult {
 }
 
 /**
- * Deletes old `files` rows that no `users.signature_file_id` and no
- * `requisitions.supporting_document_file_id` refers to, then their bytes:
+ * Deletes old `files` rows that nothing refers to, then their bytes. A file is referenced by a
+ * user's current signature (`users.signature_file_id`), a requisition's supporting document, or a
+ * signature kept as history on a requisition (`requester_signature_file_id`,
+ * `recommender_signature_file_id`, Directory D1). Those history references are also enforced by
+ * the database (`ON DELETE RESTRICT`), so a signature that history needs can never be deleted.
+ *
  *
  * - `file_blobs` goes with the row (ON DELETE CASCADE).
  * - a file on disk is removed after the row is gone, whichever driver is configured now, so
@@ -59,7 +64,9 @@ export async function purgeOrphanFiles(options: PurgeOptions = {}): Promise<Purg
 const ORPHAN_CONDITION = `
   created_at < ?
   AND NOT EXISTS (SELECT 1 FROM users WHERE users.signature_file_id = files.id)
-  AND NOT EXISTS (SELECT 1 FROM requisitions WHERE requisitions.supporting_document_file_id = files.id)`;
+  AND NOT EXISTS (SELECT 1 FROM requisitions WHERE requisitions.supporting_document_file_id = files.id)
+  AND NOT EXISTS (SELECT 1 FROM requisitions WHERE requisitions.requester_signature_file_id = files.id)
+  AND NOT EXISTS (SELECT 1 FROM requisitions WHERE requisitions.recommender_signature_file_id = files.id)`;
 
 async function purgeOrphanRows(cutoff: Date): Promise<number> {
   const candidates = await db("files")
@@ -70,10 +77,17 @@ async function purgeOrphanRows(cutoff: Date): Promise<number> {
 
   let deleted = 0;
   for (const file of candidates) {
-    const affected = await db("files")
-      .where({ id: file.id })
-      .whereRaw(ORPHAN_CONDITION, [cutoff])
-      .delete();
+    let affected: number;
+    try {
+      affected = await db("files")
+        .where({ id: file.id })
+        .whereRaw(ORPHAN_CONDITION, [cutoff])
+        .delete();
+    } catch (error) {
+      // A requisition took the file as its signature snapshot between the test and the delete.
+      if ((error as { code?: string }).code === "ER_ROW_IS_REFERENCED_2") continue;
+      throw error;
+    }
     if (affected === 0) continue; // attached in the meantime
     deleted += 1;
     // Only after the row is gone: a failed delete must never leave a row pointing at nothing.

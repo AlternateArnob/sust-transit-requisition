@@ -24,11 +24,11 @@ describe("updateProfileBody", () => {
     });
   });
 
-  it("requires a name and a mobile number, with the frontend's wording", () => {
-    expect(messages(updateProfileBody.safeParse({ fullName: "  ", mobile: "" }))).toEqual([
-      "Full name is required.",
+  it("requires a mobile number, with the frontend's wording; the name is checked per account in the service", () => {
+    expect(messages(updateProfileBody.safeParse({ mobile: "" }))).toEqual([
       "Mobile number is required.",
     ]);
+    expect(updateProfileBody.safeParse({ mobile: "01712345678" }).success).toBe(true);
   });
 
   it.each(["01712345678", "+880 1712 345678", "(02) 8812-3456", "017-1234-5678"])(

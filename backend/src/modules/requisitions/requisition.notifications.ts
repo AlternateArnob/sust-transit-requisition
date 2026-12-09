@@ -1,7 +1,7 @@
-import type { RequisitionType } from "../../config/constants.js";
+import type { ApplicantProfile, RequisitionType } from "../../config/constants.js";
 import type { DbExecutor } from "../../db/transaction.js";
 import {
-  findDepartmentHeadsForRequisition,
+  findHeadsForRequisition,
   findSuperAdmins,
   findTransportInCharge,
   notifyUsers,
@@ -16,6 +16,10 @@ export interface SubmittedRequisition {
   requesterName: string;
   requisitionType: RequisitionType;
   department: string | null;
+  /** With the department, tells which unit the requisition is routed to (Officers: an office). */
+  applicantProfile: ApplicantProfile | null;
+  /** The unit it was routed to at submit; the heads are the holders of an authority on it. */
+  routingUnitId: number | null;
   tripCount: number;
   /** True when the requisition goes to a Department Head first (§11.3). */
   needsRecommendation: boolean;
@@ -40,9 +44,13 @@ export async function notifyRequisitionSubmitted(
     return;
   }
 
-  const heads = await findDepartmentHeadsForRequisition(
+  const heads = await findHeadsForRequisition(
     executor,
-    requisition.department,
+    {
+      routing_unit_id: requisition.routingUnitId,
+      department: requisition.department,
+      applicant_profile: requisition.applicantProfile,
+    },
     requisition.requesterId,
   );
   if (heads.length > 0) {
@@ -83,9 +91,13 @@ export async function notifyRequisitionResubmitted(
     });
     return;
   }
-  const heads = await findDepartmentHeadsForRequisition(
+  const heads = await findHeadsForRequisition(
     executor,
-    requisition.department,
+    {
+      routing_unit_id: requisition.routingUnitId,
+      department: requisition.department,
+      applicant_profile: requisition.applicantProfile,
+    },
     requisition.requesterId,
   );
   if (heads.length > 0) {

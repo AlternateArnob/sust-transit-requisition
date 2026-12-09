@@ -140,3 +140,12 @@ export const uploadLimiter = createRateLimiter({
   keyGenerator: userKey,
   store: trackedStore(),
 });
+
+/** 20 directory CSV previews per 15 minutes per user. */
+export const importPreviewLimiter = createRateLimiter({
+  windowMs: FIFTEEN_MINUTES,
+  limit: 20,
+  message: "Too many imports. Please try again later.",
+  keyGenerator: userKey,
+  store: trackedStore(),
+});

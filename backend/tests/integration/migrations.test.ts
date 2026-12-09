@@ -24,8 +24,12 @@ import { migrateLatest, migrateRollbackAll } from "../helpers/migrate.js";
 const EXPECTED_TABLES = [
   "allocation_history",
   "allocations",
+  "approval_authorities",
   "audit_logs",
   "confirmation_slips",
+  "designations",
+  "directory_import_batches",
+  "directory_people",
   "directory_units",
   "drivers",
   "duty_slip_trips",
@@ -52,9 +56,9 @@ afterAll(async () => {
 });
 
 describe("migrations", () => {
-  it("creates all 23 tables (the 21 of Part 1 §10.2 plus idempotency_keys and file_blobs)", async () => {
+  it("creates all 27 tables (the 21 of Part 1 §10.2, idempotency_keys, file_blobs and the 4 of the directory update)", async () => {
     expect(await listAppTables()).toEqual(EXPECTED_TABLES);
-    expect(EXPECTED_TABLES).toHaveLength(23);
+    expect(EXPECTED_TABLES).toHaveLength(27);
   });
 
   it("migrates down to nothing and up again (up -> down -> up)", async () => {
@@ -78,7 +82,7 @@ describe("migrations", () => {
          FROM information_schema.tables
         WHERE table_schema = DATABASE() AND table_name NOT LIKE 'knex\\_%'`,
     )) as [{ name: string; engine: string; collation: string }[], unknown];
-    expect(rows).toHaveLength(23);
+    expect(rows).toHaveLength(27);
     for (const row of rows) {
       expect(row.engine, row.name).toBe("InnoDB");
       expect(row.collation, row.name).toBe("utf8mb4_0900_ai_ci");
@@ -122,6 +126,7 @@ describe("ENUM columns match config/constants.ts (drift guard)", () => {
     ["directory_units", "kind", DIRECTORY_KINDS],
     ["users", "role", USER_ROLES],
     ["users", "applicant_profile", APPLICANT_PROFILES],
+    ["directory_people", "profile", APPLICANT_PROFILES],
     ["otp_challenges", "purpose", OTP_PURPOSES],
     ["files", "purpose", FILE_PURPOSES],
     ["drivers", "designation", DRIVER_DESIGNATIONS],

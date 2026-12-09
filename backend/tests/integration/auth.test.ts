@@ -3,13 +3,14 @@ import type { Transporter } from "nodemailer";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../src/app.js";
+import { LOGIN_LOCKOUT_MINUTES, LOGIN_MAX_FAILED_ATTEMPTS } from "../../src/config/constants.js";
 import { env } from "../../src/config/env.js";
 import { resetRateLimitStores } from "../../src/middleware/rateLimit.js";
 import { setMailTransport } from "../../src/services/mailer.js";
 import { hashPassword } from "../../src/services/password.js";
 import { hashToken, signAccessToken, verifyAccessToken } from "../../src/services/tokens.js";
 import { db, truncateAll } from "../helpers/db.js";
-import { createUser } from "../helpers/factories.js";
+import { createDirectoryPerson, createUser, listInDirectory } from "../helpers/factories.js";
 
 const BASE = env.API_BASE_PATH;
 const CSRF = { "X-Requested-With": "fetch" };
@@ -43,6 +44,13 @@ const post = (app: ReturnType<typeof buildApp>, path: string, body?: object, hea
     .post(`${BASE}${path}`)
     .set(headers)
     .send(body ?? {});
+
+const registerApp = buildApp();
+/** Registration is only for people in the directory: list the address first, then register it. */
+const registerListed = async (email: string) => {
+  await listInDirectory(email);
+  return post(registerApp, "/auth/register", { email });
+};
 
 /** A user who can log in: verified, active, with a password. */
 async function createLoginUser(overrides: Record<string, unknown> = {}) {
@@ -117,7 +125,6 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  env.OTP_DEV_ECHO = true;
   env.OTP_RESEND_COOLDOWN_SECONDS = 60;
 });
 
@@ -134,13 +141,10 @@ describe("POST /auth/register", () => {
   const app = buildApp();
 
   it("creates an unverified applicant, stores a hashed code and emails it", async () => {
-    const res = await post(app, "/auth/register", { email: "new.student@student.sust.edu" });
+    const res = await registerListed("new.student@student.sust.edu");
 
     expect(res.status).toBe(202);
-    expect(res.body).toMatchObject({
-      email: "new.student@student.sust.edu",
-      devCode: expect.stringMatching(/^\d{6}$/),
-    });
+    expect(res.body).toMatchObject({ email: "new.student@student.sust.edu" });
     expect(new Date(res.body.otpExpiresAt).toISOString()).toBe(res.body.otpExpiresAt);
     expect(new Date(res.body.resendAvailableAt).getTime()).toBeGreaterThan(Date.now());
 
@@ -150,28 +154,25 @@ describe("POST /auth/register", () => {
 
     expect(sent).toHaveLength(1);
     expect(sent[0]?.to).toBe("new.student@student.sust.edu");
-    expect(lastCode()).toBe(res.body.devCode);
+    expect(lastCode()).toMatch(/^\d{6}$/);
 
     const challenge = await db("otp_challenges")
       .where({ email: "new.student@student.sust.edu" })
       .first();
-    expect(challenge.code_hash).not.toContain(res.body.devCode);
+    expect(challenge.code_hash).not.toContain(lastCode());
     expect(challenge.purpose).toBe("registration");
   });
 
   it("lower-cases and trims the email", async () => {
-    const res = await post(app, "/auth/register", { email: "  Mixed.Case@Student.SUST.edu " });
+    const res = await registerListed("  Mixed.Case@Student.SUST.edu ");
     expect(res.status).toBe(202);
     expect(res.body.email).toBe("mixed.case@student.sust.edu");
     expect(await db("users").where({ email: "mixed.case@student.sust.edu" })).toHaveLength(1);
   });
 
-  it.each(["teacher@sust.edu", "student@student.sust.edu", "head@cse.sust.edu"])(
-    "accepts %s",
-    async (email) => {
-      expect((await post(app, "/auth/register", { email })).status).toBe(202);
-    },
-  );
+  it.each(["teacher@sust.edu", "student@student.sust.edu"])("accepts %s", async (email) => {
+    expect((await registerListed(email)).status).toBe(202);
+  });
 
   it("rejects an email outside the SUST domains and creates nothing", async () => {
     const res = await post(app, "/auth/register", { email: "someone@gmail.com" });
@@ -185,6 +186,44 @@ describe("POST /auth/register", () => {
     expect(await db("users")).toHaveLength(0);
     expect(await db("otp_challenges")).toHaveLength(0);
     expect(sent).toHaveLength(0);
+  });
+
+  it("blocks an email that is not in the directory and creates nothing", async () => {
+    const res = await post(app, "/auth/register", { email: "unlisted@sust.edu" });
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatchObject({
+      code: "EMAIL_NOT_IN_DIRECTORY",
+      message: "Your email is not in the university records. Contact the Transport Office.",
+      details: [{ path: "email" }],
+    });
+    expect(await db("users")).toHaveLength(0);
+    expect(await db("otp_challenges")).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("blocks an inactive person with the same answer as an unlisted one", async () => {
+    await createDirectoryPerson({ email: "inactive@sust.edu", is_active: 0 });
+    const res = await post(app, "/auth/register", { email: "inactive@sust.edu" });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("EMAIL_NOT_IN_DIRECTORY");
+    expect(await db("users")).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+  });
+
+  it("links the new account to its directory person", async () => {
+    const person = await listInDirectory("listed@sust.edu");
+    expect((await registerListed("listed@sust.edu")).status).toBe(202);
+    const user = await db("users").where({ email: "listed@sust.edu" }).first();
+    expect(user.directory_person_id).toBe(person.id);
+  });
+
+  it("links an unverified account that registered before the directory existed", async () => {
+    await createUser({ email: "early@sust.edu", is_verified: 0 });
+    const person = await listInDirectory("early@sust.edu");
+    expect((await registerListed("early@sust.edu")).status).toBe(202);
+    expect((await db("users").where({ email: "early@sust.edu" }).first()).directory_person_id).toBe(
+      person.id,
+    );
   });
 
   it("rejects look-alike domains", async () => {
@@ -212,7 +251,7 @@ describe("POST /auth/register", () => {
 
   it("answers 409 EMAIL_TAKEN for a verified account and sends nothing", async () => {
     await createLoginUser({ email: "taken@sust.edu" });
-    const res = await post(app, "/auth/register", { email: "taken@sust.edu" });
+    const res = await registerListed("taken@sust.edu");
 
     expect(res.status).toBe(409);
     expect(res.body.error).toMatchObject({
@@ -224,11 +263,11 @@ describe("POST /auth/register", () => {
   });
 
   it("re-registering an unverified email reuses the account and sends a new code", async () => {
-    const first = await post(app, "/auth/register", { email: "again@sust.edu" });
+    const first = await registerListed("again@sust.edu");
     expect(first.status).toBe(202);
 
     // Inside the cooldown the second attempt is refused with a retry time.
-    const tooSoon = await post(app, "/auth/register", { email: "again@sust.edu" });
+    const tooSoon = await registerListed("again@sust.edu");
     expect(tooSoon.status).toBe(429);
     expect(tooSoon.body.error).toMatchObject({
       code: "RATE_LIMITED",
@@ -236,18 +275,17 @@ describe("POST /auth/register", () => {
     });
 
     await db("otp_challenges").update({ last_sent_at: new Date(Date.now() - 120_000) });
-    const second = await post(app, "/auth/register", { email: "again@sust.edu" });
+    const second = await registerListed("again@sust.edu");
     expect(second.status).toBe(202);
 
     expect(await db("users").where({ email: "again@sust.edu" })).toHaveLength(1);
     expect(await db("otp_challenges").where({ email: "again@sust.edu" })).toHaveLength(1);
     expect(sent).toHaveLength(2);
-    expect(lastCode()).toBe(second.body.devCode);
   });
 
   it("refuses a deactivated unverified account", async () => {
     await createUser({ email: "off@sust.edu", is_active: 0 });
-    const res = await post(app, "/auth/register", { email: "off@sust.edu" });
+    const res = await registerListed("off@sust.edu");
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe("ACCOUNT_DEACTIVATED");
     expect(sent).toHaveLength(0);
@@ -255,7 +293,7 @@ describe("POST /auth/register", () => {
 
   it("two parallel registrations create one account and one challenge", async () => {
     const results = await Promise.all(
-      Array.from({ length: 4 }, () => post(app, "/auth/register", { email: "race@sust.edu" })),
+      Array.from({ length: 4 }, () => registerListed("race@sust.edu")),
     );
     const statuses = results.map((r) => r.status).sort();
     expect(statuses.filter((s) => s === 202).length).toBeGreaterThanOrEqual(1);
@@ -264,39 +302,45 @@ describe("POST /auth/register", () => {
     expect(await db("otp_challenges").where({ email: "race@sust.edu" })).toHaveLength(1);
   });
 
-  it("omits devCode when OTP_DEV_ECHO is off", async () => {
-    env.OTP_DEV_ECHO = false;
-    const res = await post(app, "/auth/register", { email: "nodev@sust.edu" });
-    expect(res.status).toBe(202);
-    expect(res.body).not.toHaveProperty("devCode");
-    expect(JSON.stringify(res.body)).not.toContain(lastCode());
+  it("returns only the timings: the code travels by email and is never in the response or the logs", async () => {
+    const spies = [
+      vi.spyOn(console, "log"),
+      vi.spyOn(console, "info"),
+      vi.spyOn(console, "warn"),
+      vi.spyOn(console, "error"),
+      vi.spyOn(process.stdout, "write"),
+      vi.spyOn(process.stderr, "write"),
+    ];
+    try {
+      const res = await registerListed("nocode@sust.edu");
+      expect(res.status).toBe(202);
+      expect(Object.keys(res.body).sort()).toEqual(["email", "otpExpiresAt", "resendAvailableAt"]);
+      expect(JSON.stringify(res.body)).not.toContain(lastCode());
+      for (const spy of spies) {
+        expect(JSON.stringify(spy.mock.calls)).not.toContain(lastCode());
+      }
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
   });
 
-  it("with echo off, a mail failure gives 502 and frees the user to retry at once", async () => {
-    env.OTP_DEV_ECHO = false;
+  it("a mail failure gives 502, leaves no challenge and frees the user to retry at once", async () => {
     sendMail.mockRejectedValueOnce(new Error("smtp down"));
 
-    const failed = await post(app, "/auth/register", { email: "smtp@sust.edu" });
+    const failed = await registerListed("smtp@sust.edu");
     expect(failed.status).toBe(502);
     expect(failed.body.error.code).toBe("EMAIL_DELIVERY_FAILED");
     expect(await db("otp_challenges")).toHaveLength(0); // no cooldown left behind
 
-    const retry = await post(app, "/auth/register", { email: "smtp@sust.edu" });
+    const retry = await registerListed("smtp@sust.edu");
     expect(retry.status).toBe(202);
-  });
-
-  it("with echo on (development), a mail failure is tolerated because the code is returned", async () => {
-    sendMail.mockRejectedValueOnce(new Error("smtp down"));
-    const res = await post(app, "/auth/register", { email: "devmail@sust.edu" });
-    expect(res.status).toBe(202);
-    expect(res.body.devCode).toMatch(/^\d{6}$/);
   });
 
   it("is rate limited per IP (10 an hour)", async () => {
     for (let i = 0; i < 10; i += 1) {
-      expect((await post(app, "/auth/register", { email: `rl${i}@sust.edu` })).status).toBe(202);
+      expect((await registerListed(`rl${i}@sust.edu`)).status).toBe(202);
     }
-    const res = await post(app, "/auth/register", { email: "rl10@sust.edu" });
+    const res = await registerListed("rl10@sust.edu");
     expect(res.status).toBe(429);
     expect(res.body.error.code).toBe("RATE_LIMITED");
   });
@@ -310,8 +354,8 @@ describe("POST /auth/otp/verify", () => {
   const app = buildApp();
 
   async function registered(email = "verify@sust.edu") {
-    const res = await post(app, "/auth/register", { email });
-    return { email, code: res.body.devCode as string };
+    await registerListed(email);
+    return { email, code: lastCode() };
   }
 
   it("verifies the account and returns an onboarding token plus the public user", async () => {
@@ -447,14 +491,30 @@ describe("POST /auth/otp/verify", () => {
     expect((await db("users").where({ email }).first()).is_verified).toBe(0);
   });
 
+  it("a person removed from the directory after registering cannot finish", async () => {
+    const { email, code } = await registered("removed@sust.edu");
+    await db("directory_people").where({ email }).update({ is_active: 0 });
+    const res = await post(app, "/auth/otp/verify", { email, code });
+    expect(res.status).toBe(422);
+    expect(res.body.error.code).toBe("EMAIL_NOT_IN_DIRECTORY");
+    expect((await db("users").where({ email }).first()).is_verified).toBe(0);
+
+    // The same goes for asking for a new code.
+    await db("otp_challenges").update({ last_sent_at: new Date(Date.now() - 120_000) });
+    const resend = await post(app, "/auth/otp/resend", { email });
+    expect(resend.status).toBe(422);
+    expect(resend.body.error.code).toBe("EMAIL_NOT_IN_DIRECTORY");
+  });
+
   it("a code for an address with no account is rejected and cleaned up", async () => {
     // Left over from an account that was deleted after the code was issued.
-    const issued = await post(app, "/auth/register", { email: "gone@sust.edu" });
+    await registerListed("gone@sust.edu");
+    const code = lastCode();
     await db("users").where({ email: "gone@sust.edu" }).delete();
 
     const res = await post(app, "/auth/otp/verify", {
       email: "gone@sust.edu",
-      code: issued.body.devCode,
+      code,
     });
     expect(res.status).toBe(422);
     expect(res.body.error.code).toBe("OTP_NOT_FOUND");
@@ -478,30 +538,32 @@ describe("POST /auth/otp/resend", () => {
   const app = buildApp();
 
   it("replaces the code after the cooldown; the old code stops working", async () => {
-    const first = await post(app, "/auth/register", { email: "resend@sust.edu" });
+    await registerListed("resend@sust.edu");
+    const firstCode = lastCode();
     await db("otp_challenges").update({ last_sent_at: new Date(Date.now() - 120_000) });
 
     const res = await post(app, "/auth/otp/resend", { email: "resend@sust.edu" });
     expect(res.status).toBe(202);
-    expect(res.body).toMatchObject({ email: "resend@sust.edu", devCode: expect.any(String) });
+    expect(res.body).toMatchObject({ email: "resend@sust.edu" });
     expect(sent).toHaveLength(2);
+    const freshCode = lastCode();
 
-    if (res.body.devCode !== first.body.devCode) {
+    if (freshCode !== firstCode) {
       const old = await post(app, "/auth/otp/verify", {
         email: "resend@sust.edu",
-        code: first.body.devCode,
+        code: firstCode,
       });
       expect(old.body.error.code).toBe("OTP_INVALID");
     }
     const fresh = await post(app, "/auth/otp/verify", {
       email: "resend@sust.edu",
-      code: res.body.devCode,
+      code: freshCode,
     });
     expect(fresh.status).toBe(200);
   });
 
   it("inside the cooldown returns 429 RATE_LIMITED with retryAfterSeconds", async () => {
-    await post(app, "/auth/register", { email: "cool@sust.edu" });
+    await registerListed("cool@sust.edu");
     const res = await post(app, "/auth/otp/resend", { email: "cool@sust.edu" });
 
     expect(res.status).toBe(429);
@@ -515,7 +577,6 @@ describe("POST /auth/otp/resend", () => {
     const res = await post(app, "/auth/otp/resend", { email: "nobody@sust.edu" });
     expect(res.status).toBe(202);
     expect(res.body).toMatchObject({ email: "nobody@sust.edu" });
-    expect(res.body).not.toHaveProperty("devCode");
     expect(sent).toHaveLength(0);
     expect(await db("otp_challenges")).toHaveLength(0);
     expect(await db("users")).toHaveLength(0);
@@ -525,7 +586,6 @@ describe("POST /auth/otp/resend", () => {
     await createLoginUser({ email: "active@sust.edu" });
     const res = await post(app, "/auth/otp/resend", { email: "active@sust.edu" });
     expect(res.status).toBe(202);
-    expect(res.body).not.toHaveProperty("devCode");
     expect(sent).toHaveLength(0);
     expect(await db("otp_challenges")).toHaveLength(0);
   });
@@ -608,21 +668,25 @@ describe("POST /auth/login", () => {
     expect(refreshCookie(wrong)).toBeUndefined();
   });
 
-  it("locks the account for 15 minutes after 5 consecutive wrong passwords", async () => {
+  it("locks the account after the allowed number of consecutive wrong passwords", async () => {
     const user = await createLoginUser({ email: "lock@sust.edu" });
+    const lockMs = LOGIN_LOCKOUT_MINUTES * 60_000;
 
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < LOGIN_MAX_FAILED_ATTEMPTS; i += 1) {
       const res = await post(app, "/auth/login", {
         email: "lock@sust.edu",
         password: "wrong-pass-1",
       });
       expect(res.status).toBe(401);
     }
+    // The per-IP login limiter allows as many attempts as the lockout, so clear it: the account
+    // lock, not the limiter, has to be what refuses the next attempt.
+    resetRateLimitStores();
 
     const row = await db("users").where({ id: user.id }).first();
     const lockedFor = new Date(`${row.locked_until.replace(" ", "T")}Z`).getTime() - Date.now();
-    expect(lockedFor).toBeGreaterThan(14 * 60_000);
-    expect(lockedFor).toBeLessThanOrEqual(15 * 60_000 + 1000);
+    expect(lockedFor).toBeGreaterThan(lockMs - 10_000);
+    expect(lockedFor).toBeLessThanOrEqual(lockMs + 1000);
     expect(row.failed_login_count).toBe(0);
 
     // Even the right password is refused while locked, and no session is created.
@@ -632,16 +696,18 @@ describe("POST /auth/login", () => {
       code: "RATE_LIMITED",
       details: { retryAfterSeconds: expect.any(Number) },
     });
-    expect(locked.body.error.details.retryAfterSeconds).toBeGreaterThan(14 * 60);
+    expect(locked.body.error.details.retryAfterSeconds).toBeGreaterThan(lockMs / 1000 - 10);
+    expect(locked.body.error.details.retryAfterSeconds).toBeLessThanOrEqual(lockMs / 1000);
     expect(refreshCookie(locked)).toBeUndefined();
     expect(await db("refresh_tokens")).toHaveLength(0);
   });
 
-  it("works again once the lock has expired, and a new lock needs five new failures", async () => {
+  it("works again once the lock has expired, and a new lock needs a full set of new failures", async () => {
     await createLoginUser({ email: "expire@sust.edu" });
-    for (let i = 0; i < 5; i += 1) {
+    for (let i = 0; i < LOGIN_MAX_FAILED_ATTEMPTS; i += 1) {
       await post(app, "/auth/login", { email: "expire@sust.edu", password: "wrong-pass-1" });
     }
+    resetRateLimitStores(); // see the lock test above
     await db("users").update({ locked_until: new Date(Date.now() - 1000) });
 
     // One wrong guess after the lock does not re-lock immediately.
@@ -659,9 +725,11 @@ describe("POST /auth/login", () => {
     const attempt = (password: string) =>
       post(app, "/auth/login", { email: "consec@sust.edu", password });
 
-    for (let i = 0; i < 4; i += 1) expect((await attempt("wrong-pass-1")).status).toBe(401);
+    const almost = LOGIN_MAX_FAILED_ATTEMPTS - 1; // one failure short of a lock, twice in a row
+    for (let i = 0; i < almost; i += 1) expect((await attempt("wrong-pass-1")).status).toBe(401);
     expect((await attempt(PASSWORD)).status).toBe(200);
-    for (let i = 0; i < 4; i += 1) expect((await attempt("wrong-pass-1")).status).toBe(401);
+    resetRateLimitStores(); // the login limiter counts every attempt, not only the failed ones
+    for (let i = 0; i < almost; i += 1) expect((await attempt("wrong-pass-1")).status).toBe(401);
 
     expect((await attempt(PASSWORD)).status).toBe(200); // never locked
   });
@@ -689,8 +757,13 @@ describe("POST /auth/login", () => {
         email: "unverified@sust.edu",
         otpExpiresAt: expect.any(String),
         resendAvailableAt: expect.any(String),
-        devCode: expect.stringMatching(/^\d{6}$/),
       });
+      expect(Object.keys(res.body).sort()).toEqual([
+        "email",
+        "nextStep",
+        "otpExpiresAt",
+        "resendAvailableAt",
+      ]);
       // The plan handed an onboarding token out here; that would let anyone take over the account.
       expect(res.body).not.toHaveProperty("onboardingToken");
       expect(res.body).not.toHaveProperty("accessToken");
@@ -699,7 +772,7 @@ describe("POST /auth/login", () => {
       expect(refreshCookie(res)).toBeUndefined();
 
       expect(sent).toHaveLength(1);
-      expect(lastCode()).toBe(res.body.devCode);
+      expect(lastCode()).toMatch(/^\d{6}$/);
       expect((await db("otp_challenges").first()).purpose).toBe("registration");
     });
 
@@ -720,13 +793,13 @@ describe("POST /auth/login", () => {
 
     it("the owner finishes through /otp/verify, which is what issues the onboarding token", async () => {
       await createUser({ email: "resume@sust.edu", is_verified: 1 });
-      const login = await post(app, "/auth/login", {
+      await post(app, "/auth/login", {
         email: "resume@sust.edu",
         password: "anything-1",
       });
       const verified = await post(app, "/auth/otp/verify", {
         email: "resume@sust.edu",
-        code: login.body.devCode,
+        code: lastCode(),
       });
 
       expect(verified.status).toBe(200);
@@ -745,18 +818,6 @@ describe("POST /auth/login", () => {
       });
       expect(again.status).toBe(429);
       expect(again.body.error.details.retryAfterSeconds).toBeGreaterThan(0);
-      expect(sent).toHaveLength(1);
-    });
-
-    it("with echo off the code travels by email only", async () => {
-      env.OTP_DEV_ECHO = false;
-      await createUser({ email: "echooff@sust.edu" });
-      const res = await post(app, "/auth/login", {
-        email: "echooff@sust.edu",
-        password: "x-pass-1",
-      });
-      expect(res.status).toBe(200);
-      expect(res.body).not.toHaveProperty("devCode");
       expect(sent).toHaveLength(1);
     });
   });
@@ -1076,10 +1137,10 @@ describe("register -> verify -> login journey", () => {
   const app = buildApp();
 
   it("an applicant registers and verifies; they cannot log in until a password exists (Step 6)", async () => {
-    const reg = await post(app, "/auth/register", { email: "journey@student.sust.edu" });
+    await registerListed("journey@student.sust.edu");
     const verified = await post(app, "/auth/otp/verify", {
       email: "journey@student.sust.edu",
-      code: reg.body.devCode,
+      code: lastCode(),
     });
     expect(verified.status).toBe(200);
 

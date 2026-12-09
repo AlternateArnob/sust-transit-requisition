@@ -18,7 +18,7 @@ test("department head journey", async ({ page }) => {
   const superAdmin = await login(api, STAFF.superAdmin, STAFF_PASSWORD);
 
   const head = await createTeacher(api, "head");
-  await makeDepartmentHead(api, superAdmin, head.id);
+  await makeDepartmentHead(api, superAdmin, head);
   const teacher = await createTeacher(api, "teacher");
 
   // Two official requisitions from the head's department wait for a recommendation.

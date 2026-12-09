@@ -6,8 +6,11 @@ import { errorMessage } from "@/shared/api/client";
 import type { ApiUser } from "@/shared/api/types";
 import Modal from "@/shared/ui/Modal";
 import CreateAccountForm from "@/features/users/components/CreateAccountForm";
+import DeactivateAccountModal from "@/features/users/components/DeactivateAccountModal";
+import DeleteAccountModal from "@/features/users/components/DeleteAccountModal";
 import EditAccountForm from "@/features/users/components/EditAccountForm";
 import UsersTable from "@/features/users/components/UsersTable";
+import { deleteNotice } from "@/features/users/utils/accountActions";
 import { buttonClass } from "@/shared/ui/buttonStyles";
 import PageTitle from "@/shared/ui/PageTitle";
 import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
@@ -16,14 +19,15 @@ const PAGE_SIZE = 20;
 
 /**
  * Account management console (Super Admin): lists every registered account from `/users`.
- * Which changes are allowed (own role, last active Super Admin, delete) is decided by the server;
- * its message is shown as it is. "Add Account" appoints Transport Office / Super Admin accounts only.
+ * Which changes are allowed (own account, last active Super Admin) is decided by the server; its
+ * message is shown as it is. Deactivating shows first what it ends, and a delete needs the
+ * account's email typed. "Add Account" appoints Transport Office / Super Admin accounts only.
  */
 export default function UsersPage() {
   const { currentUser } = useAuth();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const { users, meta, isLoading, error, create, update, remove } = useUsers({
+  const { users, meta, isLoading, error, create, update, activate, deactivate, remove } = useUsers({
     page,
     pageSize: PAGE_SIZE,
     sort: "createdAt:asc",
@@ -32,21 +36,23 @@ export default function UsersPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<ApiUser | null>(null);
+  const [deactivating, setDeactivating] = useState<ApiUser | null>(null);
+  const [deleting, setDeleting] = useState<ApiUser | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const totalPages = meta ? Math.max(1, Math.ceil(meta.total / meta.pageSize)) : 1;
 
-  // Only a hint for showing the button; the server refuses anything else.
-  const canDelete = (user: ApiUser) => user.role === "SuperAdmin" && user.id !== currentUser?.id;
+  const nameOf = (user: ApiUser) => user.fullName ?? user.email;
 
-  async function handleDelete(user: ApiUser) {
-    const confirmed = window.confirm(
-      `Delete ${user.fullName ?? user.email}'s account? This cannot be undone.`,
-    );
-    if (!confirmed) return;
+  async function handleActivate(user: ApiUser) {
     setActionError(null);
+    setNotice(null);
     try {
-      await remove(user.id);
+      await activate(user.id);
+      setNotice(
+        `${nameOf(user)}'s account is active again. An account that registered itself confirms its email with a code at the next sign-in.`,
+      );
     } catch (caught) {
       setActionError(errorMessage(caught));
     }
@@ -57,7 +63,7 @@ export default function UsersPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <PageTitle
           title="Registered Accounts"
-          subtitle="Every registered account — edit name, email, mobile, role, or active status. Delete is only available for other Super Admin accounts."
+          subtitle="Every registered account — edit name, email, mobile or role, switch it on or off, or delete it. A Department Head is made on the Authorities page, not here."
         />
 
         <button
@@ -82,6 +88,11 @@ export default function UsersPage() {
 
       {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
       {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+      {notice ? (
+        <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
+          {notice}
+        </p>
+      ) : null}
 
       {isLoading ? (
         <p className="text-sm text-text-muted">Loading accounts…</p>
@@ -89,9 +100,10 @@ export default function UsersPage() {
         <UsersTable
           users={users}
           currentUserId={currentUser?.id}
-          canDelete={canDelete}
           onEdit={setEditing}
-          onDelete={handleDelete}
+          onActivate={handleActivate}
+          onDeactivate={setDeactivating}
+          onDelete={setDeleting}
         />
       )}
 
@@ -127,11 +139,36 @@ export default function UsersPage() {
             user={editing}
             onSubmit={async (patch) => {
               await update(editing.id, patch);
+              setNotice(null);
               setEditing(null);
             }}
             onCancel={() => setEditing(null)}
           />
         </Modal>
+      )}
+
+      {deactivating && (
+        <DeactivateAccountModal
+          user={deactivating}
+          onConfirm={async () => {
+            await deactivate(deactivating.id);
+            setNotice(`${nameOf(deactivating)}'s account was deactivated.`);
+            setDeactivating(null);
+          }}
+          onClose={() => setDeactivating(null)}
+        />
+      )}
+
+      {deleting && (
+        <DeleteAccountModal
+          user={deleting}
+          onConfirm={async (typedEmail) => {
+            const result = await remove(deleting.id, typedEmail);
+            setNotice(deleteNotice(result.outcome, nameOf(deleting)));
+            setDeleting(null);
+          }}
+          onClose={() => setDeleting(null)}
+        />
       )}
 
       {showCreate && (

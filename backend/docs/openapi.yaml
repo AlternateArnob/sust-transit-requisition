@@ -107,7 +107,7 @@ paths:
     post:
       tags:
         - Auth
-      summary: Register an applicant and email a one-time code
+      summary: "Register an applicant and email a one-time code. Only for people in the university directory: an unlisted or inactive email is 422 EMAIL_NOT_IN_DIRECTORY"
       operationId: postAuthRegister
       requestBody:
         required: true
@@ -153,7 +153,7 @@ paths:
     post:
       tags:
         - Auth
-      summary: Verify the emailed code; returns an onboarding token
+      summary: Verify the emailed code; returns an onboarding token (422 EMAIL_NOT_IN_DIRECTORY if the person has left the directory since)
       operationId: postAuthOtpVerify
       requestBody:
         required: true
@@ -197,7 +197,7 @@ paths:
     post:
       tags:
         - Auth
-      summary: Send a new code (respects the resend cooldown)
+      summary: Send a new code (respects the resend cooldown; 422 EMAIL_NOT_IN_DIRECTORY if the person has left the directory)
       operationId: postAuthOtpResend
       requestBody:
         required: true
@@ -237,7 +237,7 @@ paths:
     post:
       tags:
         - Auth
-      summary: Log in; sets the refresh cookie
+      summary: Log in; sets the refresh cookie. An unverified account or one that owes an email code gets a code; an account whose password a Super Admin typed gets an onboarding token and must choose its own password first
       operationId: postAuthLogin
       requestBody:
         required: true
@@ -268,6 +268,7 @@ paths:
                 oneOf:
                   - $ref: "#/components/schemas/LoginSession"
                   - $ref: "#/components/schemas/LoginOtpRequired"
+                  - $ref: "#/components/schemas/LoginPasswordChange"
         "401":
           description: Missing or expired access token (UNAUTHENTICATED)
           content:
@@ -380,6 +381,1389 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DirectoryList"
+  /directory/units:
+    get:
+      tags:
+        - Directory
+      summary: List departments and offices with their short codes (Super Admin)
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryUnits
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - Department
+              - Office
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryUnitList"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Directory
+      summary: Add a department or an office
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryUnits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind:
+                  type: string
+                  enum:
+                    - Department
+                    - Office
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                shortCode:
+                  anyOf:
+                    - type: string
+                      pattern: ^[A-Za-z0-9]{2,20}$
+                    - type: string
+                      const: ""
+                    - type: "null"
+                school:
+                  anyOf:
+                    - type: string
+                      maxLength: 200
+                    - type: "null"
+              required:
+                - kind
+                - name
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryUnit"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/units/{id}:
+    patch:
+      tags:
+        - Directory
+      summary: Edit a unit or switch it off or on. A new name is written to every account, head and requisition that uses the old one, in the same transaction (DIRECTORY_ITEM_IN_USE lists the active people and authorities that still use a unit you switch off)
+      description: "Roles: SuperAdmin."
+      operationId: patchDirectoryUnitsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                shortCode:
+                  anyOf:
+                    - type: string
+                      pattern: ^[A-Za-z0-9]{2,20}$
+                    - type: string
+                      const: ""
+                    - type: "null"
+                school:
+                  anyOf:
+                    - type: string
+                      maxLength: 200
+                    - type: "null"
+                isActive:
+                  type: boolean
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryUnit"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    delete:
+      tags:
+        - Directory
+      summary: Delete a department or office that nothing refers to. 409 DIRECTORY_ITEM_IN_USE lists the people (up to 50), authorities, requisitions and accounts that block it
+      description: "Roles: SuperAdmin."
+      operationId: deleteDirectoryUnitsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No content
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/designations/{id}:
+    delete:
+      tags:
+        - Directory
+      summary: Delete a designation that no person has. 409 DIRECTORY_ITEM_IN_USE lists the people (up to 50)
+      description: "Roles: SuperAdmin."
+      operationId: deleteDirectoryDesignationsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: No content
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - Directory
+      summary: Rename a designation or switch it off or on (refused while active people hold it)
+      description: "Roles: SuperAdmin."
+      operationId: patchDirectoryDesignationsId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                isActive:
+                  type: boolean
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Designation"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/designations:
+    get:
+      tags:
+        - Directory
+      summary: List designations (Super Admin)
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryDesignations
+      parameters:
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignationList"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Directory
+      summary: Add a designation
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryDesignations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+              required:
+                - name
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Designation"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people:
+    get:
+      tags:
+        - Directory
+      summary: Search the university directory
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryPeople
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: profile
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - Teacher
+              - Student
+              - Officer
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: page
+          in: query
+          required: false
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            default: 20
+            type: integer
+            minimum: 1
+            maximum: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPersonPage"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Directory
+      summary: "Add a person (the email must use the profile's exact domain: student.sust.edu for a Student, sust.edu for a Teacher or Officer)"
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryPeople
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                fullName:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                profile:
+                  type: string
+                  enum:
+                    - Teacher
+                    - Student
+                    - Officer
+                departmentId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                officeId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                designationId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                registrationNumber:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                mobile:
+                  type: string
+                  pattern: ^[0-9+()\- ]{5,30}$
+              required:
+                - email
+                - fullName
+                - profile
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPerson"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/template.csv:
+    get:
+      tags:
+        - Directory
+      summary: The CSV template for the directory import (header and two fictional rows)
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryTemplate.csv
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The template
+          content:
+            text/csv:
+              schema:
+                type: string
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/import/preview:
+    post:
+      tags:
+        - Directory
+      summary: Check a directory CSV (multipart `file`, UTF-8, at most 1 MB and 2,000 rows) and store the preview for 30 minutes. Nothing is written yet
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryImportPreview
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryImportPreview"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "413":
+          description: Upload too large (PAYLOAD_TOO_LARGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "415":
+          description: Not a CSV upload (UNSUPPORTED_MEDIA_TYPE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "429":
+          description: Rate limited (RATE_LIMITED); details.retryAfterSeconds
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/import/{batchId}/confirm:
+    post:
+      tags:
+        - Directory
+      summary: Apply the valid rows of a preview in one transaction (the rows are checked again first). A second call returns the stored result
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryImportBatchIdConfirm
+      parameters:
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryImportResult"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "410":
+          description: The preview has expired (IMPORT_EXPIRED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people/{id}:
+    get:
+      tags:
+        - Directory
+      summary: One person of the directory
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryPeopleId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPerson"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      tags:
+        - Directory
+      summary: Edit a person's identity (not the email)
+      description: "Roles: SuperAdmin."
+      operationId: patchDirectoryPeopleId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                profile:
+                  type: string
+                  enum:
+                    - Teacher
+                    - Student
+                    - Officer
+                departmentId:
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                officeId:
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                designationId:
+                  anyOf:
+                    - type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    - type: "null"
+                registrationNumber:
+                  anyOf:
+                    - type: string
+                      minLength: 1
+                      maxLength: 50
+                    - type: "null"
+                mobile:
+                  anyOf:
+                    - type: string
+                      pattern: ^[0-9+()\- ]{5,30}$
+                    - type: string
+                      const: ""
+                    - type: "null"
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPerson"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people/{id}/account:
+    post:
+      tags:
+        - Directory
+      summary: "Create the person's account with a first password the Super Admin types: verified, linked to the person, no email code. The person must choose their own password at first login. Refused for an inactive person or one who already has an account"
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryPeopleIdAccount
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 1
+                  maxLength: 128
+              required:
+                - password
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people/{id}/deactivate:
+    post:
+      tags:
+        - Directory
+      summary: "Deactivate a person. Without `confirm` it only lists the authorities that would end and the requisitions waiting for them. With `confirm: true` the authorities end, the person goes inactive and the linked account is switched off and every session ends at once"
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryPeopleIdDeactivate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPersonAccess"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people/{id}/reactivate:
+    post:
+      tags:
+        - Directory
+      summary: Reactivate a person. A linked account must prove its mailbox with an email code at its next login; password and signature are kept; authorities are not restored
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryPeopleIdReactivate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryPerson"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/people/{id}/reset-account:
+    post:
+      tags:
+        - Directory
+      summary: "The mailbox passes to a new holder: new name (and designation, registration number, mobile) on the record; a linked account loses password, signature and mobile and every session, and starts again from an email code. Authorities stay"
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryPeopleIdResetAccount
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                fullName:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                designationId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                registrationNumber:
+                  type: string
+                  minLength: 1
+                  maxLength: 50
+                mobile:
+                  type: string
+                  pattern: ^[0-9+()\- ]{5,30}$
+              required:
+                - fullName
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryAccountReset"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/authorities:
+    get:
+      tags:
+        - Directory
+      summary: Approval authorities with their history (who assigned and who ended them), newest first, filterable by person, unit and active state
+      description: "Roles: SuperAdmin."
+      operationId: getDirectoryAuthorities
+      parameters:
+        - name: personId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+        - name: unitId
+          in: query
+          required: false
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+        - name: isActive
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: page
+          in: query
+          required: false
+          schema:
+            default: 1
+            type: integer
+            minimum: 1
+            maximum: 9007199254740991
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            default: 20
+            type: integer
+            minimum: 1
+            maximum: 100
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryAuthorityPage"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    post:
+      tags:
+        - Directory
+      summary: "Give a person approval authority on a department (Department Head) or an office (Office Head); the type follows the unit and the linked account becomes a Department Head. Refused for yourself (403), for an inactive person or unit and for an authority already held (409). A unit that is not the person's own needs `confirmScope: true`, otherwise 409 `SCOPE_CONFIRMATION_REQUIRED`"
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryAuthorities
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                personId:
+                  type: string
+                  format: uuid
+                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                unitId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                confirmScope:
+                  type: boolean
+              required:
+                - personId
+                - unitId
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryAuthority"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /directory/authorities/{id}/revoke:
+    post:
+      tags:
+        - Directory
+      summary: End an approval authority (the row stays as history). When it was the person's last one, the linked account goes back to Applicant
+      description: "Roles: SuperAdmin."
+      operationId: postDirectoryAuthoritiesIdRevoke
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DirectoryAuthority"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
   /me:
     get:
       tags:
@@ -424,7 +1808,6 @@ paths:
                     - Officer
                 fullName:
                   type: string
-                  minLength: 1
                   maxLength: 150
                 mobile:
                   type: string
@@ -445,7 +1828,6 @@ paths:
                   type: string
                   maxLength: 128
               required:
-                - fullName
                 - mobile
               additionalProperties: false
       security:
@@ -766,7 +2148,7 @@ paths:
     patch:
       tags:
         - Users
-      summary: Update an account (role, active flag, head scope, ...)
+      summary: "Update an account (name, mobile, role, active flag). Department Head is not a role to set here: it follows the approval authorities"
       description: "Roles: SuperAdmin."
       operationId: patchUsersId
       parameters:
@@ -802,22 +2184,11 @@ paths:
                   type: string
                   enum:
                     - Applicant
-                    - DepartmentHead
                     - TransportInCharge
                     - TransportAdministrator
                     - SuperAdmin
                 isActive:
                   type: boolean
-                headOfDepartment:
-                  anyOf:
-                    - type: string
-                      maxLength: 200
-                    - type: "null"
-                headOfOffice:
-                  anyOf:
-                    - type: string
-                      maxLength: 200
-                    - type: "null"
               additionalProperties: false
       security:
         - bearerAuth: []
@@ -861,9 +2232,139 @@ paths:
     delete:
       tags:
         - Users
-      summary: Delete another Super Admin account
+      summary: 'Delete any account permanently; the account''s email is typed as confirmation. No history: removed completely. With history: erased and kept as "Deleted user". The directory person is never deleted. Not yourself, not the last active Super Admin'
       description: "Roles: SuperAdmin."
       operationId: deleteUsersId
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+              required:
+                - email
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserDeleteResult"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /users/{id}/deactivate:
+    post:
+      tags:
+        - Users
+      summary: "Deactivate any account. Without `confirm` it only lists the authorities that would end and the requisitions waiting for them. With `confirm: true` the authorities end, the account goes inactive and every session ends at once. Not yourself, not the last active Super Admin"
+      description: "Roles: SuperAdmin."
+      operationId: postUsersIdDeactivate
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                confirm:
+                  type: boolean
+              additionalProperties: false
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserAccessReport"
+        "401":
+          description: Missing or expired access token (UNAUTHENTICATED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: The role may not do this, or the account is deactivated (FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found, or not visible to the caller (NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The current state does not allow this (INVALID_STATE, CONFLICT, ...)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Validation failed (VALIDATION_ERROR); details lists each field
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /users/{id}/activate:
+    post:
+      tags:
+        - Users
+      summary: Activate any account. A self-registered account needs a new email code at its next login; an account a Super Admin created is activated directly. Refused while its directory person is inactive
+      description: "Roles: SuperAdmin."
+      operationId: postUsersIdActivate
       parameters:
         - name: id
           in: path
@@ -874,8 +2375,12 @@ paths:
       security:
         - bearerAuth: []
       responses:
-        "204":
-          description: No content
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PublicUser"
         "401":
           description: Missing or expired access token (UNAUTHENTICATED)
           content:
@@ -3932,8 +5437,8 @@ paths:
     post:
       tags:
         - Mileage
-      summary: Mark an approved trip completed
-      description: "Roles: TransportInCharge, TransportAdministrator."
+      summary: Mark an approved trip completed (Transport In-Charge only)
+      description: "Roles: TransportInCharge."
       operationId: postTripsTripIdComplete
       parameters:
         - name: tripId
@@ -4052,7 +5557,7 @@ paths:
     get:
       tags:
         - Mileage
-      summary: Completed trips still without mileage
+      summary: "Trips still without mileage: Completed ones, and Approved ones whose scheduled end (Dhaka time) has passed (`tripStatus`). Saving mileage for an Approved one completes it"
       description: "Roles: TransportInCharge, TransportAdministrator."
       operationId: getMileageAwaiting
       parameters:
@@ -4552,9 +6057,11 @@ components:
           properties:
             otpChallenges: *a2
             refreshTokens: *a2
+            importBatches: *a2
           required:
             - otpChallenges
             - refreshTokens
+            - importBatches
         files:
           type: object
           properties:
@@ -4596,6 +6103,9 @@ components:
         designation: *a1
         headOfDepartment: *a1
         headOfOffice: *a1
+        identityFromDirectory:
+          type: boolean
+          description: Present (true) when name, type, department, office, designation and registration number come from the university records and are read-only.
         hasSignature: &a3
           type: boolean
         signatureUrl: *a1
@@ -4635,7 +6145,6 @@ components:
         email: *a1
         otpExpiresAt: *a4
         resendAvailableAt: *a4
-        devCode: *a1
       required:
         - email
         - otpExpiresAt
@@ -4649,6 +6158,18 @@ components:
               const: otp
           required:
             - nextStep
+    LoginPasswordChange:
+      type: object
+      properties:
+        nextStep:
+          const: profile-setup
+        onboardingToken: *a1
+        user:
+          $ref: "#/components/schemas/PublicUser"
+      required:
+        - nextStep
+        - onboardingToken
+        - user
     OnboardingSession:
       type: object
       properties:
@@ -4666,6 +6187,463 @@ components:
           items: *a1
       required:
         - data
+    DirectoryUnit:
+      type: object
+      properties:
+        id: *a2
+        kind:
+          type: string
+          enum:
+            - Department
+            - Office
+        name: *a1
+        shortCode: *a1
+        school: *a1
+        isActive: *a3
+      required:
+        - id
+        - kind
+        - name
+        - isActive
+    DirectoryUnitList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryUnit"
+      required:
+        - data
+    Designation:
+      type: object
+      properties:
+        id: *a2
+        name: *a1
+        isActive: *a3
+      required:
+        - id
+        - name
+        - isActive
+    DesignationList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/Designation"
+      required:
+        - data
+    DirectoryPerson:
+      type: object
+      properties:
+        id: *a5
+        email: *a1
+        fullName: *a1
+        profile:
+          type: string
+          enum:
+            - Teacher
+            - Student
+            - Officer
+          description: "`Officer` is shown to people as Staff/Officer."
+        department:
+          type: object
+          properties:
+            id: *a2
+            name: *a1
+          required:
+            - id
+            - name
+        office:
+          type: object
+          properties:
+            id: *a2
+            name: *a1
+          required:
+            - id
+            - name
+        designation:
+          type: object
+          properties:
+            id: *a2
+            name: *a1
+          required:
+            - id
+            - name
+        registrationNumber: *a1
+        mobile: *a1
+        isActive: *a3
+        hasAccount:
+          type: boolean
+          description: True once the person has registered.
+      required:
+        - id
+        - email
+        - fullName
+        - profile
+        - isActive
+        - hasAccount
+    DirectoryPersonPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryPerson"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      required:
+        - data
+        - meta
+    DirectoryAuthority:
+      type: object
+      properties:
+        id: *a5
+        type:
+          type: string
+          enum:
+            - DepartmentHead
+            - OfficeHead
+        person:
+          type: object
+          properties:
+            id: *a5
+            fullName: *a1
+            email: *a1
+          required:
+            - id
+            - fullName
+            - email
+        unit:
+          type: object
+          properties:
+            id: *a2
+            name: *a1
+            kind:
+              type: string
+              enum:
+                - Department
+                - Office
+          required:
+            - id
+            - name
+            - kind
+        isActive: *a3
+        createdAt: *a1
+        createdBy:
+          type: string
+          description: Email of the Super Admin who assigned it.
+        revokedAt: *a1
+        revokedBy:
+          type: string
+          description: Email of the Super Admin who ended it.
+      required:
+        - id
+        - type
+        - person
+        - unit
+        - isActive
+        - createdAt
+    DirectoryAuthorityPage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/DirectoryAuthority"
+        meta:
+          $ref: "#/components/schemas/PageMeta"
+      required:
+        - data
+        - meta
+    DirectoryPersonAccess:
+      type: object
+      properties:
+        deactivated:
+          type: boolean
+          description: False when the call (without `confirm`) only reported what would happen.
+        person:
+          $ref: "#/components/schemas/DirectoryPerson"
+        hasAccount: *a3
+        authorities:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *a5
+              type:
+                type: string
+                enum:
+                  - DepartmentHead
+                  - OfficeHead
+              unit:
+                type: object
+                properties:
+                  id: *a2
+                  name: *a1
+                required:
+                  - id
+                  - name
+            required:
+              - id
+              - type
+              - unit
+        waitingRequisitions:
+          type: object
+          properties:
+            total: *a2
+            sample:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: *a1
+                  department: *a1
+                required:
+                  - id
+          required:
+            - total
+            - sample
+      required:
+        - deactivated
+        - person
+        - hasAccount
+        - authorities
+        - waitingRequisitions
+    UserAccessReport:
+      type: object
+      properties:
+        deactivated:
+          type: boolean
+          description: False when the call (without `confirm`) only reported what would happen.
+        user:
+          $ref: "#/components/schemas/PublicUser"
+        authorities:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *a5
+              type:
+                type: string
+                enum:
+                  - DepartmentHead
+                  - OfficeHead
+              unit:
+                type: object
+                properties:
+                  id: *a2
+                  name: *a1
+                required:
+                  - id
+                  - name
+            required:
+              - id
+              - type
+              - unit
+        waitingRequisitions:
+          type: object
+          properties:
+            total: *a2
+            sample:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: *a1
+                  department: *a1
+                required:
+                  - id
+          required:
+            - total
+            - sample
+      required:
+        - deactivated
+        - user
+        - authorities
+        - waitingRequisitions
+    UserDeleteResult:
+      type: object
+      properties:
+        outcome:
+          type: string
+          enum:
+            - deleted
+            - erased
+      required:
+        - outcome
+    DirectoryAccountReset:
+      type: object
+      properties:
+        person:
+          $ref: "#/components/schemas/DirectoryPerson"
+        accountReset: *a3
+      required:
+        - person
+        - accountReset
+    DirectoryImportIssue:
+      type: object
+      properties:
+        code: *a1
+        message: *a1
+      required:
+        - code
+        - message
+    DirectoryImportRow:
+      type: object
+      properties:
+        line:
+          type: integer
+          description: Line of the file; the header is line 1.
+        email: *a1
+        fullName: *a1
+        status:
+          type: string
+          enum:
+            - add
+            - update
+            - unchanged
+            - rejected
+        person:
+          type: object
+          description: The record as it will be (add, unchanged).
+          properties:
+            fullName: *a1
+            profile:
+              type: string
+              enum:
+                - Teacher
+                - Student
+                - Officer
+            department: *a1
+            office: *a1
+            designation: *a1
+            registrationNumber: *a1
+            mobile: *a1
+        changes:
+          type: array
+          description: Old and new value of each changed field (update).
+          items:
+            type: object
+            properties:
+              field: *a1
+              from: *a1
+              to: *a1
+            required:
+              - field
+        warnings:
+          type: array
+          items: *a1
+        error:
+          $ref: "#/components/schemas/DirectoryImportIssue"
+      required:
+        - line
+        - email
+        - fullName
+        - status
+    DirectoryImportPreview:
+      type: object
+      properties:
+        batchId: *a5
+        expiresAt: *a4
+        counts:
+          type: object
+          properties:
+            total: *a2
+            add: *a2
+            update: *a2
+            unchanged: *a2
+            rejected: *a2
+          required:
+            - total
+            - add
+            - update
+            - unchanged
+            - rejected
+        add:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/DirectoryImportRow"
+          required:
+            - data
+        update:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/DirectoryImportRow"
+          required:
+            - data
+        unchanged:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/DirectoryImportRow"
+          required:
+            - data
+        rejected:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: "#/components/schemas/DirectoryImportRow"
+          required:
+            - data
+      required:
+        - batchId
+        - expiresAt
+        - counts
+        - add
+        - update
+        - unchanged
+        - rejected
+    DirectoryImportResult:
+      type: object
+      properties:
+        batchId: *a5
+        appliedAt: *a4
+        counts:
+          type: object
+          properties:
+            added: *a2
+            updated: *a2
+            unchanged: *a2
+            rejected: *a2
+          required:
+            - added
+            - updated
+            - unchanged
+            - rejected
+        rejected:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                properties:
+                  line: *a2
+                  email: *a1
+                  error:
+                    $ref: "#/components/schemas/DirectoryImportIssue"
+                required:
+                  - line
+                  - email
+                  - error
+          required:
+            - data
+      required:
+        - batchId
+        - appliedAt
+        - counts
+        - rejected
     Driver:
       type: object
       properties:
@@ -4959,10 +6937,28 @@ components:
             - Completed
             - Ready for Accounts
             - Rejected
+        requesterDesignation:
+          type: string
+          description: The requester's designation as recorded when the application was submitted.
+        requesterSignatureUrl:
+          type: string
+          description: The requester's signature as saved on the application when it was submitted.
         recommenderId: *a5
         recommenderName: *a1
         recommenderMessage: *a1
+        recommenderDesignation:
+          type: string
+          description: The head as recorded when they recommended, not as the directory says now.
+        recommenderDepartment:
+          type: string
+          description: The unit the head acted for.
+        recommenderSignatureUrl:
+          type: string
         recommendedAt: *a4
+        awaitingAuthority:
+          type: boolean
+          const: true
+          description: Present while it waits for a recommendation but no one holds an active authority on its unit ("Waiting for authority assignment").
         transportOfficeRemarks: *a1
         sendBackNote: *a1
         sentBackBy: *a1

@@ -38,6 +38,9 @@ export function authenticate(options: AuthenticateOptions = {}): RequestHandler 
     const claims = verifyAccessToken(token);
     const record = await findUserById(claims.sub);
     if (!record) throw unauthenticated("Account no longer exists");
+    if (claims.tokenVersion !== record.tokenVersion) {
+      throw unauthenticated("Your session has ended. Please log in again.");
+    }
     if (!record.isActive) {
       throw new AppError(
         403,

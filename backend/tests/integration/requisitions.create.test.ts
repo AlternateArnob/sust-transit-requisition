@@ -15,6 +15,7 @@ import {
   createOnboardedUser,
   createStaff,
   draftBody,
+  makeHead,
   officialTrip,
   personalTrip,
   submitBody,
@@ -91,13 +92,22 @@ describe("first status of a submission (Part 1 §11.3)", () => {
     expect(res.body.status).toBe(expected);
   });
 
-  it("sends a Department Head's own official requisition straight to the Transport Office", async () => {
-    const head = await createOnboardedUser("Teacher", { role: "DepartmentHead" });
+  it("sends the head's own official requisition straight to the Transport Office", async () => {
+    const head = await makeHead(await createOnboardedUser("Teacher"), { department: DEPARTMENT });
     const res = await post(
       head,
       submitBody({ requisitionType: "Departmental/Official", trips: [officialTrip()] }),
     );
     expect(res.body.status).toBe("Pending on Transport Office");
+  });
+
+  it("still asks for a recommendation from a head of another department", async () => {
+    const head = await makeHead(await createOnboardedUser("Teacher"), { department: "Physics" });
+    const res = await post(
+      head,
+      submitBody({ requisitionType: "Departmental/Official", trips: [officialTrip()] }),
+    );
+    expect(res.body.status).toBe("Pending Recommendation");
   });
 });
 
@@ -449,10 +459,11 @@ describe("profile check", () => {
 });
 
 describe("notifications on submit (Part 1 §13)", () => {
-  it("tells the Department Heads in scope, and only them", async () => {
+  it("tells the heads with an authority on the unit, and only them", async () => {
     const applicant = await createOnboardedUser("Teacher");
     const head = await createHead({ department: DEPARTMENT });
-    const headByOffice = await createHead({ office: DEPARTMENT.toUpperCase() });
+    // An office that merely shares the department's name is another unit: not notified.
+    await createHead({ office: DEPARTMENT });
     await createHead({ department: "Physics" });
     await createHead({ department: DEPARTMENT }, { is_active: 0 });
     await createHead({ department: DEPARTMENT }, { is_verified: 0 });
@@ -466,7 +477,7 @@ describe("notifications on submit (Part 1 §13)", () => {
     expect(res.body.status).toBe("Pending Recommendation");
 
     const rows = await notifications();
-    expect(rows.map((r) => r.recipient_user_id).sort()).toEqual([head.id, headByOffice.id].sort());
+    expect(rows.map((r) => r.recipient_user_id).sort()).toEqual([head.id]);
     expect(rows[0]).toMatchObject({
       type: "New Requisition",
       link_type: "requisition",

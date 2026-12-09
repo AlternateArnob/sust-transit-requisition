@@ -79,13 +79,12 @@ const baseSchema = z.object({
   OTP_TTL_MINUTES: positiveInt.default(10),
   OTP_MAX_ATTEMPTS: positiveInt.default(5),
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
-  OTP_DEV_ECHO: booleanString.default(true),
 
   // --- Email ---
   /** `smtp` = Nodemailer (development, Mailhog); `brevo` = Brevo's HTTPS API (production). */
   MAIL_DRIVER: z.enum(["smtp", "brevo"]).default("smtp"),
   BREVO_API_KEY: z.string().default(""),
-  SMTP_HOST: z.string().min(1).default("localhost"),
+  SMTP_HOST: z.string().default(""),
   SMTP_PORT: port.default(1025),
   SMTP_USER: z.string().default(""),
   SMTP_PASS: z.string().default(""),
@@ -133,6 +132,14 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
       message: "is required when MAIL_DRIVER=brevo",
     });
   }
+  if (cfg.MAIL_DRIVER === "smtp" && cfg.NODE_ENV !== "test" && cfg.SMTP_HOST.trim() === "") {
+    ctx.addIssue({
+      code: "custom",
+      path: ["SMTP_HOST"],
+      message:
+        "is required when MAIL_DRIVER=smtp (use localhost for the local mail inbox, or set MAIL_DRIVER=brevo)",
+    });
+  }
   if (cfg.CLEANUP_TOKEN !== "" && cfg.CLEANUP_TOKEN.length < 32) {
     ctx.addIssue({
       code: "custom",
@@ -149,13 +156,6 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
     });
   }
   if (cfg.NODE_ENV === "production") {
-    if (cfg.OTP_DEV_ECHO) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["OTP_DEV_ECHO"],
-        message: "must be false in production (it would leak OTP codes in API responses)",
-      });
-    }
     if (!cfg.COOKIE_SECURE) {
       ctx.addIssue({
         code: "custom",
