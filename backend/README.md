@@ -7,15 +7,26 @@ The design is in `BACKEND_IMPLEMENTATION_PLAN.md` (Part 1) and the build order i
 
 ## Run locally
 
+You need **Node.js 22** and a local **MySQL 8** server.
+
 ```bash
+# 1. One time: create the databases (sust_transit, sust_transit_test) and the app user.
+#    Edit the password in the file first, then:
+mysql -u root -p < backend/scripts/sql/create-databases.sql
+
+# 2. Configure and start the API.
 cd backend
-cp .env.example .env          # then adjust values if needed
-docker compose up -d          # MySQL 8 (+ MailHog on :8025); creates sust_transit and sust_transit_test
+cp .env.example .env          # set DB_PASSWORD (same as step 1) and a real JWT_ACCESS_SECRET
 npm install
-npm run migrate               # create tables (migrations arrive in Step 2)
-npm run seed                  # seed data (available from Step 16 of the plan's seeds)
+npm run migrate               # create tables
+npm run seed                  # directory units, designations and the three staff accounts
 npm run dev                   # http://localhost:4000/api/v1/health
 ```
+
+**Email codes in development.** With `MAIL_DRIVER=smtp` the API sends OTP mail to an SMTP server on
+`SMTP_HOST:SMTP_PORT` (`localhost:1025` by default). Run a local mail catcher such as the
+[MailHog](https://github.com/mailhog/MailHog) binary (SMTP on `1025`, inbox at
+`http://localhost:8025`). Or set `MAIL_DRIVER=brevo` with a `BREVO_API_KEY` to send real mail.
 
 ## Scripts
 

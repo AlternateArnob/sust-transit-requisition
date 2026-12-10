@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { profileLabel } from "./profileLabel";
 
 describe("profileLabel", () => {

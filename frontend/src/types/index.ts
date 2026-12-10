@@ -1,36 +1,26 @@
-export { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "./vehicle";
-
-export type { Vehicle, VehicleCategory, VehicleStatus } from "./vehicle";
-
-export type { DriverDesignation, Driver, DriverStatus } from "./driver";
-
-export { WEEKDAYS } from "./schedule";
-
-export type { Weekday, StudentTransportVehicle, StudentTransportSchedule } from "./schedule";
+export type { Driver, DriverDesignation, DriverStatus } from "./driver";
 export type { MileageStatus } from "./mileage";
+export type { AppNotification, NotificationType } from "./notification";
 export type { OffDayType, VehicleOffDay } from "./offday";
-export type { NotificationType, AppNotification } from "./notification";
-
-export { REQUISITION_TYPES, REJECTION_REASONS } from "./requisition";
-
+export { OTP_LENGTH } from "./otp";
 export type {
-  RequisitionType,
   ApplicationStatus,
-  TripStatus,
-  ScheduleType,
   RejectionReason,
   Requisition,
+  RequisitionType,
+  ScheduleType,
+  TripStatus,
 } from "./requisition";
-
-export type { Trip, TripAllocation, RequestedVehicleCategory } from "./trip";
+export { REJECTION_REASONS, REQUISITION_TYPES } from "./requisition";
+export type { StudentTransportSchedule, StudentTransportVehicle, Weekday } from "./schedule";
+export { WEEKDAYS } from "./schedule";
+export type { RequestedVehicleCategory, Trip, TripAllocation } from "./trip";
 export type { TripDraft } from "./tripDraft";
 export { createEmptyTripDraft, tripToDraft } from "./tripDraft";
-
+export type { ApplicantProfile, OnboardingStep, SessionUser, UserAccount, UserRole } from "./user";
 export { APPLICANT_PROFILES, LOCKED_PROFILE_FIELDS_BY_ROLE } from "./user";
-
-export type { ApplicantProfile, UserRole, UserAccount, SessionUser, OnboardingStep } from "./user";
-
-export { OTP_LENGTH } from "./otp";
+export type { Vehicle, VehicleCategory, VehicleStatus } from "./vehicle";
+export { VEHICLE_CATEGORIES, VEHICLE_STATUSES } from "./vehicle";
 
 /**
  * FRD §11 lists Senior Driver / Driver / Driver

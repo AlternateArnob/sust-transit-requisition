@@ -37,7 +37,7 @@ export interface Vehicle {
   permanentDriverId?: string;
 }
 
-export const VEHICLE_CATEGORIES: VehicleCategory[] = [
+export const VEHICLE_CATEGORIES: readonly [VehicleCategory, ...VehicleCategory[]] = [
   "Jeep",
   "Car",
   "Mitsubishi Bus",

@@ -1,4 +1,5 @@
 import type { OffDayType, VehicleOffDay, Weekday } from "@/types";
+
 import { apiRequest } from "./client";
 
 // `/off-days` (Part 1 §12.7). The server refuses an off-day that clashes with an allocation.

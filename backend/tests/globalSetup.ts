@@ -14,7 +14,7 @@ export default function globalSetup(): () => void {
     // Don't take down pure unit tests when MySQL is not running; database tests fail loudly instead.
     console.warn(
       "\n[tests] Could not migrate sust_transit_test - database tests will fail.\n" +
-        "        Start MySQL (docker compose up -d) and check DB_* in .env.\n" +
+        "        Start your local MySQL server and check DB_* in .env.\n" +
         `        ${String((error as Error).message).split("\n")[0]}\n`,
     );
   }

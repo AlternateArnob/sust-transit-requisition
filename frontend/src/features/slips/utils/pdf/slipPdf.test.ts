@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { fetchFileBlob } from "@/shared/api/client";
 import type { ConfirmationSlip, DutySlipDocument } from "@/shared/api/slips";
+
 import { buildConfirmationSlip } from "./confirmationSlip";
 import { buildDutySlip } from "./dutySlip";
 import { loadPdfImage } from "./pdfImages";

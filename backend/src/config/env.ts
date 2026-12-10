@@ -81,7 +81,7 @@ const baseSchema = z.object({
   OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
 
   // --- Email ---
-  /** `smtp` = Nodemailer (development, Mailhog); `brevo` = Brevo's HTTPS API (production). */
+  /** `smtp` = Nodemailer (development: a local MailHog); `brevo` = Brevo's HTTPS API (production). */
   MAIL_DRIVER: z.enum(["smtp", "brevo"]).default("smtp"),
   BREVO_API_KEY: z.string().default(""),
   SMTP_HOST: z.string().default(""),
@@ -180,8 +180,7 @@ export const envSchema = baseSchema.superRefine((cfg, ctx) => {
       ctx.addIssue({
         code: "custom",
         path: ["DB_PASSWORD"],
-        message:
-          "is the public placeholder from .env.example / docker-compose; set a real password",
+        message: "is the public placeholder from .env.example; set a real password",
       });
     }
   }

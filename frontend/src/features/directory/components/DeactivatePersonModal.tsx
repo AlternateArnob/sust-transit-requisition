@@ -4,8 +4,8 @@ import { useState } from "react";
 import { describeAuthorities } from "@/features/users/utils/accountActions";
 import { errorMessage } from "@/shared/api/client";
 import { deactivatePerson, type DirectoryPerson } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
 import Modal from "@/shared/ui/Modal";
 
 /**
@@ -50,7 +50,7 @@ export default function DeactivatePersonModal({
   return (
     <Modal title={`Deactivate ${person.fullName}`} onClose={onClose}>
       {preview.isLoading ? <p className="text-sm text-text-muted">Checking…</p> : null}
-      {preview.error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(preview.error)}</p> : null}
+      <ErrorBanner error={preview.error} />
 
       {report ? (
         <div className="space-y-3 text-sm text-text">
@@ -75,20 +75,15 @@ export default function DeactivatePersonModal({
         </div>
       ) : null}
 
-      {error ? <p className={`${ERROR_BANNER_CLASS} mt-3`}>{error}</p> : null}
+      <ErrorBanner className="mt-3">{error}</ErrorBanner>
 
       <div className="flex justify-end gap-2 pt-4">
-        <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button
-          type="button"
-          disabled={!report || busy}
-          onClick={confirm}
-          className={buttonClass("danger")}
-        >
+        </Button>
+        <Button variant="danger" disabled={!report || busy} onClick={confirm}>
           {busy ? "Deactivating…" : "Deactivate"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

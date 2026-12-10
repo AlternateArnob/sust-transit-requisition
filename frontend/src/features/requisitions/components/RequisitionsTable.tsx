@@ -1,14 +1,15 @@
 import {
+  formatDateRange,
+  getTripStatusCounts,
+} from "@/features/requisitions/utils/requisitionUtils";
+import Button from "@/shared/ui/Button";
+import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import {
   ApplicationStatusBadge,
   AwaitingAuthorityBadge,
   RequisitionTypeBadge,
 } from "@/shared/ui/StatusBadge";
-import {
-  formatDateRange,
-  getTripStatusCounts,
-} from "@/features/requisitions/utils/requisitionUtils";
 import type { Requisition } from "@/types";
-import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 
 interface RequisitionsTableProps {
   requisitions: Requisition[];
@@ -76,13 +77,9 @@ export default function RequisitionsTable({ requisitions, onView }: Requisitions
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => onView(requisition.id)}
-                        className="text-sm font-medium text-secondary hover:underline"
-                      >
+                      <Button variant="link" onClick={() => onView(requisition.id)}>
                         View
-                      </button>
+                      </Button>
                     </td>
                   </tr>
                 );

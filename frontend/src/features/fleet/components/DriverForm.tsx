@@ -1,8 +1,13 @@
-import { useState } from "react";
-import { DRIVER_DESIGNATIONS, type DriverDesignation, type Driver } from "@/types";
+import { type FormEvent, useState } from "react";
+
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DriverInput } from "@/shared/api/drivers";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import FormField from "@/shared/ui/FormField";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
+import { type Driver, DRIVER_DESIGNATIONS, type DriverDesignation } from "@/types";
 
 interface DriverFormProps {
   driver?: Driver;
@@ -13,23 +18,22 @@ interface DriverFormProps {
 
 export default function DriverForm({ driver, onSubmit, onCancel }: DriverFormProps) {
   const [name, setName] = useState(driver?.name ?? "");
-
   const [designation, setDesignation] = useState<DriverDesignation>(
     driver?.designation ?? "Driver",
   );
-
   const [phone, setPhone] = useState(driver?.phone ?? "");
-
+  const [nameError, setNameError] = useState<string | undefined>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
     if (!name.trim()) {
+      setNameError("Enter the driver's name.");
       return;
     }
 
+    setNameError(undefined);
     setError("");
     setBusy(true);
     try {
@@ -42,110 +46,41 @@ export default function DriverForm({ driver, onSubmit, onCancel }: DriverFormPro
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Name */}
-      <div>
-        <label htmlFor="name" className="mb-1.5 block text-sm font-medium text-text">
-          Driver Name
-        </label>
-
-        <input
-          id="name"
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <FormField label="Driver Name" required error={nameError}>
+        <Input
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="Enter driver name"
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            px-3 text-sm text-text
-            outline-none
-            placeholder:text-text-muted
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
         />
-      </div>
+      </FormField>
 
-      {/* Designation */}
-      <div>
-        <label htmlFor="designation" className="mb-1.5 block text-sm font-medium text-text">
-          Designation
-        </label>
-
-        <select
-          id="designation"
+      <FormField label="Designation">
+        <Select
           value={designation}
           onChange={(event) => setDesignation(event.target.value as DriverDesignation)}
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            bg-white px-3
-            text-sm text-text
-            outline-none
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
-        >
-          {DRIVER_DESIGNATIONS.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
-      </div>
+          options={DRIVER_DESIGNATIONS}
+        />
+      </FormField>
 
-      {/* Phone */}
-      <div>
-        <label htmlFor="phone" className="mb-1.5 block text-sm font-medium text-text">
-          Phone
-        </label>
-
-        <input
-          id="phone"
+      <FormField label="Phone">
+        <Input
           type="tel"
           value={phone}
           onChange={(event) => setPhone(event.target.value)}
           placeholder="Enter phone number"
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            px-3 text-sm text-text
-            outline-none
-            placeholder:text-text-muted
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
         />
-      </div>
+      </FormField>
 
-      {error ? (
-        <p className="rounded-md border border-error/30 bg-error-bg/50 px-3 py-2 text-sm text-error">
-          {error}
-        </p>
-      ) : null}
+      <ErrorBanner>{error}</ErrorBanner>
 
-      {/* Buttons */}
       <div className="flex justify-end gap-3 border-t border-border pt-4">
-        <button
-          type="button"
-          onClick={onCancel}
-          className="
-            h-10 rounded-md
-            border border-border
-            px-4
-            text-sm font-medium text-secondary
-            hover:bg-surface
-          "
-        >
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
-
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        </Button>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : driver ? "Save Changes" : "Add Driver"}
-        </button>
+        </Button>
       </div>
     </form>
   );

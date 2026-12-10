@@ -1,16 +1,17 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
+import type { ConfirmationSlip } from "@/shared/api/slips";
+
+import type { PdfImage } from "./pdfImages";
 import {
-  PDF_COLORS,
   drawFooter,
   drawHeader,
   drawInfoRows,
   drawSectionHeading,
+  PDF_COLORS,
   tableStyle,
 } from "./pdfTheme";
-import type { PdfImage } from "./pdfImages";
-import type { ConfirmationSlip } from "@/shared/api/slips";
 
 const SIGNATURE_W = 44;
 const SIGNATURE_H = 18;

@@ -1,10 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 
-import useAuth from "@/features/auth/hooks/useAuth";
-import { useRecommendationsCount } from "@/features/requisitions/hooks/useRecommender";
-import NotificationBell from "@/features/notifications/components/NotificationBell";
-import SustLogo from "@/shared/ui/SustLogo";
+import { PATHS } from "@/app/paths";
 import LogoutButton from "@/features/auth/components/LogoutButton";
+import useAuth from "@/features/auth/hooks/useAuth";
+import NotificationBell from "@/features/notifications/components/NotificationBell";
+import { useRecommendationsCount } from "@/features/requisitions/hooks/useRecommender";
+import SustLogo from "@/shared/ui/SustLogo";
+import { isDepartmentHead } from "@/shared/utils/permissions";
 
 type NavKey =
   "dashboard" | "apply" | "my-requisitions" | "my-mileage" | "request" | "recommended" | "profile";
@@ -12,10 +14,10 @@ type NavKey =
 type NavLinkItem = { key: NavKey; to: string; label: string };
 
 const APPLICANT_LINKS: NavLinkItem[] = [
-  { key: "dashboard", to: "/dashboard", label: "Dashboard" },
-  { key: "apply", to: "/apply", label: "New Requisition" },
-  { key: "my-requisitions", to: "/my-requisitions", label: "My Requisitions" },
-  { key: "my-mileage", to: "/my-mileage", label: "My Mileage" },
+  { key: "dashboard", to: PATHS.dashboard, label: "Dashboard" },
+  { key: "apply", to: PATHS.apply, label: "New Requisition" },
+  { key: "my-requisitions", to: PATHS.myRequisitions, label: "My Requisitions" },
+  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage" },
 ];
 
 /**
@@ -26,22 +28,22 @@ const APPLICANT_LINKS: NavLinkItem[] = [
  * equivalent for this role.
  */
 const HEAD_LINKS: NavLinkItem[] = [
-  { key: "dashboard", to: "/admin", label: "Dashboard" },
-  { key: "request", to: "/admin/recommender", label: "Request" },
-  { key: "recommended", to: "/admin/recommender/history", label: "Recommended by me" },
-  { key: "apply", to: "/apply", label: "New Requisition" },
-  { key: "my-requisitions", to: "/my-requisitions", label: "My Requisitions" },
-  { key: "my-mileage", to: "/my-mileage", label: "My Mileage" },
+  { key: "dashboard", to: PATHS.admin, label: "Dashboard" },
+  { key: "request", to: PATHS.recommender, label: "Request" },
+  { key: "recommended", to: PATHS.recommenderHistory, label: "Recommended by me" },
+  { key: "apply", to: PATHS.apply, label: "New Requisition" },
+  { key: "my-requisitions", to: PATHS.myRequisitions, label: "My Requisitions" },
+  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage" },
 ];
 
 function keyFromPath(pathname: string): NavKey | undefined {
-  if (pathname === "/dashboard" || pathname === "/admin") return "dashboard";
-  if (pathname.startsWith("/apply")) return "apply";
-  if (pathname.startsWith("/my-requisitions")) return "my-requisitions";
-  if (pathname.startsWith("/my-mileage")) return "my-mileage";
-  if (pathname.startsWith("/admin/recommender/history")) return "recommended";
-  if (pathname.startsWith("/admin/recommender")) return "request";
-  if (pathname.startsWith("/profile-setup")) return "profile";
+  if (pathname === PATHS.dashboard || pathname === PATHS.admin) return "dashboard";
+  if (pathname.startsWith(PATHS.apply)) return "apply";
+  if (pathname.startsWith(PATHS.myRequisitions)) return "my-requisitions";
+  if (pathname.startsWith(PATHS.myMileage)) return "my-mileage";
+  if (pathname.startsWith(PATHS.recommenderHistory)) return "recommended";
+  if (pathname.startsWith(PATHS.recommender)) return "request";
+  if (pathname.startsWith(PATHS.profileSetup)) return "profile";
   return undefined;
 }
 
@@ -62,7 +64,7 @@ export default function ApplicantHeader({ active, title }: ApplicantHeaderProps)
   const { currentUser } = useAuth();
   const recommendationsCount = useRecommendationsCount();
 
-  const isHead = currentUser?.role === "DepartmentHead";
+  const isHead = isDepartmentHead(currentUser?.role);
   const links = isHead ? HEAD_LINKS : APPLICANT_LINKS;
   const current = active ?? keyFromPath(location.pathname);
 
@@ -90,7 +92,7 @@ export default function ApplicantHeader({ active, title }: ApplicantHeaderProps)
           </Link>
         ))}
 
-        <Link to="/profile-setup" className={linkClass("profile")}>
+        <Link to={PATHS.profileSetup} className={linkClass("profile")}>
           Profile
         </Link>
 

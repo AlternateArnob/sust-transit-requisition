@@ -1,15 +1,7 @@
 /**
- * The flat "Admin" role has been split into the
- * three distinct Transport Office roles the FRD calls for, each with its
- * own permissions — see utils/permissions.ts for the capability matrix.
- *
- * "Applicant" and "DepartmentHead" are intentionally left untouched here:
- * they belong to the applicant-registration and recommender modules
- * respectively, which are owned elsewhere. The FRD's full 9-role list
- * (Student/Teacher/Officer/Club Account/Society Account) is represented
- * on the applicant side via `ApplicantProfile`, not `UserRole` — that's a
- * separate decision for whoever owns that module, not something this
- * change makes for them.
+ * The account's role. The three staff roles (Transport In-Charge, Transport Administrator, Super
+ * Admin) each have their own pages; see `shared/utils/permissions.ts`. Student, Teacher and
+ * Staff/Officer are not roles but `ApplicantProfile`s of an "Applicant" account.
  */
 export type UserRole =
   "Applicant" | "DepartmentHead" | "TransportInCharge" | "TransportAdministrator" | "SuperAdmin";
@@ -43,17 +35,8 @@ export interface UserAccount {
   identityFromDirectory?: true;
   isVerified: boolean;
   /**
-   * Account activation, distinct from
-   * `isVerified`. `isVerified` means "finished OTP registration," and an
-   * unverified account is still allowed to sign in (redirected back into
-   * the OTP flow to finish onboarding) — it is NOT a block. `isActive`
-   * is the actual sign-in gate: `false` means Super Admin has
-   * deactivated this account and it must be signed out / refused login
-   * outright, not redirected anywhere to "finish" something. Optional at
-   * the type level only because older stored data won't have it;
-   * useUsers.ts migrates every record to a real boolean (default `true`)
-   * on read, so by the time code outside that hook sees a UserAccount,
-   * this is effectively always present.
+   * `false` when a Super Admin has deactivated the account: it cannot sign in at all. Different
+   * from `isVerified` ("finished the email code"), which only sends the user back to that step.
    */
   isActive?: boolean;
   createdAt: string;

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { ApiUser } from "@/shared/api/types";
+
 import { buildUserPatch } from "./userPatch";
 
 const user = (overrides: Partial<ApiUser> = {}): ApiUser => ({

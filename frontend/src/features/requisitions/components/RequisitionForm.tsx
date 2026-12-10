@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
 
+import useAuth from "@/features/auth/hooks/useAuth";
+import { requiresRecommendation } from "@/features/auth/utils/authUtils";
 import GovFormMasthead from "@/features/requisitions/components/application/GovFormMasthead";
 import Step1Requester from "@/features/requisitions/components/application/Step1Requester";
 import Step2TransportUser, {
@@ -9,25 +11,22 @@ import Step3Journey from "@/features/requisitions/components/application/Step3Jo
 import Step4Details, {
   type DetailsDraft,
 } from "@/features/requisitions/components/application/Step4Details";
-import {
-  ERROR_TEXT,
-  SECTION_TITLE,
-  SECTION_WRAP,
-} from "@/features/requisitions/components/application/formTheme";
-
-import useAuth from "@/features/auth/hooks/useAuth";
 import { useNextApplicationNumber } from "@/features/requisitions/hooks/useMyRequisitions";
 import {
   applicationErrors,
   buildRequisitionInput,
 } from "@/features/requisitions/utils/applicationPayload";
-import { requiresRecommendation } from "@/features/auth/utils/authUtils";
+import { isValidRoute } from "@/features/requisitions/utils/routeUtils";
 import type { RequisitionInput, SaveMode } from "@/shared/api/requisitions";
+import Button from "@/shared/ui/Button";
+import {
+  FORM_ERROR_CLASS,
+  FORM_SECTION_CLASS,
+  FORM_SECTION_TITLE_CLASS,
+} from "@/shared/ui/formStyles";
 import { isWithinHoldWindow } from "@/shared/utils/validators";
-
 import type { Requisition, RequisitionType, TripDraft } from "@/types";
 import { createEmptyTripDraft, tripToDraft } from "@/types";
-import { isValidRoute } from "@/features/requisitions/utils/routeUtils";
 
 export interface ApplicationRequest {
   mode: SaveMode;
@@ -306,8 +305,8 @@ export default function RequisitionForm({ onSave, onCancel, initial }: Requisiti
           </div>
         ) : null}
 
-        <div className={SECTION_WRAP}>
-          <h2 className={`${SECTION_TITLE} mb-3`}>Declaration</h2>
+        <div className={FORM_SECTION_CLASS}>
+          <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Declaration</h2>
           <label className="flex items-start gap-2.5 text-sm leading-relaxed text-form-ink">
             <input
               type="checkbox"
@@ -318,38 +317,26 @@ export default function RequisitionForm({ onSave, onCancel, initial }: Requisiti
             I confirm the information above is accurate, and I accept responsibility for the vehicle
             requested.
           </label>
-          {errors.declaration ? <p className={`${ERROR_TEXT} ml-6`}>{errors.declaration}</p> : null}
+          {errors.declaration ? (
+            <p className={`${FORM_ERROR_CLASS} ml-6`}>{errors.declaration}</p>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-form-rule pt-5">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="h-10 rounded-md border border-form-rule bg-white px-4 text-sm font-medium text-form-muted hover:bg-form-band"
-          >
+          <Button variant="secondary" onClick={onCancel}>
             Cancel
-          </button>
+          </Button>
 
           <div className="flex flex-wrap items-center gap-3">
             {isResubmit ? null : (
-              <button
-                type="button"
-                onClick={handleSaveDraft}
-                disabled={isSubmitting}
-                className="h-10 rounded-md border border-form-rule bg-white px-4 text-sm font-medium text-form-ink hover:bg-form-band disabled:cursor-not-allowed"
-              >
+              <Button variant="secondary" onClick={handleSaveDraft} disabled={isSubmitting}>
                 Save Draft
-              </button>
+              </Button>
             )}
 
-            <button
-              type="button"
-              onClick={handleSubmit}
-              disabled={isSubmitting}
-              className="h-10 rounded-md bg-form-action px-5 text-sm font-medium text-white hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-70"
-            >
+            <Button onClick={handleSubmit} disabled={isSubmitting}>
               {submitLabel} →
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -360,8 +347,8 @@ export default function RequisitionForm({ onSave, onCancel, initial }: Requisiti
 /** One titled section of the form, with a divider under its heading. */
 function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className={SECTION_WRAP}>
-      <h2 className={`${SECTION_TITLE} mb-3`}>{title}</h2>
+    <div className={FORM_SECTION_CLASS}>
+      <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>{title}</h2>
       {children}
     </div>
   );

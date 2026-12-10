@@ -4,9 +4,11 @@ import { useDesignationOptions } from "@/features/directory/hooks/useDirectoryAd
 import { fieldsFor } from "@/features/directory/utils/personForm";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DirectoryPerson, ResetAccountInput } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
+import Select from "@/shared/ui/Select";
 
 /**
  * For a mailbox that passes to a new holder (for example a head's office address): the record gets
@@ -70,21 +72,19 @@ export default function ResetAccountModal({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">New holder's full name</span>
-          <input
+          <Input
             type="text"
             value={fullName}
             onChange={(event) => setFullName(event.target.value)}
-            className={INPUT_CLASS}
           />
         </label>
 
         {fields.designation ? (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-text">Designation</span>
-            <select
+            <Select
               value={designationId}
               onChange={(event) => setDesignationId(event.target.value)}
-              className={SELECT_CLASS}
             >
               <option value="">Keep the current one</option>
               {designations.map((designation) => (
@@ -92,41 +92,35 @@ export default function ResetAccountModal({
                   {designation.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
 
         {fields.registrationNumber ? (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-text">Registration number</span>
-            <input
+            <Input
               type="text"
               value={registrationNumber}
               onChange={(event) => setRegistrationNumber(event.target.value)}
-              className={INPUT_CLASS}
             />
           </label>
         ) : null}
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Mobile number (optional)</span>
-          <input
-            type="tel"
-            value={mobile}
-            onChange={(event) => setMobile(event.target.value)}
-            className={INPUT_CLASS}
-          />
+          <Input type="tel" value={mobile} onChange={(event) => setMobile(event.target.value)} />
         </label>
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("danger")}>
+          </Button>
+          <Button variant="danger" type="submit" disabled={busy}>
             {busy ? "Resetting…" : "Reset account"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

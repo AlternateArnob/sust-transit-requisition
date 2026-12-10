@@ -1,14 +1,24 @@
 import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+
+import { PATHS } from "@/app/paths";
 import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
-import Button from "@/shared/ui/Button";
-import { FIELD_BOXED, FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
-import { useNavigate, useLocation, Link } from "react-router-dom";
 import useAuth from "@/features/auth/hooks/useAuth";
 import { errorMessage } from "@/shared/api/client";
-import { isAdminRole } from "@/shared/utils/permissions";
+import Button from "@/shared/ui/Button";
+import { FORM_LABEL_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
+import { homePathFor } from "@/shared/utils/permissions";
 
 interface LocationState {
   message?: string;
+  /** The page `RequireAuth` sent the user away from; they go back there after signing in. */
+  from?: string;
+}
+
+/** Only same-site paths ("/my-requisitions?open=5"), never "//evil.example" or a full URL. */
+function safeReturnPath(from: string | undefined): string | null {
+  return from && from.startsWith("/") && !from.startsWith("//") ? from : null;
 }
 
 export default function LoginPage() {
@@ -16,7 +26,9 @@ export default function LoginPage() {
   const location = useLocation();
   const { login } = useAuth();
 
-  const routedMessage = (location.state as LocationState | null)?.message;
+  const locationState = location.state as LocationState | null;
+  const routedMessage = locationState?.message;
+  const returnPath = safeReturnPath(locationState?.from);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -39,15 +51,14 @@ export default function LoginPage() {
       const outcome = await login(email.trim().toLowerCase(), password);
 
       if (outcome.kind === "otp-required") {
-        navigate("/otp");
+        navigate(PATHS.otp);
         return;
       }
       if (outcome.kind === "onboarding") {
-        navigate("/profile-setup");
+        navigate(PATHS.profileSetup);
         return;
       }
-      const { role } = outcome.user;
-      navigate(isAdminRole(role) || role === "DepartmentHead" ? "/admin" : "/dashboard");
+      navigate(returnPath ?? homePathFor(outcome.user.role), { replace: true });
     } catch (caught) {
       setError(errorMessage(caught));
       setSubmitting(false);
@@ -61,7 +72,7 @@ export default function LoginPage() {
       footer={
         <>
           Need an account?{" "}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to={PATHS.register} className="font-medium text-primary hover:underline">
             Register
           </Link>
         </>
@@ -69,30 +80,30 @@ export default function LoginPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col">
-          <span className={FIELD_LABEL}>
+          <span className={FORM_LABEL_CLASS}>
             Email <span className="text-form-seal">*</span>
           </span>
-          <input
+          <Input
+            variant="form"
             type="email"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@sust.edu"
-            className={FIELD_BOXED}
           />
         </label>
 
         <label className="flex flex-col">
-          <span className={FIELD_LABEL}>
+          <span className={FORM_LABEL_CLASS}>
             Password <span className="text-form-seal">*</span>
           </span>
-          <input
+          <Input
+            variant="form"
             type="password"
             autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             placeholder="••••••••"
-            className={FIELD_BOXED}
           />
         </label>
 

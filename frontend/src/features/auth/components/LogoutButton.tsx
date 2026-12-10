@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 
 interface LogoutButtonProps {
@@ -19,14 +20,14 @@ export default function LogoutButton({ tone = "dark" }: LogoutButtonProps) {
 
   async function handleLogout() {
     await logout();
-    navigate("/login", { replace: true });
+    navigate(PATHS.login, { replace: true });
   }
 
   return (
     <button
       type="button"
       onClick={handleLogout}
-      className={`inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium focus:outline-none focus-visible:ring-2 ${
+      className={`inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-sm font-medium focus:outline-none focus-visible:ring-2 ${
         tone === "dark"
           ? "border-white/40 text-white hover:bg-white/15 focus-visible:ring-white/70"
           : "border-border bg-white text-text hover:bg-surface focus-visible:ring-primary/40"
@@ -47,7 +48,7 @@ export default function LogoutButton({ tone = "dark" }: LogoutButtonProps) {
         <path d="M16 17l5-5-5-5" />
         <path d="M21 12H9" />
       </svg>
-      Log out
+      <span className="sr-only sm:not-sr-only">Log out</span>
     </button>
   );
 }

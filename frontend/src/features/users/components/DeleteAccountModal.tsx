@@ -3,8 +3,9 @@ import { useState } from "react";
 import { emailMatches } from "@/features/users/utils/accountActions";
 import { errorMessage } from "@/shared/api/client";
 import type { ApiUser } from "@/shared/api/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
 
 /**
@@ -54,28 +55,27 @@ export default function DeleteAccountModal({
           <span className="font-medium">
             Type <span className="font-mono">{user.email}</span> to confirm
           </span>
-          <input
+          <Input
             type="text"
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             autoComplete="off"
-            className={INPUT_CLASS}
           />
         </label>
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="danger"
             type="submit"
             disabled={busy || !emailMatches(typed, user.email)}
-            className={buttonClass("danger")}
           >
             {busy ? "Deleting…" : "Delete permanently"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

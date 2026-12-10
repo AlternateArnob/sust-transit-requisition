@@ -4,6 +4,7 @@ import type {
   StudentTransportVehicle,
   Weekday,
 } from "@/types";
+
 import { apiRequest } from "./client";
 
 // `/transport-schedule` and `/schedule/lookup` (Part 1 §12.7, §12.8).

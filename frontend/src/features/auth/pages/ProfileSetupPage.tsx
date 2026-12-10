@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import useAuth from "@/features/auth/hooks/useAuth";
+
+import ApplicantHeader from "@/app/layout/ApplicantHeader";
+import { PATHS } from "@/app/paths";
 import ProfileField from "@/features/auth/components/ProfileField";
 import SignatureUpload from "@/features/auth/components/SignatureUpload";
-import SustLogo from "@/shared/ui/SustLogo";
-import { SECTION_TITLE } from "@/features/requisitions/components/application/formTheme";
-import ApplicantHeader from "@/app/layout/ApplicantHeader";
+import useAuth from "@/features/auth/hooks/useAuth";
 import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
 import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
+import { errorMessage, fieldErrors, getTokenKind } from "@/shared/api/client";
 import { saveProfile, uploadSignature } from "@/shared/api/profile";
 import useFileUrl from "@/shared/api/useFileUrl";
-import { errorMessage, fieldErrors, getTokenKind } from "@/shared/api/client";
+import Button from "@/shared/ui/Button";
+import { FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
+import SustLogo from "@/shared/ui/SustLogo";
+import { homePathFor, isApplicantSide, isDepartmentHead } from "@/shared/utils/permissions";
 import { profileLabel } from "@/shared/utils/profileLabel";
 
 interface ProfileFormErrors {
@@ -37,13 +41,13 @@ export default function ProfileSetupPage() {
 
   useEffect(() => {
     if (!isAuthenticated || !currentUser) {
-      navigate("/login");
+      navigate(PATHS.login);
       return;
     }
     // Applicants and Department/Office Heads (who also apply for
     // vehicles) use this page; Transport Office roles have /admin/profile.
-    if (currentUser.role !== "Applicant" && currentUser.role !== "DepartmentHead") {
-      navigate("/admin");
+    if (!isApplicantSide(currentUser.role)) {
+      navigate(PATHS.admin);
       return;
     }
   }, [isAuthenticated, currentUser, navigate]);
@@ -93,7 +97,7 @@ export default function ProfileSetupPage() {
         await reloadUser();
       }
       // Same landing decision as LoginPage.tsx.
-      navigate(currentUser.role === "DepartmentHead" ? "/admin" : "/dashboard");
+      navigate(homePathFor(currentUser.role));
     } catch (error) {
       const fields = fieldErrors(error);
       const known: ProfileFormErrors = {
@@ -114,7 +118,7 @@ export default function ProfileSetupPage() {
       hasError ? "border-form-seal" : "border-form-rule"
     }`;
 
-  const isHead = currentUser.role === "DepartmentHead";
+  const isHead = isDepartmentHead(currentUser.role);
 
   return (
     <div className="min-h-screen bg-surface">
@@ -242,20 +246,15 @@ export default function ProfileSetupPage() {
             ) : null}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-form-rule pt-5">
-              <button
-                type="button"
-                onClick={() => navigate(isHead ? "/admin" : "/dashboard")}
-                className="h-10 rounded-md border border-form-rule bg-white px-4 text-sm font-medium text-form-muted hover:bg-form-band"
+              <Button
+                variant="secondary"
+                onClick={() => navigate(isHead ? PATHS.admin : PATHS.dashboard)}
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !currentUser.identityFromDirectory}
-                className="h-10 rounded-md bg-form-action px-5 text-sm font-medium text-white hover:bg-secondary disabled:opacity-60"
-              >
+              </Button>
+              <Button type="submit" disabled={submitting || !currentUser.identityFromDirectory}>
                 {submitting ? "Saving…" : "Save Profile →"}
-              </button>
+              </Button>
             </div>
           </form>
 
@@ -287,7 +286,7 @@ function ReadOnlyValue({ label, value }: { label: string; value: string | undefi
 function ProfileSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="pt-1">
-      <h2 className={`${SECTION_TITLE} mb-4`}>{title}</h2>
+      <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-4`}>{title}</h2>
       {children}
     </section>
   );

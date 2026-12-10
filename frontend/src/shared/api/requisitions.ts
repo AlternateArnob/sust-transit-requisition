@@ -1,4 +1,5 @@
 import type { RequestedVehicleCategory, Requisition, RequisitionType } from "@/types";
+
 import { apiRequest } from "./client";
 
 // The applicant's side of `/requisitions` (Part 1 §12.7). The server decides the status, the

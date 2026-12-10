@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { apiRequest } from "./client";
+
 import {
   forwardToAdministrator,
   listAdminRequisitions,
   sendBackToApplicant,
   sendBackToInCharge,
 } from "./adminRequisitions";
+import { apiRequest } from "./client";
 import { assignVehicle, listVehicleOptions, rejectTrip } from "./trips";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));

@@ -1,4 +1,5 @@
-import type { ApplicantProfile, RequisitionType, UserAccount, UserRole } from "@/types";
+import { isDepartmentHead } from "@/shared/utils/permissions";
+import type { ApplicantProfile, RequisitionType, UserRole } from "@/types";
 
 /**
  * Acceptable email domains for SUST accounts. Centralised so the rule is
@@ -30,39 +31,11 @@ export function requiresRecommendation(
   requisitionType: RequisitionType,
   role?: UserRole,
 ): boolean {
-  if (role === "DepartmentHead") {
+  if (isDepartmentHead(role)) {
     return false;
   }
   if (requisitionType !== "Departmental/Official") {
     return false;
   }
   return profile === "Student" || profile === "Teacher" || profile === "Officer";
-}
-
-/**
- * Profile-locked fields per spec. Editing these after registration
- * requires admin action.
- */
-export function requiresProfileFields(profile: ApplicantProfile): ReadonlyArray<keyof UserAccount> {
-  switch (profile) {
-    case "Student":
-      return ["department", "studentRegNumber"];
-    case "Teacher":
-      return ["department", "designation"];
-    case "Officer":
-      return ["office", "designation"];
-    default:
-      return [];
-  }
-}
-
-/**
- * Role checks moved to utils/permissions.ts,
- * which now encodes the three-way Transport Office split
- * (TransportInCharge / TransportAdministrator / SuperAdmin) instead of a
- * single flat "Admin" role. Use isAdminRole / isTransportInCharge /
- * isTransportAdministrator / isSuperAdmin from there.
- */
-export function isDepartmentHeadRole(role: UserRole): boolean {
-  return role === "DepartmentHead";
 }

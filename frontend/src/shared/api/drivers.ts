@@ -1,4 +1,5 @@
 import type { Driver, DriverDesignation } from "@/types";
+
 import { apiRequest } from "./client";
 
 // `/drivers` (Part 1 §12.5). The permanent-vehicle link is owned by `/vehicles`; deactivating a

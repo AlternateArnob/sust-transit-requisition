@@ -1,4 +1,5 @@
-import { expect, request as playwrightRequest, type APIRequestContext } from "@playwright/test";
+import { type APIRequestContext, expect, request as playwrightRequest } from "@playwright/test";
+
 import { latestOtpCode } from "./mail.ts";
 
 // Fixtures for the journeys: accounts, fleet and requisitions are made through the API so each

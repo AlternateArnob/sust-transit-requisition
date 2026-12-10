@@ -1,4 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import * as api from "@/shared/api/directoryAdmin";
 
 const PEOPLE_KEY = ["directory-admin", "people"] as const;

@@ -1,16 +1,19 @@
 import { useState } from "react";
 
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { errorMessage, fieldErrors } from "@/shared/api/client";
-import type { ApiUser } from "@/shared/api/types";
-import type { UpdateUserInput } from "@/shared/api/users";
 import {
   buildUserPatch,
   SETTABLE_ROLES,
   type SettableRole,
 } from "@/features/users/utils/userPatch";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import type { ApiUser } from "@/shared/api/types";
+import type { UpdateUserInput } from "@/shared/api/users";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
+import { isDepartmentHead } from "@/shared/utils/permissions";
 import { roleLabel } from "@/shared/utils/roleLabel";
-import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
 
 export default function EditAccountForm({
   user,
@@ -31,7 +34,7 @@ export default function EditAccountForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const isHead = user.role === "DepartmentHead";
+  const isHead = isDepartmentHead(user.role);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -61,12 +64,12 @@ export default function EditAccountForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Full Name</span>
-        <input
+        <Input
+          className="read-only:bg-neutral-bg read-only:text-text-muted"
           type="text"
           value={fullName}
           readOnly={user.identityFromDirectory === true}
           onChange={(event) => setFullName(event.target.value)}
-          className={`${INPUT_CLASS} read-only:bg-neutral-bg read-only:text-text-muted`}
         />
         {user.identityFromDirectory ? (
           <span className="text-xs text-text-muted">This comes from the university records.</span>
@@ -75,32 +78,26 @@ export default function EditAccountForm({
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Email</span>
-        <input
-          type="email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className={INPUT_CLASS}
-        />
+        <Input type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
       </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Mobile Number</span>
-        <input
+        <Input
           type="tel"
           value={mobile}
           onChange={(event) => setMobile(event.target.value)}
           placeholder="01XXXXXXXXX"
-          className={INPUT_CLASS}
         />
       </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Role</span>
-        <select
+        <Select
+          className="disabled:cursor-not-allowed disabled:bg-neutral-bg disabled:text-form-placeholder"
           value={role}
           disabled={isHead}
           onChange={(event) => setRole(event.target.value as SettableRole)}
-          className={`${SELECT_CLASS} disabled:cursor-not-allowed disabled:bg-neutral-bg disabled:text-form-placeholder`}
         >
           {isHead ? <option value="DepartmentHead">{roleLabel("DepartmentHead")}</option> : null}
           {SETTABLE_ROLES.map((item) => (
@@ -108,7 +105,7 @@ export default function EditAccountForm({
               {roleLabel(item)}
             </option>
           ))}
-        </select>
+        </Select>
         {isHead ? (
           <span className="text-xs text-text-muted">
             This role follows the person's approval authorities, so it can't be changed here.
@@ -120,16 +117,16 @@ export default function EditAccountForm({
         )}
       </label>
 
-      {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
+      <ErrorBanner>{error}</ErrorBanner>
 
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save Changes"}
-        </button>
+        </Button>
       </div>
     </form>
   );

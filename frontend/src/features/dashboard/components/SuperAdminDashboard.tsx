@@ -1,5 +1,7 @@
-import StatCard from "@/shared/ui/StatCard";
+import { PATHS } from "@/app/paths";
 import { useOperationsDashboard } from "@/features/dashboard/hooks/useDashboard";
+import StatCard from "@/shared/ui/StatCard";
+
 import DashboardHeader from "./DashboardHeader";
 
 export default function SuperAdminDashboard() {
@@ -16,23 +18,23 @@ export default function SuperAdminDashboard() {
         <StatCard
           label="Total Transport Office Accounts"
           value={accounts?.total ?? 0}
-          href="/admin/users"
+          href={PATHS.users}
         />
         <StatCard
           label="Transport In-Charge"
           value={byRole("TransportInCharge")}
-          href="/admin/users"
+          href={PATHS.users}
         />
         <StatCard
           label="Transport Administrator"
           value={byRole("TransportAdministrator")}
-          href="/admin/users"
+          href={PATHS.users}
         />
-        <StatCard label="Super Admin" value={byRole("SuperAdmin")} href="/admin/users" />
+        <StatCard label="Super Admin" value={byRole("SuperAdmin")} href={PATHS.users} />
         <StatCard
           label="Deactivated Accounts"
           value={deactivatedCount}
-          href="/admin/users"
+          href={PATHS.users}
           accent={deactivatedCount > 0 ? "warning" : "default"}
         />
       </div>

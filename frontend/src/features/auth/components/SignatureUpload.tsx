@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 
+import Button from "@/shared/ui/Button";
+
 interface SignatureUploadProps {
   /** A newly chosen image, not uploaded yet. */
   file?: File | undefined;
@@ -48,23 +50,13 @@ export default function SignatureUpload({
             className="h-16 w-32 rounded border border-border bg-white object-contain"
           />
           <div className="flex flex-col gap-1">
-            <button
-              type="button"
-              onClick={() => inputRef.current?.click()}
-              disabled={disabled}
-              className="text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:text-text-muted"
-            >
+            <Button variant="link" onClick={() => inputRef.current?.click()} disabled={disabled}>
               Replace
-            </button>
+            </Button>
             {file ? (
-              <button
-                type="button"
-                onClick={() => onChange(undefined)}
-                disabled={disabled}
-                className="text-sm font-medium text-error hover:underline disabled:cursor-not-allowed disabled:text-text-muted"
-              >
+              <Button variant="linkDanger" onClick={() => onChange(undefined)} disabled={disabled}>
                 {existingUrl ? "Keep current" : "Remove"}
-              </button>
+              </Button>
             ) : null}
           </div>
         </div>

@@ -3,9 +3,11 @@ import { useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { CreateUserInput } from "@/shared/api/users";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
 import { ADMIN_ROLES, type AdminRole } from "@/shared/utils/permissions";
-import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
 
 export default function CreateAccountForm({
   onSubmit,
@@ -53,61 +55,50 @@ export default function CreateAccountForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Full Name</span>
-        <input
-          type="text"
-          value={fullName}
-          onChange={(event) => setFullName(event.target.value)}
-          className={INPUT_CLASS}
-        />
+        <Input type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} />
       </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Email</span>
-        <input
+        <Input
           type="email"
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="name@sust.edu"
-          className={INPUT_CLASS}
         />
       </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Role</span>
-        <select
-          value={role}
-          onChange={(event) => setRole(event.target.value as AdminRole)}
-          className={SELECT_CLASS}
-        >
+        <Select value={role} onChange={(event) => setRole(event.target.value as AdminRole)}>
           {ADMIN_ROLES.map((item) => (
             <option key={item} value={item}>
               {item}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
 
       <label className="flex flex-col gap-1">
         <span className="text-sm font-medium text-text">Initial Password</span>
-        <input
+        <Input
           type="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`}
-          className={INPUT_CLASS}
         />
       </label>
 
-      {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
+      <ErrorBanner>{error}</ErrorBanner>
 
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Creating…" : "Create Account"}
-        </button>
+        </Button>
       </div>
     </form>
   );

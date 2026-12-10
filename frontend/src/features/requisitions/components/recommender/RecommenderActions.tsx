@@ -1,9 +1,9 @@
 import { useState } from "react";
 
-import Modal from "@/shared/ui/Modal";
 import Button from "@/shared/ui/Button";
+import Modal from "@/shared/ui/Modal";
+import Select from "@/shared/ui/Select";
 import { REJECTION_REASONS, type RejectionReason } from "@/types";
-import { FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
 
 interface RecommenderActionsProps {
   /**
@@ -140,17 +140,16 @@ export default function RecommenderActions({
             {dialog === "reject" ? (
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-text">Reason</label>
-                <select
+                <Select
                   value={reason}
                   onChange={(event) => setReason(event.target.value as RejectionReason)}
-                  className={FULL_WIDTH_SELECT_CLASS}
                 >
                   {REJECTION_REASONS.map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             ) : null}
 

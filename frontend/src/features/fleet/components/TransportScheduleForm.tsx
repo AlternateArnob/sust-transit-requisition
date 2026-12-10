@@ -1,15 +1,15 @@
 import { useState } from "react";
 
-import { errorMessage, fieldErrors } from "@/shared/api/client";
-import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
-import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
-import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
-
+import useVehicles from "@/features/fleet/hooks/useVehicles";
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { type GuardConflict, guardConflict } from "@/shared/api/guardConflict";
+import Button from "@/shared/ui/Button";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
+import type { StudentTransportSchedule, StudentTransportVehicle, Weekday } from "@/types";
 import { WEEKDAYS } from "@/types";
-import type { StudentTransportVehicle, StudentTransportSchedule, Weekday } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
 
 interface TransportScheduleFormProps {
   route?: StudentTransportVehicle;
@@ -141,11 +141,10 @@ export default function TransportScheduleForm({
           Vehicle
         </label>
 
-        <select
+        <Select
           id="vehicleId"
           value={vehicleId}
           onChange={(event) => setVehicleId(event.target.value)}
-          className={FULL_WIDTH_SELECT_CLASS}
         >
           <option value="">Select a vehicle</option>
 
@@ -154,7 +153,7 @@ export default function TransportScheduleForm({
               {vehicle.registrationNumber} — {vehicle.category}
             </option>
           ))}
-        </select>
+        </Select>
 
         {errors.vehicleId && <p className="mt-1 text-xs text-error">{errors.vehicleId}</p>}
       </div>
@@ -200,12 +199,12 @@ export default function TransportScheduleForm({
           Free After
         </label>
 
-        <input
+        <Input
+          className="max-w-[200px]"
           id="freeAfterTime"
           type="time"
           value={freeAfterTime}
           onChange={(event) => setFreeAfterTime(event.target.value)}
-          className="h-10 w-full max-w-[200px] rounded-md border border-border px-3 text-sm text-text outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
         />
 
         <p className="mt-1 text-xs text-text-muted">
@@ -226,13 +225,13 @@ export default function TransportScheduleForm({
       )}
 
       <div className="flex justify-end gap-3 border-t border-border pt-4">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : isEditing ? "Save Changes" : "Add Vehicle"}
-        </button>
+        </Button>
       </div>
     </form>
   );

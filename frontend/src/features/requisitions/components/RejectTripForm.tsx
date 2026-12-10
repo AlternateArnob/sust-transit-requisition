@@ -1,5 +1,7 @@
+import Button from "@/shared/ui/Button";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
 import { REJECTION_REASONS, type RejectionReason } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 
 interface RejectTripFormProps {
   reason: RejectionReason;
@@ -23,42 +25,36 @@ export default function RejectTripForm({
       <div>
         <label className="mb-1 block text-xs font-medium text-form-muted">Rejection Reason</label>
 
-        <select
+        <Select
           value={reason}
           onChange={(event) => onReasonChange(event.target.value as RejectionReason)}
-          className="h-9 w-full rounded-md border border-form-rule bg-white px-3 text-sm text-form-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
         >
           {REJECTION_REASONS.map((item) => (
             <option key={item} value={item}>
               {item}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
 
       <div>
         <label className="mb-1 block text-xs font-medium text-form-muted">Remarks (optional)</label>
 
-        <input
+        <Input
           type="text"
           value={remarks}
           onChange={(event) => onRemarksChange(event.target.value)}
-          className="h-9 w-full rounded-md border border-form-rule px-3 text-sm text-form-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
         />
       </div>
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary", "sm")}>
+        <Button variant="secondary" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button
-          type="button"
-          onClick={onConfirm}
-          className="h-8 rounded-md bg-error px-3 text-xs font-medium text-white hover:opacity-90"
-        >
+        <Button variant="dangerSolid" size="sm" onClick={onConfirm}>
           Confirm Reject
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -1,293 +1,160 @@
-import { createBrowserRouter } from "react-router-dom";
+import { lazy, type ReactNode, Suspense } from "react";
+import { createBrowserRouter, type RouteObject } from "react-router-dom";
 
 import AdminLayout from "@/app/layout/AdminLayout";
+import PageLoader from "@/app/PageLoader";
+import NotFoundPage from "@/app/pages/NotFoundPage";
+import RouteErrorPage from "@/app/pages/RouteErrorPage";
+import { childPath, PATHS } from "@/app/paths";
 import RequireAuth from "@/features/auth/components/RequireAuth";
-import { ADMIN_LAYOUT_ROLES } from "@/shared/utils/permissions";
+import { ADMIN_LAYOUT_ROLES, APPLICANT_SIDE_ROLES } from "@/shared/utils/permissions";
+import type { UserRole } from "@/types";
 
-import DashboardPage from "@/features/dashboard/pages/DashboardPage";
-import VehiclePage from "@/features/fleet/pages/VehiclePage";
-import DriverPage from "@/features/fleet/pages/DriverPage";
-import TransportSchedulePage from "@/features/fleet/pages/TransportSchedulePage";
-import SchedulePage from "@/features/fleet/pages/SchedulePage";
-import NotificationsPage from "@/features/notifications/pages/NotificationsPage";
-import VehicleDetailsPage from "@/features/fleet/pages/VehicleDetailsPage";
-import RequisitionsPage from "@/features/requisitions/pages/RequisitionsPage";
-import MileagePage from "@/features/mileage/pages/MileagePage";
-import AuthoritiesPage from "@/features/directory/pages/AuthoritiesPage";
-import DesignationsPage from "@/features/directory/pages/DesignationsPage";
-import DirectoryUnitsPage from "@/features/directory/pages/DirectoryUnitsPage";
-import ImportPage from "@/features/directory/pages/ImportPage";
-import PeoplePage from "@/features/directory/pages/PeoplePage";
-import UsersPage from "@/features/users/pages/UsersPage";
-import ProfilePage from "@/features/users/pages/ProfilePage";
-import ApplyRequisitionPage from "@/features/requisitions/pages/ApplyRequisitionPage";
-import ApplicantDashboardPage from "@/features/dashboard/pages/ApplicantDashboardPage";
-import MyRequisitionsPage from "@/features/requisitions/pages/MyRequisitionsPage";
-import MyMileagePage from "@/features/mileage/pages/MyMileagePage";
+// Each page is its own file, downloaded the first time it is opened, so the first visit does not
+// load the code of every screen (the directory, the PDF slips, the fleet pages…) at once.
+const LoginPage = lazy(() => import("@/features/auth/pages/LoginPage"));
+const OtpPage = lazy(() => import("@/features/auth/pages/OtpPage"));
+const ProfileSetupPage = lazy(() => import("@/features/auth/pages/ProfileSetupPage"));
+const RegisterPage = lazy(() => import("@/features/auth/pages/RegisterPage"));
+const ApplicantDashboardPage = lazy(
+  () => import("@/features/dashboard/pages/ApplicantDashboardPage"),
+);
+const DashboardPage = lazy(() => import("@/features/dashboard/pages/DashboardPage"));
+const AuthoritiesPage = lazy(() => import("@/features/directory/pages/AuthoritiesPage"));
+const DesignationsPage = lazy(() => import("@/features/directory/pages/DesignationsPage"));
+const DirectoryUnitsPage = lazy(() => import("@/features/directory/pages/DirectoryUnitsPage"));
+const ImportPage = lazy(() => import("@/features/directory/pages/ImportPage"));
+const PeoplePage = lazy(() => import("@/features/directory/pages/PeoplePage"));
+const DriverPage = lazy(() => import("@/features/fleet/pages/DriverPage"));
+const SchedulePage = lazy(() => import("@/features/fleet/pages/SchedulePage"));
+const TransportSchedulePage = lazy(() => import("@/features/fleet/pages/TransportSchedulePage"));
+const VehiclePage = lazy(() => import("@/features/fleet/pages/VehiclePage"));
+const LandingPage = lazy(() => import("@/features/landing/pages/LandingPage"));
+const MileagePage = lazy(() => import("@/features/mileage/pages/MileagePage"));
+const MyMileagePage = lazy(() => import("@/features/mileage/pages/MyMileagePage"));
+const NotificationsPage = lazy(() => import("@/features/notifications/pages/NotificationsPage"));
+const ApplyRequisitionPage = lazy(
+  () => import("@/features/requisitions/pages/ApplyRequisitionPage"),
+);
+const MyRequisitionsPage = lazy(() => import("@/features/requisitions/pages/MyRequisitionsPage"));
+const RecommendedByMePage = lazy(
+  () => import("@/features/requisitions/pages/recommender/RecommendedByMePage"),
+);
+const RecommenderInboxPage = lazy(
+  () => import("@/features/requisitions/pages/recommender/RecommenderInboxPage"),
+);
+const RecommenderRequisitionDetailPage = lazy(
+  () => import("@/features/requisitions/pages/recommender/RecommenderRequisitionDetailPage"),
+);
+const RequisitionsPage = lazy(() => import("@/features/requisitions/pages/RequisitionsPage"));
+const ProfilePage = lazy(() => import("@/features/users/pages/ProfilePage"));
+const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
 
-import RecommenderInboxPage from "@/features/requisitions/pages/recommender/RecommenderInboxPage";
-import RecommendedByMePage from "@/features/requisitions/pages/recommender/RecommendedByMePage";
-import RecommenderRequisitionDetailPage from "@/features/requisitions/pages/recommender/RecommenderRequisitionDetailPage";
+/** Signed-in only; with `roles`, only those roles (others go to their own home page). */
+function guard(element: ReactNode, roles?: ReadonlyArray<UserRole>): ReactNode {
+  return <RequireAuth roles={roles}>{page(element)}</RequireAuth>;
+}
 
-import RegisterPage from "@/features/auth/pages/RegisterPage";
-import OtpPage from "@/features/auth/pages/OtpPage";
-import ProfileSetupPage from "@/features/auth/pages/ProfileSetupPage";
-import LoginPage from "@/features/auth/pages/LoginPage";
-import LandingPage from "@/features/landing/pages/LandingPage";
+/** A lazily loaded page, with a spinner while its code downloads. */
+function page(element: ReactNode): ReactNode {
+  return <Suspense fallback={<PageLoader />}>{element}</Suspense>;
+}
 
-const router = createBrowserRouter([
+const TRANSPORT_IN_CHARGE: ReadonlyArray<UserRole> = ["TransportInCharge"];
+const TRANSPORT_OFFICE: ReadonlyArray<UserRole> = ["TransportInCharge", "TransportAdministrator"];
+const SUPER_ADMIN: ReadonlyArray<UserRole> = ["SuperAdmin"];
+const HEAD: ReadonlyArray<UserRole> = ["DepartmentHead"];
+
+/**
+ * Pages inside the /admin shell, by who may open them. These match the sidebar (Sidebar.tsx): a
+ * role never sees a link to a page it would be sent away from. Requirements §18 decide the split:
+ * fleet and mileage are the In-Charge's, requisitions the Transport Office's, the directory and
+ * accounts the Super Admin's.
+ */
+const adminChildren: RouteObject[] = [
+  { index: true, element: page(<DashboardPage />) },
+  // Every role in the shell has a profile and notifications.
+  { path: childPath(PATHS.adminProfile), element: page(<ProfilePage />) },
+  { path: childPath(PATHS.adminNotifications), element: page(<NotificationsPage />) },
+
+  // Transport In-Charge
+  { path: childPath(PATHS.vehicles), element: guard(<VehiclePage />, TRANSPORT_IN_CHARGE) },
+  { path: childPath(PATHS.drivers), element: guard(<DriverPage />, TRANSPORT_IN_CHARGE) },
   {
-    path: "/",
-    element: <LandingPage />,
+    path: childPath(PATHS.transportSchedule),
+    element: guard(<TransportSchedulePage />, TRANSPORT_IN_CHARGE),
   },
   {
-    path: "/login",
-    element: <LoginPage />,
+    path: childPath(PATHS.scheduleLookup),
+    element: guard(<SchedulePage />, TRANSPORT_IN_CHARGE),
+  },
+  { path: childPath(PATHS.mileage), element: guard(<MileagePage />, TRANSPORT_IN_CHARGE) },
+
+  // Transport In-Charge and Transport Administrator
+  {
+    path: childPath(PATHS.requisitions),
+    element: guard(<RequisitionsPage />, TRANSPORT_OFFICE),
+  },
+
+  // Super Admin: accounts and the university directory
+  { path: childPath(PATHS.users), element: guard(<UsersPage />, SUPER_ADMIN) },
+  { path: childPath(PATHS.people), element: guard(<PeoplePage />, SUPER_ADMIN) },
+  { path: childPath(PATHS.importPeople), element: guard(<ImportPage />, SUPER_ADMIN) },
+  { path: childPath(PATHS.authorities), element: guard(<AuthoritiesPage />, SUPER_ADMIN) },
+  {
+    path: childPath(PATHS.departments),
+    element: guard(<DirectoryUnitsPage kind="Department" />, SUPER_ADMIN),
   },
   {
-    path: "/register",
-    element: <RegisterPage />,
+    path: childPath(PATHS.offices),
+    element: guard(<DirectoryUnitsPage kind="Office" />, SUPER_ADMIN),
   },
+  { path: childPath(PATHS.designations), element: guard(<DesignationsPage />, SUPER_ADMIN) },
+
+  // Department / Office Head: requisitions waiting for their recommendation
+  { path: childPath(PATHS.recommender), element: guard(<RecommenderInboxPage />, HEAD) },
+  { path: childPath(PATHS.recommenderHistory), element: guard(<RecommendedByMePage />, HEAD) },
   {
-    path: "/otp",
-    element: <OtpPage />,
+    path: `${childPath(PATHS.recommender)}/:requisitionId`,
+    element: guard(<RecommenderRequisitionDetailPage />, HEAD),
   },
+];
+
+const routes: RouteObject[] = [
   {
-    path: "/profile-setup",
-    element: (
-      <RequireAuth>
-        <ProfileSetupPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    // Applicant landing page after login, restricted to the
-    // Applicant role the same way /admin/users is restricted to
-    // SuperAdmin: this page's stats/shortcuts only make sense for an
-    // applicant's own requisitions, not the Transport Office roles or
-    // DepartmentHead (who both land on /admin instead — see LoginPage).
-    path: "/dashboard",
-    element: (
-      <RequireAuth roles={["Applicant"]}>
-        <ApplicantDashboardPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    // Applicants have no /admin access, so they need their own
-    // top-level route to the same NotificationsPage the admin shell
-    // uses (it's already generic over useNotifications()'s per-user
-    // filtering, so no separate page is needed — just a route an
-    // Applicant can actually reach).
-    path: "/notifications",
-    element: (
-      <RequireAuth roles={["Applicant"]}>
-        <NotificationsPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: "/apply",
-    element: (
-      <RequireAuth>
-        <ApplyRequisitionPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: "/my-requisitions",
-    element: (
-      <RequireAuth>
-        <MyRequisitionsPage />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: "/my-mileage",
-    element: (
-      <RequireAuth>
-        <MyMileagePage />
-      </RequireAuth>
-    ),
-  },
-  {
-    path: "/admin",
-    element: (
-      <RequireAuth roles={ADMIN_LAYOUT_ROLES}>
-        <AdminLayout />
-      </RequireAuth>
-    ),
+    // Every page shares one friendly error screen instead of React Router's developer screen.
+    errorElement: <RouteErrorPage />,
     children: [
+      // Public
+      { path: PATHS.home, element: page(<LandingPage />) },
+      { path: PATHS.login, element: page(<LoginPage />) },
+      { path: PATHS.register, element: page(<RegisterPage />) },
+      { path: PATHS.otp, element: page(<OtpPage />) },
+
+      // Any signed-in user who still has to finish (or wants to edit) their profile
+      { path: PATHS.profileSetup, element: guard(<ProfileSetupPage />) },
+
+      // Applicants. A Department Head's own dashboard and notifications live under /admin.
+      { path: PATHS.dashboard, element: guard(<ApplicantDashboardPage />, ["Applicant"]) },
+      { path: PATHS.notifications, element: guard(<NotificationsPage />, ["Applicant"]) },
+
+      // Everyone who applies for vehicles: Applicants and Department / Office Heads
+      { path: PATHS.apply, element: guard(<ApplyRequisitionPage />, APPLICANT_SIDE_ROLES) },
+      { path: PATHS.myRequisitions, element: guard(<MyRequisitionsPage />, APPLICANT_SIDE_ROLES) },
+      { path: PATHS.myMileage, element: guard(<MyMileagePage />, APPLICANT_SIDE_ROLES) },
+
+      // Staff and heads
       {
-        // Shared landing page for everyone under the /admin shell.
-        index: true,
-        element: <DashboardPage />,
+        path: PATHS.admin,
+        element: guard(<AdminLayout />, ADMIN_LAYOUT_ROLES),
+        children: adminChildren,
       },
-      {
-        // TIC-only per the corrected requirements
-        // (Super Admin and Transport Administrator no longer manage
-        // vehicles/drivers/schedule at all, not just "don't see the nav
-        // link for it"). Narrowed from the shared ADMIN_ROLES guard.
-        path: "vehicle",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <VehiclePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "driver",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <DriverPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "transport-schedule",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <TransportSchedulePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "schedule",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <SchedulePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        // Super Admin dropped; requisitions is now
-        // TIC + Transport Administrator only, matching "Super Admin's
-        // only surface is accounts."
-        path: "requisitions",
-        element: (
-          <RequireAuth roles={["TransportInCharge", "TransportAdministrator"]}>
-            <RequisitionsPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        // Mileage for the Transport In-Charge: trips waiting for a distance, and those recorded.
-        path: "mileage",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <MileagePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        // Super Admin console. Narrower than the shared
-        // ADMIN_ROLES guard every other admin page uses: this page is
-        // genuinely Super-Admin-exclusive (account activation, role
-        // reassignment), not just Transport-Office-staff-shared.
-        path: "users",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <UsersPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        // The university directory, Super Admin only: the people who may register, the departments
-        // and offices they and requisitions are filed under, and the designations people hold.
-        path: "directory/people",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <PeoplePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "directory/import",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <ImportPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "directory/authorities",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <AuthoritiesPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "directory/departments",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <DirectoryUnitsPage kind="Department" />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "directory/offices",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <DirectoryUnitsPage kind="Office" />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "directory/designations",
-        element: (
-          <RequireAuth roles={["SuperAdmin"]}>
-            <DesignationsPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        // Self-service profile edit, open to the
-        // whole /admin shell like notifications: every role that has a
-        // navbar dropdown to reach this from should be able to use it.
-        path: "profile",
-        element: <ProfilePage />,
-      },
-      {
-        // Left open to the whole /admin shell (admin roles + DepartmentHead)
-        // since recommenders get their own notifications too.
-        path: "notifications",
-        element: <NotificationsPage />,
-      },
-      {
-        path: "vehicle/:vehicleId",
-        element: (
-          <RequireAuth roles={["TransportInCharge"]}>
-            <VehicleDetailsPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "recommender",
-        element: (
-          <RequireAuth roles={["DepartmentHead"]}>
-            <RecommenderInboxPage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "recommender/history",
-        element: (
-          <RequireAuth roles={["DepartmentHead"]}>
-            <RecommendedByMePage />
-          </RequireAuth>
-        ),
-      },
-      {
-        path: "recommender/:requisitionId",
-        element: (
-          <RequireAuth roles={["DepartmentHead"]}>
-            <RecommenderRequisitionDetailPage />
-          </RequireAuth>
-        ),
-      },
+
+      { path: "*", element: <NotFoundPage /> },
     ],
   },
-]);
+];
+
+const router = createBrowserRouter(routes);
 
 export default router;

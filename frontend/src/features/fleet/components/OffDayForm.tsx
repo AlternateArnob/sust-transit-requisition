@@ -2,13 +2,13 @@ import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
-import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
-import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import { type GuardConflict, guardConflict } from "@/shared/api/guardConflict";
 import type { OffDayInput } from "@/shared/api/offDays";
-
-import { WEEKDAYS, type OffDayType, type Weekday } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { FULL_WIDTH_INPUT_CLASS, FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
+import { type OffDayType, type Weekday, WEEKDAYS } from "@/types";
 
 interface OffDayFormProps {
   /** Rejects with the server's error (an allocation falls on that day, duplicate off-day, ...). */
@@ -97,11 +97,10 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
           Vehicle
         </label>
 
-        <select
+        <Select
           id="offDayVehicle"
           value={vehicleId}
           onChange={(event) => setVehicleId(event.target.value)}
-          className={FULL_WIDTH_SELECT_CLASS}
         >
           <option value="">Select a vehicle</option>
 
@@ -110,7 +109,7 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
               {vehicle.registrationNumber} — {vehicle.category}
             </option>
           ))}
-        </select>
+        </Select>
 
         {errors.vehicleId && <p className="mt-1 text-xs text-error">{errors.vehicleId}</p>}
       </div>
@@ -149,12 +148,11 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
             Date
           </label>
 
-          <input
+          <Input
             id="offDayDate"
             type="date"
             value={date}
             onChange={(event) => setDate(event.target.value)}
-            className={FULL_WIDTH_INPUT_CLASS}
           />
 
           {errors.date && <p className="mt-1 text-xs text-error">{errors.date}</p>}
@@ -165,18 +163,17 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
             Weekday
           </label>
 
-          <select
+          <Select
             id="offDayWeekday"
             value={weekday}
             onChange={(event) => setWeekday(event.target.value as Weekday)}
-            className={FULL_WIDTH_SELECT_CLASS}
           >
             {WEEKDAYS.map((day) => (
               <option key={day} value={day}>
                 {day}
               </option>
             ))}
-          </select>
+          </Select>
 
           {errors.weekday && <p className="mt-1 text-xs text-error">{errors.weekday}</p>}
         </div>
@@ -211,13 +208,13 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
 
       {/* Buttons */}
       <div className="flex justify-end gap-3 border-t border-border pt-4">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Mark Off-Day"}
-        </button>
+        </Button>
       </div>
     </form>
   );

@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
 import { notificationTarget } from "@/features/notifications/utils/notificationUtils";
-
+import Button from "@/shared/ui/Button";
+import { formatDateTime } from "@/shared/utils/date";
+import { isApplicant } from "@/shared/utils/permissions";
 import type { AppNotification } from "@/types";
 
 export default function NotificationBell() {
@@ -70,13 +73,9 @@ export default function NotificationBell() {
             <p className="text-sm font-medium text-text">Notifications</p>
 
             {unreadCount > 0 && (
-              <button
-                type="button"
-                onClick={markAllAsRead}
-                className="text-xs font-medium text-secondary hover:underline"
-              >
+              <Button variant="link" size="sm" onClick={markAllAsRead}>
                 Mark all read
-              </button>
+              </Button>
             )}
           </div>
 
@@ -96,7 +95,7 @@ export default function NotificationBell() {
                   <p className="text-xs font-medium text-primary">{notification.type}</p>
                   <p className="mt-0.5 text-sm text-text">{notification.message}</p>
                   <p className="mt-1 text-xs text-text-muted">
-                    {new Date(notification.timestamp).toLocaleString()}
+                    {formatDateTime(notification.timestamp)}
                   </p>
                 </button>
               ))
@@ -104,18 +103,18 @@ export default function NotificationBell() {
           </div>
 
           <div className="border-t border-border px-4 py-2 text-center">
-            <button
-              type="button"
+            <Button
+              variant="link"
+              size="sm"
               onClick={() => {
                 setIsOpen(false);
                 navigate(
-                  currentUser?.role === "Applicant" ? "/notifications" : "/admin/notifications",
+                  isApplicant(currentUser?.role) ? PATHS.notifications : PATHS.adminNotifications,
                 );
               }}
-              className="text-xs font-medium text-secondary hover:underline"
             >
               See More
-            </button>
+            </Button>
           </div>
         </div>
       )}

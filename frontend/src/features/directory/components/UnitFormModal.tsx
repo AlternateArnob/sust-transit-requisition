@@ -7,8 +7,9 @@ import {
 } from "@/features/directory/utils/directoryForms";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DirectoryUnit, UnitKind } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
 
 const KIND_LABEL: Record<UnitKind, string> = { Department: "department", Office: "office" };
@@ -64,12 +65,7 @@ export default function UnitFormModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Name</span>
-          <input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={INPUT_CLASS}
-          />
+          <Input type="text" value={name} onChange={(event) => setName(event.target.value)} />
           {unit && isRename(unit, name) ? (
             <span className="text-xs text-text-muted">
               Renaming updates every person, account and requisition that uses this name.
@@ -79,12 +75,11 @@ export default function UnitFormModal({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Short code (optional)</span>
-          <input
+          <Input
             type="text"
             value={shortCode}
             onChange={(event) => setShortCode(event.target.value)}
             placeholder="CSE"
-            className={INPUT_CLASS}
           />
           <span className="text-xs text-text-muted">
             {codeProblem ?? `2 to 20 letters or digits, unique among ${label}s.`}
@@ -94,24 +89,19 @@ export default function UnitFormModal({
         {kind === "Department" ? (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-text">School (optional)</span>
-            <input
-              type="text"
-              value={school}
-              onChange={(event) => setSchool(event.target.value)}
-              className={INPUT_CLASS}
-            />
+            <Input type="text" value={school} onChange={(event) => setSchool(event.target.value)} />
           </label>
         ) : null}
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : unit ? "Save Changes" : `Add ${label}`}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

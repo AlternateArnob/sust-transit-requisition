@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { ApiError, apiRequest } from "./client";
 import {
   assignAuthority,

@@ -1,4 +1,5 @@
 import type { Driver, RejectionReason, Requisition, Vehicle } from "@/types";
+
 import { apiRequest } from "./client";
 
 // Per-trip calls of the Transport Office (Part 1 §12.9): vehicle options, allocation, and the

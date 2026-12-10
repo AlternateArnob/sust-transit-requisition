@@ -1,18 +1,19 @@
 import { useState } from "react";
 
-import useVehicles from "@/features/fleet/hooks/useVehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 import useScheduleLookup from "@/features/fleet/hooks/useScheduleLookup";
-import { errorMessage } from "@/shared/api/client";
-
-import { formatTimeDisplay, todayString } from "@/features/fleet/utils/scheduleUtils";
+import useVehicles from "@/features/fleet/hooks/useVehicles";
+import { formatTimeDisplay } from "@/features/fleet/utils/scheduleUtils";
+import Button from "@/shared/ui/Button";
+import Card from "@/shared/ui/Card";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import FormField from "@/shared/ui/FormField";
+import { EMPTY_STATE_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  FULL_WIDTH_INPUT_CLASS,
-  FULL_WIDTH_SELECT_CLASS,
-} from "@/shared/ui/formStyles";
+import Select from "@/shared/ui/Select";
+import Spinner from "@/shared/ui/Spinner";
+import { formatDate, todayInDhaka } from "@/shared/utils/date";
 
 type LookupMode = "vehicle" | "driver";
 
@@ -23,7 +24,7 @@ export default function SchedulePage() {
   const [mode, setMode] = useState<LookupMode>("vehicle");
   const [selectedVehicleId, setSelectedVehicleId] = useState("");
   const [selectedDriverId, setSelectedDriverId] = useState("");
-  const [date, setDate] = useState(todayString());
+  const [date, setDate] = useState(todayInDhaka);
 
   const activeDrivers = drivers.filter((member) => member.status === "Active");
 
@@ -50,15 +51,6 @@ export default function SchedulePage() {
     a.startTime.localeCompare(b.startTime),
   );
 
-  function formatDate(dateString: string) {
-    return new Date(`${dateString}T00:00:00`).toLocaleDateString(undefined, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-    });
-  }
-
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -67,101 +59,64 @@ export default function SchedulePage() {
         subtitle="Check a vehicle's or driver's commitments on a specific date"
       />
 
-      {/* Controls */}
-      <div className="rounded-lg border border-border bg-white shadow-sm p-5">
-        {/* Mode Toggle */}
-        <div className="mb-4 flex gap-2">
-          <button
-            type="button"
+      <Card>
+        <div className="mb-4 flex gap-2" role="group" aria-label="Look up by">
+          <Button
+            size="sm"
+            variant={mode === "vehicle" ? "primary" : "secondary"}
+            aria-pressed={mode === "vehicle"}
             onClick={() => setMode("vehicle")}
-            className={`h-9 rounded-md px-4 text-sm font-medium ${
-              mode === "vehicle"
-                ? "bg-primary text-white"
-                : "border border-border text-secondary hover:bg-surface"
-            }`}
           >
             By Vehicle
-          </button>
-
-          <button
-            type="button"
+          </Button>
+          <Button
+            size="sm"
+            variant={mode === "driver" ? "primary" : "secondary"}
+            aria-pressed={mode === "driver"}
             onClick={() => setMode("driver")}
-            className={`h-9 rounded-md px-4 text-sm font-medium ${
-              mode === "driver"
-                ? "bg-primary text-white"
-                : "border border-border text-secondary hover:bg-surface"
-            }`}
           >
             By Driver
-          </button>
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {mode === "vehicle" ? (
-            <div>
-              <label htmlFor="vehicleSelect" className="mb-1.5 block text-sm font-medium text-text">
-                Vehicle
-              </label>
-
-              <select
-                id="vehicleSelect"
+            <FormField label="Vehicle">
+              <Select
                 value={selectedVehicleId}
                 onChange={(event) => setSelectedVehicleId(event.target.value)}
-                className={FULL_WIDTH_SELECT_CLASS}
-              >
-                <option value="">Select a vehicle</option>
-
-                {vehicles.map((vehicle) => (
-                  <option key={vehicle.id} value={vehicle.id}>
-                    {vehicle.registrationNumber} — {vehicle.category}
-                  </option>
-                ))}
-              </select>
-            </div>
+                placeholder="Select a vehicle"
+                options={vehicles.map((vehicle) => ({
+                  value: vehicle.id,
+                  label: `${vehicle.registrationNumber} — ${vehicle.category}`,
+                }))}
+              />
+            </FormField>
           ) : (
-            <div>
-              <label htmlFor="driverSelect" className="mb-1.5 block text-sm font-medium text-text">
-                Driver
-              </label>
-
-              <select
-                id="driverSelect"
+            <FormField label="Driver">
+              <Select
                 value={selectedDriverId}
                 onChange={(event) => setSelectedDriverId(event.target.value)}
-                className={FULL_WIDTH_SELECT_CLASS}
-              >
-                <option value="">Select a driver</option>
-
-                {activeDrivers.map((member) => (
-                  <option key={member.id} value={member.id}>
-                    {member.name} — {member.designation}
-                  </option>
-                ))}
-              </select>
-            </div>
+                placeholder="Select a driver"
+                options={activeDrivers.map((member) => ({
+                  value: member.id,
+                  label: `${member.name} — ${member.designation}`,
+                }))}
+              />
+            </FormField>
           )}
 
-          <div>
-            <label htmlFor="dateSelect" className="mb-1.5 block text-sm font-medium text-text">
-              Date
-            </label>
-
-            <input
-              id="dateSelect"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              className={FULL_WIDTH_INPUT_CLASS}
-            />
-          </div>
+          <FormField label="Date">
+            <Input type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+          </FormField>
         </div>
-      </div>
+      </Card>
 
-      {lookup.error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(lookup.error)}</p> : null}
+      <ErrorBanner error={lookup.error} />
 
       {/* Empty state: driver picked but no vehicle assigned */}
       {mode === "driver" && selectedDriver && !selectedDriver.permanentVehicleId && (
-        <div className="rounded-lg border border-border bg-white shadow-sm p-8 text-center">
+        <div className="rounded-lg border border-border bg-white p-8 text-center shadow-sm">
           <p className="font-medium text-text">
             {selectedDriver.name} has no permanently assigned vehicle
           </p>
@@ -174,7 +129,7 @@ export default function SchedulePage() {
 
       {/* Empty state: nothing selected yet */}
       {!targetVehicleId && !(mode === "driver" && selectedDriver) && (
-        <div className="rounded-lg border border-border bg-white shadow-sm p-8 text-center">
+        <div className="rounded-lg border border-border bg-white p-8 text-center shadow-sm">
           <p className="font-medium text-text">Nothing selected yet</p>
 
           <p className="mt-1 text-sm text-text-muted">
@@ -194,7 +149,8 @@ export default function SchedulePage() {
               </p>
 
               <p className="mt-0.5 text-sm text-text-muted">
-                {formatDate(date)} ({weekday})
+                {formatDate(date)}
+                {weekday ? ` (${weekday})` : ""}
                 {assignedDriver
                   ? ` · Driver: ${assignedDriver.name}`
                   : " · No permanent driver assigned"}
@@ -212,83 +168,89 @@ export default function SchedulePage() {
             </span>
           </div>
 
-          <div className="space-y-4 p-5">
-            {/* Under Maintenance / Out-of-Service warning */}
-            {targetVehicle.operationalStatus !== "Active" && (
-              <div className="rounded-md border border-form-warn-border bg-form-warn-bg px-4 py-3">
-                <p className="text-sm font-medium text-warning">
-                  This vehicle is {targetVehicle.operationalStatus} and is not eligible for
-                  requisition allocation.
-                </p>
-              </div>
-            )}
-
-            {/* Off-day warning */}
-            {offDay && (
-              <div className="rounded-md border border-error/30 bg-error-bg/50 px-4 py-3">
-                <p className="text-sm font-medium text-error">
-                  Marked unavailable on this date —{" "}
-                  {offDay.type === "One-time"
-                    ? "one-time off-day"
-                    : `recurring off-day (every ${offDay.weekday})`}
-                  {offDay.reason ? ` · ${offDay.reason}` : ""}
-                </p>
-              </div>
-            )}
-
-            {/* Student transport commitment */}
-            <div>
-              <p className="mb-2 text-sm font-medium text-text">Student Transport</p>
-
-              {studentTransportTime ? (
-                <div
-                  className={`rounded-md border px-4 py-3 ${
-                    offDay ? "border-border bg-surface opacity-70" : "border-border bg-white"
-                  }`}
-                >
-                  <p className="text-sm font-medium text-text">
-                    Used for student transport on this day until{" "}
-                    {formatTimeDisplay(studentTransportTime)}
-                  </p>
-
-                  <p className="mt-1 text-sm text-text-muted">
-                    Requisition allocations cannot start before this time on {weekday}.
+          {lookup.isLoading ? (
+            <div className="flex justify-center p-8">
+              <Spinner label="Checking the schedule…" />
+            </div>
+          ) : (
+            <div className="space-y-4 p-5">
+              {/* Under Maintenance / Out-of-Service warning */}
+              {targetVehicle.operationalStatus !== "Active" && (
+                <div className="rounded-md border border-form-warn-border bg-form-warn-bg px-4 py-3">
+                  <p className="text-sm font-medium text-warning">
+                    This vehicle is {targetVehicle.operationalStatus} and is not eligible for
+                    requisition allocation.
                   </p>
                 </div>
-              ) : (
-                <p className={EMPTY_STATE_CLASS}>
-                  This vehicle is free all day on {weekday ?? "this date"} — no student transport
-                  schedule applies.
-                </p>
               )}
-            </div>
 
-            {/* Requisition allocations on this date */}
-            <div>
-              <p className="mb-2 text-sm font-medium text-text">Requisition Allocations</p>
-
-              {dayAllocations.length === 0 ? (
-                <p className={EMPTY_STATE_CLASS}>
-                  No requisition trips allocated to this vehicle on {formatDate(date)}.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {dayAllocations.map((allocation) => (
-                    <li
-                      key={allocation.tripId}
-                      className="rounded-md border border-border bg-white px-4 py-3"
-                    >
-                      <p className="text-sm font-medium text-text">
-                        {formatTimeDisplay(allocation.startTime)}–
-                        {formatTimeDisplay(allocation.endTime)}
-                      </p>
-                      <p className="mt-0.5 text-sm text-text-muted">{allocation.purpose}</p>
-                    </li>
-                  ))}
-                </ul>
+              {/* Off-day warning */}
+              {offDay && (
+                <div className="rounded-md border border-error/30 bg-error-bg/50 px-4 py-3">
+                  <p className="text-sm font-medium text-error">
+                    Marked unavailable on this date —{" "}
+                    {offDay.type === "One-time"
+                      ? "one-time off-day"
+                      : `recurring off-day (every ${offDay.weekday})`}
+                    {offDay.reason ? ` · ${offDay.reason}` : ""}
+                  </p>
+                </div>
               )}
+
+              {/* Student transport commitment */}
+              <div>
+                <p className="mb-2 text-sm font-medium text-text">Student Transport</p>
+
+                {studentTransportTime ? (
+                  <div
+                    className={`rounded-md border px-4 py-3 ${
+                      offDay ? "border-border bg-surface opacity-70" : "border-border bg-white"
+                    }`}
+                  >
+                    <p className="text-sm font-medium text-text">
+                      Used for student transport on this day until{" "}
+                      {formatTimeDisplay(studentTransportTime)}
+                    </p>
+
+                    <p className="mt-1 text-sm text-text-muted">
+                      Requisition allocations cannot start before this time on {weekday}.
+                    </p>
+                  </div>
+                ) : (
+                  <p className={EMPTY_STATE_CLASS}>
+                    This vehicle is free all day on {weekday ?? "this date"} — no student transport
+                    schedule applies.
+                  </p>
+                )}
+              </div>
+
+              {/* Requisition allocations on this date */}
+              <div>
+                <p className="mb-2 text-sm font-medium text-text">Requisition Allocations</p>
+
+                {dayAllocations.length === 0 ? (
+                  <p className={EMPTY_STATE_CLASS}>
+                    No requisition trips allocated to this vehicle on {formatDate(date)}.
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {dayAllocations.map((allocation) => (
+                      <li
+                        key={allocation.tripId}
+                        className="rounded-md border border-border bg-white px-4 py-3"
+                      >
+                        <p className="text-sm font-medium text-text">
+                          {formatTimeDisplay(allocation.startTime)}–
+                          {formatTimeDisplay(allocation.endTime)}
+                        </p>
+                        <p className="mt-0.5 text-sm text-text-muted">{allocation.purpose}</p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       )}
     </div>

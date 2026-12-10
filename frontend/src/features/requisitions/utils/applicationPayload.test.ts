@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+
 import { ApiError } from "@/shared/api/client";
 import type { TripDraft } from "@/types";
+
 import { applicationErrors, buildRequisitionInput } from "./applicationPayload";
 
 const trip = (overrides: Partial<TripDraft> = {}): TripDraft => ({

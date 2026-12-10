@@ -1,14 +1,15 @@
 import { Link, Navigate } from "react-router-dom";
 
+import { PATHS, pathTo } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import { useRecommenderHistory } from "@/features/requisitions/hooks/useRecommender";
-import { errorMessage } from "@/shared/api/client";
-
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
+import { errorMessage } from "@/shared/api/client";
 import DataTable from "@/shared/ui/DataTable";
 import PageTitle from "@/shared/ui/PageTitle";
 import { ApplicationStatusBadge } from "@/shared/ui/StatusBadge";
-
+import { formatDate } from "@/shared/utils/date";
+import { isDepartmentHead } from "@/shared/utils/permissions";
 import type { Requisition } from "@/types";
 
 /**
@@ -20,17 +21,14 @@ export default function RecommendedByMePage() {
   const { currentUser } = useAuth();
   const { history, isLoading, error } = useRecommenderHistory();
 
-  if (!currentUser || currentUser.role !== "DepartmentHead") {
-    return <Navigate to="/login" replace />;
+  if (!currentUser || !isDepartmentHead(currentUser.role)) {
+    return <Navigate to={PATHS.login} replace />;
   }
 
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          to="/admin/recommender"
-          className="text-xs font-medium text-secondary hover:underline"
-        >
+        <Link to={PATHS.recommender} className="text-xs font-medium text-secondary hover:underline">
           ← Back to requests
         </Link>
         <div className="mt-2">
@@ -63,8 +61,7 @@ export default function RecommendedByMePage() {
           },
           {
             header: "Recommended on",
-            render: (row) =>
-              row.recommendedAt ? new Date(row.recommendedAt).toLocaleDateString() : "—",
+            render: (row) => formatDate(row.recommendedAt),
           },
           {
             header: "Your message",
@@ -79,7 +76,7 @@ export default function RecommendedByMePage() {
             align: "right",
             render: (row) => (
               <Link
-                to={`/admin/recommender/${row.id}`}
+                to={pathTo.recommenderRequisition(row.id)}
                 className="text-sm font-medium text-secondary hover:underline"
               >
                 View →

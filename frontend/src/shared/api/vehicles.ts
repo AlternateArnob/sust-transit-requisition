@@ -1,4 +1,5 @@
 import type { Vehicle, VehicleCategory, VehicleStatus } from "@/types";
+
 import { apiRequest } from "./client";
 
 // `/vehicles` (Part 1 §12.6). The server checks duplicate registrations, the one-driver-per-vehicle

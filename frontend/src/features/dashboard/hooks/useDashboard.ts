@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import useAuth from "@/features/auth/hooks/useAuth";
 import * as api from "@/shared/api/dashboard";
 import useStaffEnabled from "@/shared/api/useStaffEnabled";
+import { isApplicantSide } from "@/shared/utils/permissions";
 
 /** Transport In-Charge, Administrator and Super Admin: fleet, queue and today's allocations. */
 export function useOperationsDashboard() {
@@ -21,9 +22,7 @@ export function useOperationsDashboard() {
 export function useApplicantDashboard() {
   const { currentUser } = useAuth();
   const enabled = Boolean(
-    currentUser &&
-    !currentUser.nextStep &&
-    (currentUser.role === "Applicant" || currentUser.role === "DepartmentHead"),
+    currentUser && !currentUser.nextStep && isApplicantSide(currentUser.role),
   );
   const result = useQuery({
     queryKey: ["dashboard", "applicant"],

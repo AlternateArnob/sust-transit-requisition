@@ -35,13 +35,3 @@ export function getTripStatusCounts(trips: Trip[]) {
 export function formatDateRange(startDate: string, endDate: string): string {
   return startDate === endDate ? startDate : `${startDate} → ${endDate}`;
 }
-
-/** (FRD §18) A visible type badge per requisition, same pill
- *  visual language as the ApplicationStatus badges already used in
- *  RequisitionsPage/RequisitionDetail, so the queue reads as one
- *  consistent tagging system rather than two different UI patterns. */
-export function requisitionTypeBadgeClass(type: Requisition["requisitionType"]) {
-  if (type === "Personal") return "bg-type-personal-bg text-type-personal";
-  if (type === "Departmental/Official") return "bg-type-official-bg text-type-official";
-  return "bg-type-club-bg text-type-club"; // Club
-}

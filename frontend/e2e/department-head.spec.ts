@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
+
 import {
-  STAFF,
-  STAFF_PASSWORD,
-  USER_PASSWORD,
   apiContext,
   createTeacher,
   login,
   makeDepartmentHead,
+  STAFF,
+  STAFF_PASSWORD,
   submitRequisition,
   unique,
+  USER_PASSWORD,
 } from "./helpers/api.ts";
 import { loginViaUi } from "./helpers/ui.ts";
 

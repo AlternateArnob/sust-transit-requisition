@@ -5,22 +5,17 @@ import useAuthorities from "@/features/directory/hooks/useAuthorities";
 import { authorityLabel } from "@/features/directory/utils/authorityForm";
 import { errorMessage } from "@/shared/api/client";
 import type { DirectoryAuthority } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  SELECT_CLASS,
-  TABLE_CARD_CLASS,
-  TABLE_HEAD_CLASS,
-} from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import Modal from "@/shared/ui/Modal";
 import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
+import { formatDate } from "@/shared/utils/date";
 
 const PAGE_SIZE = 20;
 
 type StateFilter = "active" | "ended" | "all";
-
-const formatDate = (iso: string): string => new Date(iso).toLocaleDateString();
 
 /**
  * Approval authorities (Super Admin): who may recommend requisitions for which department or
@@ -63,35 +58,27 @@ export default function AuthoritiesPage() {
       <PageTitle
         title="Approval authorities"
         subtitle="Who may recommend requisitions for each department and office. A requisition whose department or office has no one assigned shows “Waiting for authority assignment” until you assign someone here."
-        actions={
-          <button
-            type="button"
-            onClick={() => setAssigning(true)}
-            className={buttonClass("primary")}
-          >
-            Assign authority
-          </button>
-        }
+        actions={<Button onClick={() => setAssigning(true)}>Assign authority</Button>}
       />
 
       <div className="flex flex-wrap gap-3">
-        <select
+        <Select
+          className="w-auto"
           value={state}
           onChange={(event) => {
             setState(event.target.value as StateFilter);
             setPage(1);
           }}
-          className={SELECT_CLASS}
           aria-label="Show"
         >
           <option value="active">Current</option>
           <option value="ended">Ended</option>
           <option value="all">All, with history</option>
-        </select>
+        </Select>
       </div>
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+      <ErrorBanner error={error} />
+      <ErrorBanner>{actionError}</ErrorBanner>
       {notice ? (
         <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
           {notice}
@@ -153,13 +140,9 @@ export default function AuthoritiesPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {authority.isActive ? (
-                        <button
-                          type="button"
-                          onClick={() => setRevoking(authority)}
-                          className={buttonClass("danger", "sm")}
-                        >
+                        <Button variant="danger" size="sm" onClick={() => setRevoking(authority)}>
                           End authority
-                        </button>
+                        </Button>
                       ) : null}
                     </td>
                   </tr>
@@ -176,22 +159,20 @@ export default function AuthoritiesPage() {
             Page {meta.page} of {totalPages} · {meta.total} authorities
           </span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
-              className={buttonClass("secondary")}
             >
               Previous
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}
-              className={buttonClass("secondary")}
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}
@@ -218,20 +199,12 @@ export default function AuthoritiesPage() {
               will wait for a new assignment. The record stays in the history.
             </p>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRevoking(null)}
-                className={buttonClass("secondary")}
-              >
+              <Button variant="secondary" onClick={() => setRevoking(null)}>
                 Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleRevoke(revoking)}
-                className={buttonClass("danger")}
-              >
+              </Button>
+              <Button variant="danger" onClick={() => void handleRevoke(revoking)}>
                 End authority
-              </button>
+              </Button>
             </div>
           </div>
         </Modal>

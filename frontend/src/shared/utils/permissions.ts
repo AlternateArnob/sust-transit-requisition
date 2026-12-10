@@ -1,26 +1,27 @@
+import { PATHS } from "@/app/paths";
 import type { UserRole } from "@/types";
 
 /**
- * Capability-based permissions for the Transport Office roles.
- *
- * The rest of the app should call these instead of comparing
- * `currentUser.role === "..."` directly, so that if the permission
- * matrix changes later (e.g. Super Admin gains an operational power),
- * there's exactly one place to update instead of hunting through every
- * page. See the admin-module implementation plan, §2, for the source
- * matrix this file encodes.
+ * Who may do what, in one place. Pages and components call these helpers instead of comparing
+ * `currentUser.role === "..."`, so a change to the permission matrix is made here only. The server
+ * enforces every rule again; these only decide what the interface offers.
  */
 
+/** The Transport Office roles and the Super Admin: the staff side of the /admin shell. */
 export const ADMIN_ROLES = ["TransportInCharge", "TransportAdministrator", "SuperAdmin"] as const;
 
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
-/** Roles that share the /admin layout (Transport Office roles + the
- *  DepartmentHead recommender, who reuses the same shell for their inbox). */
+/** Roles that use the /admin layout: the staff roles plus the Department / Office Head. */
 export const ADMIN_LAYOUT_ROLES: ReadonlyArray<UserRole> = [...ADMIN_ROLES, "DepartmentHead"];
 
+/** Roles that apply for vehicles themselves: they use /apply, /my-requisitions and /my-mileage. */
+export const APPLICANT_SIDE_ROLES: ReadonlyArray<UserRole> = ["Applicant", "DepartmentHead"];
+
+// --- Role checks ------------------------------------------------------------------------------
+
 export function isAdminRole(role: UserRole | undefined): role is AdminRole {
-  return role === "TransportInCharge" || role === "TransportAdministrator" || role === "SuperAdmin";
+  return role !== undefined && (ADMIN_ROLES as ReadonlyArray<UserRole>).includes(role);
 }
 
 export function isTransportInCharge(role: UserRole | undefined): boolean {
@@ -35,72 +36,34 @@ export function isSuperAdmin(role: UserRole | undefined): boolean {
   return role === "SuperAdmin";
 }
 
-// ---------------------------------------------------------------------
-// Vehicle / driver / schedule / off-day management — all three Transport
-// Office roles can do this (FRD §9, §12, §13, §15, §16).
-// ---------------------------------------------------------------------
-export function canManageVehicles(role: UserRole | undefined): boolean {
-  return isAdminRole(role);
+export function isDepartmentHead(role: UserRole | undefined): boolean {
+  return role === "DepartmentHead";
 }
 
-export function canManageDrivers(role: UserRole | undefined): boolean {
-  return isAdminRole(role);
+export function isApplicant(role: UserRole | undefined): boolean {
+  return role === "Applicant";
 }
 
-export function canManageSchedule(role: UserRole | undefined): boolean {
-  return isAdminRole(role);
+/** True for the roles that apply for vehicles (an Applicant, or a head applying for themselves). */
+export function isApplicantSide(role: UserRole | undefined): boolean {
+  return role !== undefined && APPLICANT_SIDE_ROLES.includes(role);
 }
 
-export function canManageOffDays(role: UserRole | undefined): boolean {
-  return isAdminRole(role);
+/** Where a signed-in user lands: the /admin shell for staff and heads, /dashboard for applicants. */
+export function homePathFor(
+  role: UserRole | undefined,
+): typeof PATHS.admin | typeof PATHS.dashboard {
+  return isAdminRole(role) || isDepartmentHead(role) ? PATHS.admin : PATHS.dashboard;
 }
 
-// ---------------------------------------------------------------------
-// Requisition workflow — split between Transport In Charge and Transport
-// Administrator (FRD §9, §19). Super Admin is oversight-only here.
-// RequisitionsPage renders one of three modes per requisition based on
-// these. The standalone AllocationPage was retired once its "Needs
-// Allocation" tab became unreachable.
-// ---------------------------------------------------------------------
-export function canAssignVehicleAndForward(role: UserRole | undefined): boolean {
-  return isTransportInCharge(role);
-}
+// --- Trip completion and mileage (requirements §18, §21) --------------------------------------
 
-export function canSendBackToApplicant(role: UserRole | undefined): boolean {
-  return isTransportInCharge(role);
-}
-
-export function canSendBackToTransportInCharge(role: UserRole | undefined): boolean {
-  return isTransportAdministrator(role);
-}
-
-// ---------------------------------------------------------------------
-// Trip completion — the Transport In-Charge only. Mileage entry is still
-// open to the Administrator at the API, but only the In-Charge has the
-// Mileage page. Super Admin is view-only (FRD §22, §23).
-//
-// Note: two unused helpers were removed from just above this block —
-// `canFinalApprove` (referenced the retired "Final Approve" step) and a `canGenerateSlips(role)` that name-collided
-// with dutySlipUtils.ts's actually-used `canGenerateSlips(requisition)`.
-// Neither had any callers.
-// ---------------------------------------------------------------------
+/** Only the Transport In-Charge marks a trip completed; the server refuses everyone else. */
 export function canMarkTripCompleted(role: UserRole | undefined): boolean {
   return isTransportInCharge(role);
 }
 
+/** The API also accepts mileage from the Administrator, though only the In-Charge has the page. */
 export function canRecordMileage(role: UserRole | undefined): boolean {
   return isTransportInCharge(role) || isTransportAdministrator(role);
-}
-
-// ---------------------------------------------------------------------
-// Super Admin — account administration and audit oversight (FRD §2, §25).
-// Used by the route guards and nav to tell Super Admin apart from the
-// other two roles.
-// ---------------------------------------------------------------------
-export function canManageUserAccounts(role: UserRole | undefined): boolean {
-  return isSuperAdmin(role);
-}
-
-export function isOperationsViewOnly(role: UserRole | undefined): boolean {
-  return isSuperAdmin(role);
 }

@@ -1,6 +1,6 @@
+import type { RequestOptions } from "./client";
 import { apiRequest, clearAccessToken, refreshSession } from "./client";
 import type { LoginSession, MeResponse, OnboardingSession, OtpDispatch } from "./types";
-import type { RequestOptions } from "./client";
 
 // `/auth/*` (Part 1 §12.1). The public calls send no token.
 

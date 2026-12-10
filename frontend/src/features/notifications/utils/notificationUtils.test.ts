@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { AppNotification } from "@/types";
+
 import { notificationTarget } from "./notificationUtils";
 
 const requisition = (type: AppNotification["type"]): AppNotification => ({

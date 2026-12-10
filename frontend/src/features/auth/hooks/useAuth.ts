@@ -1,4 +1,5 @@
 import { useContext } from "react";
+
 import { AuthContext } from "@/features/auth/context/AuthContext";
 
 /** The signed-in user and the session actions. Needs `<AuthProvider>` above it (see main.tsx). */

@@ -1,22 +1,23 @@
 import { useState } from "react";
 
-import { REJECTION_REASONS, type Requisition, type RejectionReason, type Trip } from "@/types";
-import { errorMessage } from "@/shared/api/client";
-import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
-import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
-import {
-  getTripsMissingVehicleAssignment,
-  canForwardToAdministrator,
-} from "@/features/requisitions/utils/allocationUtils";
-import Modal from "@/shared/ui/Modal";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import AllocationPicker from "./AllocationPicker";
-import ApplicationView from "./view/ApplicationView";
 import MileageEntryForm from "@/features/mileage/components/MileageEntryForm";
+import {
+  canForwardToAdministrator,
+  getTripsMissingVehicleAssignment,
+} from "@/features/requisitions/utils/allocationUtils";
+import { errorMessage } from "@/shared/api/client";
+import { type GuardConflict, guardConflict } from "@/shared/api/guardConflict";
+import Button from "@/shared/ui/Button";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import Modal from "@/shared/ui/Modal";
+import { REJECTION_REASONS, type RejectionReason, type Requisition, type Trip } from "@/types";
+
+import AllocationPicker from "./AllocationPicker";
 import DutySlipsSection from "./DutySlipsSection";
 import RejectTripForm from "./RejectTripForm";
 import SendBackForm from "./SendBackForm";
 import TripCard, { type RequisitionDetailMode } from "./TripCard";
+import ApplicationView from "./view/ApplicationView";
 
 /**
  * This used to be a single admin-only view that
@@ -230,22 +231,16 @@ export default function RequisitionDetail({
             </p>
 
             <div className="flex shrink-0 gap-2">
-              <button
-                type="button"
-                onClick={() => setShowSendBackToApplicant(true)}
-                className={buttonClass("danger")}
-              >
+              <Button variant="danger" onClick={() => setShowSendBackToApplicant(true)}>
                 Send Back to Applicant
-              </button>
+              </Button>
 
-              <button
-                type="button"
+              <Button
                 onClick={() => void run(() => onForwardToAdministrator?.())}
                 disabled={!canForward || isWorking}
-                className="h-9 rounded-md bg-form-action px-4 text-sm font-medium text-white hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Forward to Administrator
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -280,13 +275,13 @@ export default function RequisitionDetail({
               trip-by-trip.
             </p>
 
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              className="shrink-0"
               onClick={() => setShowSendBackToTIC(true)}
-              className={`${buttonClass("danger")} shrink-0`}
             >
               Send Back to Transport In-Charge
-            </button>
+            </Button>
           </div>
 
           {showSendBackToTIC && (

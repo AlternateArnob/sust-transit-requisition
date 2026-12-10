@@ -63,7 +63,7 @@ export default function OtpInput({
     if (!data) return;
     event.preventDefault();
     const trimmed = data.slice(0, length);
-    onChange(trimmed.padEnd(0, ""));
+    onChange(trimmed);
     const focusIndex = Math.min(trimmed.length, length - 1);
     refs.current[focusIndex]?.focus();
   }
@@ -72,6 +72,7 @@ export default function OtpInput({
     <div className="flex items-center gap-2">
       {cells.map((char, index) => (
         <input
+          // The cells are a fixed-length row that never reorders, so the position is a stable key.
           key={index}
           ref={(el) => {
             refs.current[index] = el;
@@ -85,13 +86,11 @@ export default function OtpInput({
           onChange={(event) => handleCellChange(index, event.target.value)}
           onKeyDown={(event) => handleKeyDown(event, index)}
           onPaste={handlePaste}
-          className={`
-            h-12 w-10 rounded-md border bg-form-field text-center text-lg font-semibold
-            text-form-ink outline-none transition
-            focus:bg-white focus:ring-2 focus:ring-primary focus:ring-offset-1
-            ${invalid ? "border-error focus:ring-error" : "border-form-rule"}
-            ${disabled ? "cursor-not-allowed bg-surface" : ""}
-          `}
+          autoComplete={index === 0 ? "one-time-code" : "off"}
+          aria-invalid={invalid || undefined}
+          className={`h-12 w-10 rounded-md border bg-form-field text-center text-lg font-semibold text-form-ink outline-none transition focus:bg-white focus:ring-2 focus:ring-primary focus:ring-offset-1 ${
+            invalid ? "border-error focus:ring-error" : "border-form-rule"
+          } ${disabled ? "cursor-not-allowed bg-surface" : ""}`}
         />
       ))}
     </div>

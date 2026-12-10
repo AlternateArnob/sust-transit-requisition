@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import LogoutButton from "./LogoutButton";
 import SustLogo from "@/shared/ui/SustLogo";
+
+import LogoutButton from "./LogoutButton";
 
 interface AuthShellProps {
   /** Page title, shown in bold uppercase with a rule under it. */

@@ -1,10 +1,12 @@
 import { useState } from "react";
+
 import useAuth from "@/features/auth/hooks/useAuth";
 import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
-import { changePassword } from "@/shared/api/profile";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import { changePassword } from "@/shared/api/profile";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 
 /**
  * `PUT /me/password`. The server signs every other device out when the password changes, so the
@@ -55,12 +57,11 @@ export default function ChangePasswordForm() {
   const field = (label: string, value: string, set: (v: string) => void, key: string) => (
     <label className="flex flex-col gap-1">
       <span className="text-sm font-medium text-text">{label}</span>
-      <input
+      <Input
         type="password"
         autoComplete={key === "currentPassword" ? "current-password" : "new-password"}
         value={value}
         onChange={(event) => set(event.target.value)}
-        className={INPUT_CLASS}
       />
       {errors[key] ? <span className="text-xs text-error">{errors[key]}</span> : null}
     </label>
@@ -76,7 +77,7 @@ export default function ChangePasswordForm() {
       {field("New password", next, setNext, "newPassword")}
       {field("Confirm new password", confirm, setConfirm, "confirm")}
 
-      {banner ? <p className={ERROR_BANNER_CLASS}>{banner}</p> : null}
+      <ErrorBanner>{banner}</ErrorBanner>
       {saved ? (
         <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
           Password changed.
@@ -84,9 +85,9 @@ export default function ChangePasswordForm() {
       ) : null}
 
       <div className="flex justify-end">
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Change password"}
-        </button>
+        </Button>
       </div>
     </form>
   );

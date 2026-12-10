@@ -1,7 +1,6 @@
-import { useEffect } from "react";
-
+import FormField from "@/shared/ui/FormField";
+import Input from "@/shared/ui/Input";
 import type { UserAccount } from "@/types";
-import { ERROR_TEXT, FIELD_LABEL, FIELD_UNDERLINE } from "./formTheme";
 
 export interface TransportUserDraft {
   fullName: string;
@@ -30,34 +29,11 @@ export default function Step2TransportUser({
   onChange,
   errors = {},
 }: Step2TransportUserProps) {
-  useEffect(() => {
-    if (!sameAsRequester) return;
-    onChange({
-      fullName: requester.fullName ?? "",
-      designation: requester.designation ?? "",
-      mobile: requester.mobile ?? "",
-    });
-    // We intentionally re-sync only when sameAsRequester flips on or the
-    // requester identity changes; downstream edits are user-driven.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sameAsRequester, requester.id]);
-
   function handleSameAsRequester(next: boolean) {
     onSameAsRequesterChange(next);
-    if (next) {
-      onChange({
-        fullName: requester.fullName ?? "",
-        designation: requester.designation ?? "",
-        mobile: requester.mobile ?? "",
-      });
-    } else {
-      // Unchecking reveals a blank set of fields to fill in,
-      // rather than leaving the requester's copied-over values sitting
-      // there under an editable label (which read as "pre-filled, then
-      // silently left as the requester" rather than a deliberate entry
-      // for a different person).
-      onChange({ fullName: "", designation: "", mobile: "" });
-    }
+    // While checked the payload carries no transport user at all (the server uses the requester), so
+    // nothing is copied. Unchecking starts from blank fields for a deliberate entry of another person.
+    if (!next) onChange({ fullName: "", designation: "", mobile: "" });
   }
 
   function handleField<K extends keyof TransportUserDraft>(
@@ -80,9 +56,7 @@ export default function Step2TransportUser({
       </label>
 
       {sameAsRequester ? (
-        // Nothing to fill in while this is checked; a one-line
-        // confirmation replaces the (previously always-rendered, just
-        // greyed-out) field group entirely.
+        // Nothing to fill in while this is checked: one line confirms whose details are used.
         <p className="text-sm text-form-muted">
           Using requester's details —{" "}
           <span className="text-form-ink">
@@ -93,36 +67,36 @@ export default function Step2TransportUser({
         </p>
       ) : (
         <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
-          <div>
-            <label className={FIELD_LABEL}>Full name</label>
-            <input
+          <FormField variant="form" label="Full name" error={errors.fullName}>
+            <Input
+              variant="form"
               value={value.fullName}
               onChange={(event) => handleField("fullName", event.target.value)}
-              className={FIELD_UNDERLINE}
             />
-            {errors.fullName ? <p className={ERROR_TEXT}>{errors.fullName}</p> : null}
-          </div>
+          </FormField>
 
-          <div>
-            <label className={FIELD_LABEL}>Mobile number</label>
-            <input
+          <FormField variant="form" label="Mobile number" error={errors.mobile}>
+            <Input
+              variant="form"
               type="tel"
               value={value.mobile}
               onChange={(event) => handleField("mobile", event.target.value)}
-              className={FIELD_UNDERLINE}
             />
-            {errors.mobile ? <p className={ERROR_TEXT}>{errors.mobile}</p> : null}
-          </div>
+          </FormField>
 
-          <div className="sm:col-span-2">
-            <label className={FIELD_LABEL}>Designation (optional)</label>
-            <input
+          <FormField
+            variant="form"
+            label="Designation (optional)"
+            error={errors.designation}
+            className="sm:col-span-2"
+          >
+            <Input
+              variant="form"
+              className="sm:w-1/2"
               value={value.designation}
               onChange={(event) => handleField("designation", event.target.value)}
-              className={`${FIELD_UNDERLINE} sm:w-1/2`}
             />
-            {errors.designation ? <p className={ERROR_TEXT}>{errors.designation}</p> : null}
-          </div>
+          </FormField>
         </div>
       )}
     </section>

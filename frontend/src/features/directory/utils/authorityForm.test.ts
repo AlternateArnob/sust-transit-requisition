@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { DirectoryPerson } from "@/shared/api/directoryAdmin";
+
 import { authorityLabel, authorityTypeOf, isOutsideOwnUnit, ownUnitId } from "./authorityForm";
 
 const person = (overrides: Partial<DirectoryPerson>): DirectoryPerson => ({

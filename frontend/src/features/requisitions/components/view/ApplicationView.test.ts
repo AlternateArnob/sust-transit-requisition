@@ -3,12 +3,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import {
+  type ApplicationViewer,
   documentKind,
   historyEvents,
   viewOptions,
-  type ApplicationViewer,
 } from "@/features/requisitions/utils/applicationView";
 import type { Requisition } from "@/types";
+
 import ApplicationView from "./ApplicationView";
 
 const requisition: Requisition = {

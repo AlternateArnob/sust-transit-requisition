@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import CreatePersonAccountModal from "@/features/directory/components/CreatePersonAccountModal";
 import DeactivatePersonModal from "@/features/directory/components/DeactivatePersonModal";
 import PersonFormModal from "@/features/directory/components/PersonFormModal";
@@ -15,17 +16,14 @@ import {
   unitOf,
 } from "@/features/directory/utils/personForm";
 import { errorMessage } from "@/shared/api/client";
-import { getPerson, type DirectoryPerson } from "@/shared/api/directoryAdmin";
+import { type DirectoryPerson, getPerson } from "@/shared/api/directoryAdmin";
+import Button from "@/shared/ui/Button";
 import { buttonClass } from "@/shared/ui/buttonStyles";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  INPUT_CLASS,
-  SELECT_CLASS,
-  TABLE_CARD_CLASS,
-  TABLE_HEAD_CLASS,
-} from "@/shared/ui/formStyles";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
 import { profileLabel } from "@/shared/utils/profileLabel";
 import type { ApplicantProfile } from "@/types/user";
 
@@ -124,32 +122,26 @@ export default function PeoplePage() {
         subtitle="Everyone in the university records who may register: students, teachers and staff. An account can only be made for someone listed here."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to="/admin/directory/import" className={buttonClass("secondary")}>
+            <Link to={PATHS.importPeople} className={buttonClass("secondary")}>
               Import CSV
             </Link>
-            <button
-              type="button"
-              onClick={() => setAdding(true)}
-              className={buttonClass("primary")}
-            >
-              Add person
-            </button>
+            <Button onClick={() => setAdding(true)}>Add person</Button>
           </div>
         }
       />
 
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
+          className="w-full max-w-sm"
           type="search"
           value={search}
           onChange={(event) => filtered(setSearch)(event.target.value)}
           placeholder="Search by name or email"
-          className={`${INPUT_CLASS} w-full max-w-sm`}
         />
-        <select
+        <Select
+          className="w-auto"
           value={profile}
           onChange={(event) => filtered(setProfile)(event.target.value as "" | ApplicantProfile)}
-          className={SELECT_CLASS}
           aria-label="Type"
         >
           <option value="">All types</option>
@@ -158,11 +150,11 @@ export default function PeoplePage() {
               {profileLabel(item)}
             </option>
           ))}
-        </select>
-        <select
+        </Select>
+        <Select
+          className="w-auto"
           value={unitId}
           onChange={(event) => filtered(setUnitId)(event.target.value)}
-          className={SELECT_CLASS}
           aria-label="Department or office"
         >
           <option value="">All departments and offices</option>
@@ -180,24 +172,22 @@ export default function PeoplePage() {
               </option>
             ))}
           </optgroup>
-        </select>
-        <select
+        </Select>
+        <Select
+          className="w-auto"
           value={status}
           onChange={(event) => filtered(setStatus)(event.target.value as StatusFilter)}
-          className={SELECT_CLASS}
           aria-label="Status"
         >
           <option value="all">All</option>
           <option value="active">Active</option>
           <option value="inactive">Deactivated</option>
-        </select>
+        </Select>
       </div>
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
-      {editId !== null && linked.error ? (
-        <p className={ERROR_BANNER_CLASS}>{errorMessage(linked.error)}</p>
-      ) : null}
+      <ErrorBanner error={error} />
+      <ErrorBanner>{actionError}</ErrorBanner>
+      {editId !== null && linked.error ? <ErrorBanner error={linked.error} /> : null}
       {notice ? (
         <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
           {notice}
@@ -250,47 +240,43 @@ export default function PeoplePage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(person)}
-                          className={buttonClass("secondary", "sm")}
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => setEditing(person)}>
                           Edit
-                        </button>
+                        </Button>
                         {person.isActive && !person.hasAccount ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => setCreatingAccount(person)}
-                            className={buttonClass("secondary", "sm")}
                           >
                             Create account
-                          </button>
+                          </Button>
                         ) : null}
                         {person.isActive && person.hasAccount ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => setResetting(person)}
-                            className={buttonClass("secondary", "sm")}
                           >
                             Reset account
-                          </button>
+                          </Button>
                         ) : null}
                         {person.isActive ? (
-                          <button
-                            type="button"
+                          <Button
+                            variant="danger"
+                            size="sm"
                             onClick={() => setDeactivating(person)}
-                            className={buttonClass("danger", "sm")}
                           >
                             Deactivate
-                          </button>
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => handleReactivate(person)}
-                            className={buttonClass("secondary", "sm")}
                           >
                             Reactivate
-                          </button>
+                          </Button>
                         )}
                       </div>
                     </td>
@@ -308,22 +294,20 @@ export default function PeoplePage() {
             Page {meta.page} of {totalPages} · {meta.total} people
           </span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
-              className={buttonClass("secondary")}
             >
               Previous
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}
-              className={buttonClass("secondary")}
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

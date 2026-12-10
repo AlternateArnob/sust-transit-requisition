@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
-import Button from "@/shared/ui/Button";
-import { FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import useAuth from "@/features/auth/hooks/useAuth";
+
+import { PATHS } from "@/app/paths";
+import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import OtpInput from "@/features/auth/components/OtpInput";
+import useAuth from "@/features/auth/hooks/useAuth";
 import * as authApi from "@/shared/api/auth";
 import { errorMessage } from "@/shared/api/client";
 import type { OtpDispatch } from "@/shared/api/types";
+import Button from "@/shared/ui/Button";
+import { FORM_LABEL_CLASS } from "@/shared/ui/formStyles";
 import { OTP_LENGTH } from "@/types";
 
 const secondsUntil = (iso: string, now: number): number =>
@@ -21,7 +23,8 @@ export default function OtpPage() {
   // The code is only known in memory. After a reload there is nothing to verify: start again.
   // Right after a successful verification `pendingOtp` is cleared and the user is signed in for
   // onboarding; they are on their way to the profile page, not back to the start.
-  if (!pendingOtp) return <Navigate to={currentUser ? "/profile-setup" : "/register"} replace />;
+  if (!pendingOtp)
+    return <Navigate to={currentUser ? PATHS.profileSetup : PATHS.register} replace />;
   return <OtpForm pending={pendingOtp} />;
 }
 
@@ -59,7 +62,7 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
     try {
       const session = await authApi.verifyOtp(pending.email, code);
       await startOnboarding(session.onboardingToken);
-      navigate("/profile-setup");
+      navigate(PATHS.profileSetup);
     } catch (caught) {
       // Wrong code, expired code, too many attempts: the server's message says which.
       setError(errorMessage(caught));
@@ -94,7 +97,7 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
     >
       <form onSubmit={handleVerify} className="flex flex-col gap-4">
         <div className="flex flex-col items-center">
-          <span className={FIELD_LABEL}>Verification code</span>
+          <span className={FORM_LABEL_CLASS}>Verification code</span>
           <OtpInput
             length={OTP_LENGTH}
             value={code}
@@ -122,7 +125,7 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
           >
             {resendIn > 0 ? `Resend code in ${clock(resendIn)}` : "Resend code"}
           </button>
-          <Link to="/register" className="font-medium text-form-muted hover:underline">
+          <Link to={PATHS.register} className="font-medium text-form-muted hover:underline">
             Change email
           </Link>
         </div>

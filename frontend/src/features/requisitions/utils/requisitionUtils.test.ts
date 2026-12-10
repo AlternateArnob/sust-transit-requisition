@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Requisition, Trip } from "@/types";
+
 import { isInTransportAdministratorQueue, isInTransportInChargeQueue } from "./requisitionUtils";
 
 const requisition = (status: Requisition["status"], tripStatuses: Trip["status"][]) =>

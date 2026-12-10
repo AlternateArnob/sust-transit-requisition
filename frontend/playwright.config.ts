@@ -9,7 +9,7 @@ const WEB_PORT = 5173;
 const backendEnv = {
   NODE_ENV: "development",
   PORT: String(API_PORT),
-  // The existing test database (created by backend/docker/mysql-init), never the development one.
+  // The existing test database (created by backend/scripts/sql/create-databases.sql), never the development one.
   DB_NAME: "sust_transit_test",
   CLIENT_ORIGIN: `http://localhost:${WEB_PORT}`,
   JWT_ACCESS_SECRET: "e2e-secret-that-is-at-least-32-characters-long",

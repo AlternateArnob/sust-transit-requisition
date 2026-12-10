@@ -1,35 +1,34 @@
 import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
+import RequisitionDetail from "@/features/requisitions/components/RequisitionDetail";
+import RequisitionsTable from "@/features/requisitions/components/RequisitionsTable";
+import type { RequisitionDetailMode } from "@/features/requisitions/components/TripCard";
 import {
   useAdminRequisition,
   useAdminRequisitionActions,
   useAdminRequisitions,
 } from "@/features/requisitions/hooks/useAdminRequisitions";
-import { useSlipActions } from "@/features/slips/hooks/useSlips";
-
-import Modal from "@/shared/ui/Modal";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { errorMessage } from "@/shared/api/client";
-import type { AdminTab } from "@/shared/api/adminRequisitions";
-import type { RequisitionDetailMode } from "@/features/requisitions/components/TripCard";
-import RequisitionDetail from "@/features/requisitions/components/RequisitionDetail";
-import RequisitionsTable from "@/features/requisitions/components/RequisitionsTable";
-
 import {
-  isInTransportInChargeQueue,
   isInTransportAdministratorQueue,
+  isInTransportInChargeQueue,
 } from "@/features/requisitions/utils/requisitionUtils";
+import { useSlipActions } from "@/features/slips/hooks/useSlips";
+import type { AdminTab } from "@/shared/api/adminRequisitions";
+import { errorMessage } from "@/shared/api/client";
+import Button from "@/shared/ui/Button";
+import Modal from "@/shared/ui/Modal";
+import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
+import Tabs from "@/shared/ui/Tabs";
 import {
   canMarkTripCompleted,
   canRecordMileage,
-  isTransportInCharge,
   isTransportAdministrator,
+  isTransportInCharge,
 } from "@/shared/utils/permissions";
-
 import type { Requisition, RequisitionType } from "@/types";
 import { REQUISITION_TYPES } from "@/types";
-import PageTitle from "@/shared/ui/PageTitle";
 
 type TypeFilter = RequisitionType | "All";
 
@@ -135,30 +134,20 @@ export default function RequisitionsPage() {
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-2 border-b border-border">
-          {TABS.map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => changeTab(value)}
-              className={`px-4 py-2 text-sm font-medium ${
-                tab === value
-                  ? "border-b-2 border-primary text-primary"
-                  : "text-text-muted hover:text-text"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          label="Requisition lists"
+          value={tab}
+          onChange={changeTab}
+          tabs={TABS.map(([value, label]) => ({ value, label }))}
+        />
 
         {tab === "queue" && (
           <label className="flex items-center gap-2 text-sm text-text-muted">
             Type
-            <select
+            <Select
+              className="w-auto"
               value={typeFilter}
               onChange={(event) => changeType(event.target.value as TypeFilter)}
-              className="h-9 rounded-md border border-border bg-white px-2 text-sm text-text outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
             >
               <option value="All">All Types</option>
               {REQUISITION_TYPES.map((type) => (
@@ -166,7 +155,7 @@ export default function RequisitionsPage() {
                   {type}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
       </div>
@@ -188,22 +177,22 @@ export default function RequisitionsPage() {
           <span>
             Page {page} of {pageCount} · {total} requisitions
           </span>
-          <button
-            type="button"
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={page <= 1}
             onClick={() => setPage(page - 1)}
-            className={buttonClass("secondary", "sm")}
           >
             Previous
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             disabled={page >= pageCount}
             onClick={() => setPage(page + 1)}
-            className={buttonClass("secondary", "sm")}
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
 

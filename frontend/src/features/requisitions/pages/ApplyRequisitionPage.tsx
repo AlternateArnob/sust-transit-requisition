@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 
-import useMyRequisitions, {
-  useInvalidateMyRequisitions,
-} from "@/features/requisitions/hooks/useMyRequisitions";
-import { saveApplication, type ExistingApplication } from "@/shared/api/requisitions";
-
+import ApplicantHeader from "@/app/layout/ApplicantHeader";
+import { PATHS } from "@/app/paths";
 import RequisitionForm, {
   type ApplicationRequest,
 } from "@/features/requisitions/components/RequisitionForm";
-import ApplicantHeader from "@/app/layout/ApplicantHeader";
-
+import useMyRequisitions, {
+  useInvalidateMyRequisitions,
+} from "@/features/requisitions/hooks/useMyRequisitions";
+import { type ExistingApplication, saveApplication } from "@/shared/api/requisitions";
+import Button from "@/shared/ui/Button";
+import { buttonClass } from "@/shared/ui/buttonStyles";
 import type { Requisition } from "@/types";
 
 type Outcome = "draft" | "submitted" | "resubmitted";
@@ -49,7 +49,7 @@ export default function ApplyRequisitionPage() {
         <p className="mt-16 text-center text-sm text-text-muted">Loading your requisition…</p>
       </div>
     ) : (
-      <Navigate to="/my-requisitions" replace />
+      <Navigate to={PATHS.myRequisitions} replace />
     );
   }
 
@@ -107,22 +107,17 @@ export default function ApplyRequisitionPage() {
 
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               {openId ? null : (
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     setDone(null);
                     setSessionDraftId(null);
                   }}
-                  className={buttonClass("primary")}
                 >
                   Submit another requisition
-                </button>
+                </Button>
               )}
 
-              <Link
-                to="/my-requisitions"
-                className="h-10 rounded-md border border-border px-4 text-sm font-medium leading-10 text-secondary hover:bg-surface"
-              >
+              <Link to={PATHS.myRequisitions} className={buttonClass("secondary")}>
                 View My Requisitions
               </Link>
             </div>

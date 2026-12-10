@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { deleteNotice, describeAuthorities, emailMatches } from "./accountActions";
 
 describe("describeAuthorities", () => {

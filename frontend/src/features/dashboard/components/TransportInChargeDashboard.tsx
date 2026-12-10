@@ -1,5 +1,7 @@
-import StatCard from "@/shared/ui/StatCard";
+import { PATHS } from "@/app/paths";
 import { useOperationsDashboard } from "@/features/dashboard/hooks/useDashboard";
+import StatCard from "@/shared/ui/StatCard";
+
 import DashboardHeader from "./DashboardHeader";
 import TodaysAllocationsPanel from "./TodaysAllocationsPanel";
 
@@ -20,36 +22,36 @@ export default function TransportInChargeDashboard() {
       <DashboardHeader subtitle="Transport administration overview" />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Vehicle" value={stats.totalVehicles} href="/admin/vehicle" />
+        <StatCard label="Total Vehicle" value={stats.totalVehicles} href={PATHS.vehicles} />
         <StatCard
           label="Active Vehicles"
           value={stats.activeVehicles}
-          href="/admin/vehicle"
+          href={PATHS.vehicles}
           accent="success"
         />
         <StatCard
           label="Under Maintenance"
           value={stats.underMaintenance}
-          href="/admin/vehicle"
+          href={PATHS.vehicles}
           accent="warning"
         />
         <StatCard
           label="Today's Allocations"
           value={stats.todaysAllocations.length}
-          href="/admin/requisitions"
+          href={PATHS.requisitions}
         />
         <StatCard
           label="Pending Requisitions"
           value={stats.pendingRequisitions}
-          href="/admin/requisitions"
+          href={PATHS.requisitions}
           accent="warning"
         />
         <StatCard
           label="Unread Notifications"
           value={stats.unreadNotifications}
-          href="/admin/notifications"
+          href={PATHS.adminNotifications}
         />
-        <StatCard label="Active Drivers" value={stats.activeDrivers} href="/admin/driver" />
+        <StatCard label="Active Drivers" value={stats.activeDrivers} href={PATHS.drivers} />
       </div>
 
       <div className="grid grid-cols-1 gap-6">

@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as vehiclesApi from "@/shared/api/vehicles";
+
 import useStaffEnabled from "@/shared/api/useStaffEnabled";
+import * as vehiclesApi from "@/shared/api/vehicles";
+
 import { FLEET_KEYS } from "./useDrivers";
 
 /** Vehicles from the server, plus the mutations. Conflicts reach the caller as an `ApiError`. */

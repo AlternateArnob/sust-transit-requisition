@@ -1,10 +1,10 @@
+import { useVehicleOptions } from "@/features/requisitions/hooks/useAdminRequisitions";
 import { errorMessage } from "@/shared/api/client";
 import type { GuardConflict } from "@/shared/api/guardConflict";
-import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
-import { useVehicleOptions } from "@/features/requisitions/hooks/useAdminRequisitions";
-import type { Trip } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import Button from "@/shared/ui/Button";
 import { EMPTY_STATE_CLASS } from "@/shared/ui/formStyles";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import type { Trip } from "@/types";
 
 interface AllocationPickerProps {
   trip: Trip;
@@ -128,9 +128,9 @@ export default function AllocationPicker({
       </div>
 
       <div className="flex justify-end border-t border-border pt-4">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );

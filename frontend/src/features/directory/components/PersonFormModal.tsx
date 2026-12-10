@@ -9,15 +9,17 @@ import {
   emptyPersonValues,
   fieldsFor,
   personFormProblem,
+  type PersonFormValues,
   personValues,
   PROFILES,
-  type PersonFormValues,
 } from "@/features/directory/utils/personForm";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DirectoryPerson } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS, SELECT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
+import Select from "@/shared/ui/Select";
 import { profileLabel } from "@/shared/utils/profileLabel";
 
 interface Option {
@@ -88,18 +90,14 @@ export default function PersonFormModal({
   ) => (
     <label className="flex flex-col gap-1">
       <span className="text-sm font-medium text-text">{label}</span>
-      <select
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        className={SELECT_CLASS}
-      >
+      <Select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">Select…</option>
         {options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.name}
           </option>
         ))}
-      </select>
+      </Select>
     </label>
   );
 
@@ -108,30 +106,29 @@ export default function PersonFormModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Type</span>
-          <select
+          <Select
             value={values.profile}
             onChange={(event) =>
               set({ profile: event.target.value as PersonFormValues["profile"] })
             }
-            className={SELECT_CLASS}
           >
             {PROFILES.map((profile) => (
               <option key={profile} value={profile}>
                 {profileLabel(profile)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Email</span>
-          <input
+          <Input
+            className="read-only:bg-neutral-bg read-only:text-text-muted"
             type="email"
             value={values.email}
             readOnly={Boolean(person)}
             onChange={(event) => set({ email: event.target.value })}
             placeholder={`name@${emailDomainFor(values.profile)}`}
-            className={`${INPUT_CLASS} read-only:bg-neutral-bg read-only:text-text-muted`}
           />
           <span className="text-xs text-text-muted">
             {person
@@ -142,11 +139,10 @@ export default function PersonFormModal({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Full name</span>
-          <input
+          <Input
             type="text"
             value={values.fullName}
             onChange={(event) => set({ fullName: event.target.value })}
-            className={INPUT_CLASS}
           />
         </label>
 
@@ -167,35 +163,33 @@ export default function PersonFormModal({
         {fields.registrationNumber ? (
           <label className="flex flex-col gap-1">
             <span className="text-sm font-medium text-text">Registration number</span>
-            <input
+            <Input
               type="text"
               value={values.registrationNumber}
               onChange={(event) => set({ registrationNumber: event.target.value })}
-              className={INPUT_CLASS}
             />
           </label>
         ) : null}
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Mobile number (optional)</span>
-          <input
+          <Input
             type="tel"
             value={values.mobile}
             onChange={(event) => set({ mobile: event.target.value })}
             placeholder="01XXXXXXXXX"
-            className={INPUT_CLASS}
           />
         </label>
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : person ? "Save Changes" : "Add person"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

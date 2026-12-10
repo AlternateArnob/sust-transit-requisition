@@ -1,5 +1,5 @@
-import type { RequestedVehicleCategory, Trip } from "./trip";
 import type { RequisitionType } from "./requisition";
+import type { RequestedVehicleCategory, Trip } from "./trip";
 
 /**
  * One requested trip within a requisition,

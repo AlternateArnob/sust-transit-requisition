@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import useAuth from "@/features/auth/hooks/useAuth";
 import * as requisitionsApi from "@/shared/api/requisitions";
+import { isApplicantSide } from "@/shared/utils/permissions";
 
 export const REQUISITION_KEYS = {
   mine: ["requisitions", "mine"] as const,
@@ -10,11 +12,7 @@ export const REQUISITION_KEYS = {
 /** Only Applicant and Department Head have `/requisitions/mine`; others would get a 403. */
 function useApplicantEnabled(): boolean {
   const { currentUser } = useAuth();
-  return Boolean(
-    currentUser &&
-    !currentUser.nextStep &&
-    (currentUser.role === "Applicant" || currentUser.role === "DepartmentHead"),
-  );
+  return Boolean(currentUser && !currentUser.nextStep && isApplicantSide(currentUser.role));
 }
 
 /** The signed-in applicant's own requisitions from the server, newest first. */

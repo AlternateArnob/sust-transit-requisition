@@ -1,18 +1,19 @@
 import { expect, test } from "@playwright/test";
+
 import {
-  STAFF,
-  STAFF_PASSWORD,
-  PNG,
-  USER_PASSWORD,
   addToDirectory,
   apiContext,
   call,
   createDriver,
   createVehicle,
   login,
+  PNG,
   requisitionBody,
+  STAFF,
+  STAFF_PASSWORD,
   submitRequisition,
   unique,
+  USER_PASSWORD,
 } from "./helpers/api.ts";
 import { latestOtpCode } from "./helpers/mail.ts";
 

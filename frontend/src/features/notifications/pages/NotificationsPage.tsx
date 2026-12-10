@@ -1,20 +1,23 @@
 import { useNavigate } from "react-router-dom";
+
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
 import useAuth from "@/features/auth/hooks/useAuth";
 import useNotifications from "@/features/notifications/hooks/useNotifications";
 import { notificationTarget } from "@/features/notifications/utils/notificationUtils";
 import Button from "@/shared/ui/Button";
 import Card from "@/shared/ui/Card";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
 import PageTitle from "@/shared/ui/PageTitle";
+import Spinner from "@/shared/ui/Spinner";
+import { formatDateTime } from "@/shared/utils/date";
+import { isApplicant } from "@/shared/utils/permissions";
 import type { AppNotification } from "@/types";
 
 export default function NotificationsPage() {
   const navigate = useNavigate();
   const { currentUser } = useAuth();
-  const { notifications, markAsRead, markAllAsRead } = useNotifications();
-  const isApplicant = currentUser?.role === "Applicant";
-
-  const sorted = notifications;
+  const { notifications, isLoading, error, markAsRead, markAllAsRead } = useNotifications();
+  const showApplicantShell = isApplicant(currentUser?.role);
 
   function handleClick(notification: AppNotification) {
     if (!notification.isRead) markAsRead(notification.id);
@@ -37,10 +40,16 @@ export default function NotificationsPage() {
       />
 
       <Card flush className="overflow-hidden">
-        {sorted.length === 0 ? (
+        {isLoading ? (
+          <div className="flex justify-center py-12">
+            <Spinner />
+          </div>
+        ) : error ? (
+          <ErrorBanner className="m-4" error={error} />
+        ) : notifications.length === 0 ? (
           <p className="px-4 py-12 text-center text-sm text-text-muted">No notifications yet</p>
         ) : (
-          sorted.map((notification) => (
+          notifications.map((notification) => (
             <button
               key={notification.id}
               type="button"
@@ -58,7 +67,7 @@ export default function NotificationsPage() {
               <p className="mt-1 text-sm text-text">{notification.message}</p>
 
               <p className="mt-1 text-xs text-text-muted">
-                {new Date(notification.timestamp).toLocaleString()}
+                {formatDateTime(notification.timestamp)}
               </p>
             </button>
           ))
@@ -74,7 +83,7 @@ export default function NotificationsPage() {
   // self-contained header the other applicant-facing pages already use
   // (ApplicantDashboardPage, MyRequisitionsPage, etc.) so they aren't
   // dropped on an unstyled, nav-less page.
-  if (isApplicant) {
+  if (showApplicantShell) {
     return (
       <div className="min-h-screen bg-surface">
         <ApplicantHeader title="Notifications" />

@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { Navigate } from "react-router-dom";
 
+import ApplicantHeader from "@/app/layout/ApplicantHeader";
+import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import useMyMileage from "@/features/mileage/hooks/useMyMileage";
-import ApplicantHeader from "@/app/layout/ApplicantHeader";
 import { errorMessage } from "@/shared/api/client";
 import Card from "@/shared/ui/Card";
 import DataTable from "@/shared/ui/DataTable";
@@ -36,7 +37,7 @@ export default function MyMileagePage() {
   );
 
   if (!currentUser) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={PATHS.login} replace />;
   }
 
   // Two decimals are stored, so the sum is rounded back to two to hide floating-point noise.

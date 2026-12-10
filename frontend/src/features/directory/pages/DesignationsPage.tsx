@@ -7,20 +7,16 @@ import InUseNotice from "@/features/directory/components/InUseNotice";
 import { useDesignationsAdmin } from "@/features/directory/hooks/useDirectoryAdmin";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import {
-  inUseDetails,
   type DirectoryDesignation,
   type InUseDetails,
+  inUseDetails,
 } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  INPUT_CLASS,
-  SELECT_CLASS,
-  TABLE_CARD_CLASS,
-  TABLE_HEAD_CLASS,
-} from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
 
 type StatusFilter = "all" | "active" | "inactive";
 
@@ -87,35 +83,31 @@ export default function DesignationsPage() {
       <PageTitle
         title="Designations"
         subtitle="The positions people hold, such as Professor or Assistant Registrar. Teachers and Staff/Officers are filed under one."
-        actions={
-          <button type="button" onClick={() => setAdding(true)} className={buttonClass("primary")}>
-            Add designation
-          </button>
-        }
+        actions={<Button onClick={() => setAdding(true)}>Add designation</Button>}
       />
 
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
+          className="w-full max-w-sm"
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by name"
-          className={`${INPUT_CLASS} w-full max-w-sm`}
         />
-        <select
+        <Select
+          className="w-auto"
           value={status}
           onChange={(event) => setStatus(event.target.value as StatusFilter)}
-          className={SELECT_CLASS}
           aria-label="Status"
         >
           <option value="all">All</option>
           <option value="active">Active</option>
           <option value="inactive">Switched off</option>
-        </select>
+        </Select>
       </div>
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+      <ErrorBanner error={error} />
+      <ErrorBanner>{actionError}</ErrorBanner>
       {blocked ? <InUseNotice name={blocked.name} details={blocked.details} /> : null}
       {deleteBlocked ? (
         <DeleteBlockedNotice message={deleteBlocked.message} details={deleteBlocked.details} />
@@ -159,27 +151,19 @@ export default function DesignationsPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(item)}
-                          className={buttonClass("secondary", "sm")}
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => setEditing(item)}>
                           Rename
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={item.isActive ? "danger" : "secondary"}
                           onClick={() => setActive(item, !item.isActive)}
-                          className={buttonClass(item.isActive ? "danger" : "secondary", "sm")}
                         >
                           {item.isActive ? "Switch off" : "Switch on"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(item)}
-                          className={buttonClass("danger", "sm")}
-                        >
+                        </Button>
+                        <Button variant="danger" size="sm" onClick={() => setDeleting(item)}>
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

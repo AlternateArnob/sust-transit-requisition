@@ -1,71 +1,80 @@
 import { useState } from "react";
 
+import DriverForm from "@/features/fleet/components/DriverForm";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
 import useVehicles from "@/features/fleet/hooks/useVehicles";
-
-import Modal from "@/shared/ui/Modal";
-import DriverForm from "@/features/fleet/components/DriverForm";
-
-import type { Driver } from "@/types";
-import type { DriverInput } from "@/shared/api/drivers";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import PageTitle from "@/shared/ui/PageTitle";
-import { ERROR_BANNER_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import { errorMessage } from "@/shared/api/client";
+import type { DriverInput } from "@/shared/api/drivers";
+import Button from "@/shared/ui/Button";
+import DataTable from "@/shared/ui/DataTable";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import FilterBar from "@/shared/ui/FilterBar";
+import Input from "@/shared/ui/Input";
+import Modal from "@/shared/ui/Modal";
+import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
+import useConfirm from "@/shared/ui/useConfirm";
+import { type Driver, DRIVER_STATUSES } from "@/types";
 
 export default function DriverPage() {
-  const { drivers, addDriver, updateDriver, deactivateDriver, activateDriver, deleteDriver } =
-    useDrivers();
+  const {
+    drivers,
+    isLoading,
+    error,
+    addDriver,
+    updateDriver,
+    deactivateDriver,
+    activateDriver,
+    deleteDriver,
+  } = useDrivers();
   const { vehicles } = useVehicles();
+  const { confirm, confirmDialog } = useConfirm();
+
   const [actionError, setActionError] = useState<string | null>(null);
-
-  async function run(action: () => Promise<unknown>) {
-    setActionError(null);
-    try {
-      await action();
-    } catch (error) {
-      setActionError(errorMessage(error));
-    }
-  }
-
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [editingDriver, setEditingDriver] = useState<Driver | null>(null);
 
-  const filteredDriver = drivers.filter((member) => {
-    const matchesSearch =
-      member.name.toLowerCase().includes(search.toLowerCase()) ||
-      member.designation.toLowerCase().includes(search.toLowerCase());
+  const query = search.trim().toLowerCase();
+  const filteredDrivers = drivers.filter(
+    (member) =>
+      (member.name.toLowerCase().includes(query) ||
+        member.designation.toLowerCase().includes(query)) &&
+      (statusFilter === "" || member.status === statusFilter),
+  );
 
-    const matchesStatus = statusFilter === "" || member.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  function getVehicleRegistration(vehicleId?: string) {
-    if (!vehicleId) {
-      return "Unassigned";
-    }
-
-    const vehicle = vehicles.find((item) => item.id === vehicleId);
+  function vehicleRegistration(vehicleId?: string): string {
+    const vehicle = vehicleId ? vehicles.find((item) => item.id === vehicleId) : undefined;
     return vehicle?.registrationNumber ?? "Unassigned";
   }
 
-  function handleDeactivate(member: Driver) {
-    const confirmed = window.confirm(`Are you sure you want to deactivate ${member.name}?`);
-
-    if (confirmed) void run(() => deactivateDriver(member.id));
+  async function run(action: () => Promise<unknown>) {
+    setActionError(null);
+    try {
+      await action();
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    }
   }
 
-  function handleActivate(member: Driver) {
-    void run(() => activateDriver(member.id));
+  async function handleDeactivate(member: Driver) {
+    const confirmed = await confirm({
+      title: "Deactivate driver",
+      message: `Deactivate ${member.name}? They can be activated again later.`,
+      confirmLabel: "Deactivate",
+    });
+    if (confirmed) await run(() => deactivateDriver(member.id));
   }
 
-  function handleDelete(member: Driver) {
-    const confirmed = window.confirm(`Permanently delete ${member.name}? This cannot be undone.`);
-
-    if (confirmed) void run(() => deleteDriver(member.id));
+  async function handleDelete(member: Driver) {
+    const confirmed = await confirm({
+      title: "Delete driver",
+      message: `Permanently delete ${member.name}? This cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (confirmed) await run(() => deleteDriver(member.id));
   }
 
   async function handleDriverSubmit(input: DriverInput) {
@@ -80,153 +89,113 @@ export default function DriverPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <PageTitle
-          title="Driver Management"
-          subtitle={<>Manage university drivers ({drivers.length} drivers)</>}
-        />
+      <PageTitle
+        title="Driver Management"
+        subtitle={`Manage university drivers (${drivers.length} drivers)`}
+        actions={<Button onClick={() => setIsAddModalOpen(true)}>+ Add Driver</Button>}
+      />
 
-        <button
-          type="button"
-          onClick={() => setIsAddModalOpen(true)}
-          className={buttonClass("primary")}
-        >
-          + Add Driver
-        </button>
-      </div>
+      <ErrorBanner>{actionError}</ErrorBanner>
 
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
-
-      <div className="flex flex-col gap-3 rounded-lg border border-border bg-white shadow-sm p-4 md:flex-row">
-        <input
-          type="text"
+      <FilterBar>
+        <Input
+          type="search"
+          aria-label="Search drivers by name or designation"
           placeholder="Search drivers..."
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          className="h-10 w-full rounded-md border border-border bg-white px-3 text-sm text-text outline-none placeholder:text-text-muted focus:border-secondary focus:ring-1 focus:ring-secondary md:flex-1"
+          className="md:flex-1"
         />
-
-        <select
+        <Select
+          aria-label="Filter by status"
           value={statusFilter}
           onChange={(event) => setStatusFilter(event.target.value)}
-          className="h-10 rounded-md border border-border bg-white px-3 text-sm text-text outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
-        >
-          <option value="">All Statuses</option>
-          <option value="Active">Active</option>
-          <option value="Inactive">Inactive</option>
-        </select>
-      </div>
+          placeholder="All Statuses"
+          options={DRIVER_STATUSES}
+          className="md:w-48"
+        />
+      </FilterBar>
 
-      <div className={TABLE_CARD_CLASS}>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className={TABLE_HEAD_CLASS}>
-              <tr>
-                <th className="px-4 py-3 font-semibold">Driver</th>
-                <th className="px-4 py-3 font-semibold">Designation</th>
-                <th className="px-4 py-3 font-semibold">Phone</th>
-                <th className="px-4 py-3 font-semibold">Status</th>
-                <th className="px-4 py-3 font-semibold">Vehicle</th>
-                <th className="px-4 py-3 text-right font-semibold">Actions</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredDriver.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-12 text-center">
-                    <p className="font-medium text-text">No drivers found</p>
-                    <p className="mt-1 text-sm text-text-muted">
-                      Try changing your search or filters.
-                    </p>
-                  </td>
-                </tr>
-              ) : (
-                filteredDriver.map((member, index) => (
-                  <tr
-                    key={member.id}
-                    className={`border-t border-border ${
-                      index % 2 === 1 ? "bg-surface" : "bg-white"
-                    }`}
+      <DataTable
+        striped
+        isLoading={isLoading}
+        error={error}
+        rows={filteredDrivers}
+        rowKey={(member) => member.id}
+        emptyTitle="No drivers found"
+        emptyDescription="Try changing your search or filters."
+        columns={[
+          { header: "Driver", className: "font-medium", render: (member) => member.name },
+          {
+            header: "Designation",
+            className: "text-text-muted",
+            render: (member) => member.designation,
+          },
+          {
+            header: "Phone",
+            className: "text-text-muted",
+            render: (member) => member.phone ?? "—",
+          },
+          {
+            header: "Status",
+            render: (member) => (
+              <span className={member.status === "Active" ? "text-success" : "text-text-muted"}>
+                {member.status}
+              </span>
+            ),
+          },
+          {
+            header: "Vehicle",
+            className: "font-medium text-secondary",
+            render: (member) => vehicleRegistration(member.permanentVehicleId),
+          },
+          {
+            header: "Actions",
+            align: "right",
+            render: (member) => (
+              <div className="flex justify-end gap-3">
+                <Button variant="link" onClick={() => setEditingDriver(member)}>
+                  Edit
+                </Button>
+                {member.status === "Active" ? (
+                  <Button variant="linkWarning" onClick={() => void handleDeactivate(member)}>
+                    Deactivate
+                  </Button>
+                ) : (
+                  <Button
+                    variant="linkSuccess"
+                    onClick={() => void run(() => activateDriver(member.id))}
                   >
-                    <td className="px-4 py-3 font-medium text-text">{member.name}</td>
+                    Activate
+                  </Button>
+                )}
+                <Button variant="linkDanger" onClick={() => void handleDelete(member)}>
+                  Delete
+                </Button>
+              </div>
+            ),
+          },
+        ]}
+      />
 
-                    <td className="px-4 py-3 text-text-muted">{member.designation}</td>
-
-                    <td className="px-4 py-3 text-text-muted">{member.phone ?? "—"}</td>
-
-                    <td className="px-4 py-3">
-                      <span
-                        className={member.status === "Active" ? "text-success" : "text-text-muted"}
-                      >
-                        {member.status}
-                      </span>
-                    </td>
-
-                    <td className="px-4 py-3 font-medium text-secondary">
-                      {getVehicleRegistration(member.permanentVehicleId)}
-                    </td>
-
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setEditingDriver(member)}
-                          className="text-sm font-medium text-secondary hover:underline"
-                        >
-                          Edit
-                        </button>
-
-                        {member.status === "Active" ? (
-                          <button
-                            type="button"
-                            onClick={() => handleDeactivate(member)}
-                            className="text-sm font-medium text-warning hover:underline"
-                          >
-                            Deactivate
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleActivate(member)}
-                            className="text-sm font-medium text-success hover:underline"
-                          >
-                            Activate
-                          </button>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(member)}
-                          className="text-sm font-medium text-error hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {isAddModalOpen && (
+      {isAddModalOpen ? (
         <Modal title="Add Driver" onClose={() => setIsAddModalOpen(false)}>
           <DriverForm onSubmit={handleDriverSubmit} onCancel={() => setIsAddModalOpen(false)} />
         </Modal>
-      )}
+      ) : null}
 
-      {editingDriver && (
+      {editingDriver ? (
         <Modal title="Edit Driver" onClose={() => setEditingDriver(null)}>
           <DriverForm
+            key={editingDriver.id}
             driver={editingDriver}
             onSubmit={handleDriverSubmit}
             onCancel={() => setEditingDriver(null)}
           />
         </Modal>
-      )}
+      ) : null}
+
+      {confirmDialog}
     </div>
   );
 }

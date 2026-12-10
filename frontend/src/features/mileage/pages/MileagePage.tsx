@@ -9,7 +9,8 @@ import { errorMessage } from "@/shared/api/client";
 import type { MileageTrip } from "@/shared/api/mileage";
 import Button from "@/shared/ui/Button";
 import DataTable from "@/shared/ui/DataTable";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import { ERROR_BANNER_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
 import { isPositiveNumber } from "@/shared/utils/validators";
 
@@ -191,14 +192,14 @@ function RecordCell({
   return (
     <form onSubmit={submit} className="flex flex-col items-end gap-1">
       <div className="flex items-center gap-2">
-        <input
+        <Input
+          className="w-28"
           type="number"
           step="0.01"
           min="0"
           aria-label={`Distance in km for ${trip.requisitionId}`}
           value={distance}
           onChange={(event) => setDistance(event.target.value)}
-          className={`${INPUT_CLASS} w-28`}
           autoFocus
         />
         <span className="text-xs text-text-muted">km</span>

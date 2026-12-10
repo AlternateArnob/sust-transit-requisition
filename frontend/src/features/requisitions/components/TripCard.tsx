@@ -1,7 +1,6 @@
-import type { Trip } from "@/types";
+import Button from "@/shared/ui/Button";
 import { TripStatusBadge } from "@/shared/ui/StatusBadge";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { SMALL_ACTION_BUTTON_CLASS } from "@/shared/ui/formStyles";
+import type { Trip } from "@/types";
 
 export type RequisitionDetailMode = "transportInCharge" | "transportAdministrator" | "viewOnly";
 
@@ -98,22 +97,14 @@ export default function TripCard({
       {/* Transport In Charge — assign / change / remove vehicle */}
       {mode === "transportInCharge" && trip.status === "Pending" && (
         <div className="mt-3 flex gap-3">
-          <button
-            type="button"
-            onClick={() => onAssignVehicle()}
-            className={SMALL_ACTION_BUTTON_CLASS}
-          >
+          <Button size="sm" onClick={() => onAssignVehicle()}>
             {allocation ? "Change Vehicle" : "Assign Vehicle"}
-          </button>
+          </Button>
 
           {allocation && (
-            <button
-              type="button"
-              onClick={() => onRemoveVehicle()}
-              className={buttonClass("danger", "sm")}
-            >
+            <Button variant="danger" size="sm" onClick={() => onRemoveVehicle()}>
               Remove
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -122,22 +113,13 @@ export default function TripCard({
                     vehicle already on file */}
       {mode === "transportAdministrator" && trip.status === "Pending" && !isRejecting && (
         <div className="mt-3 flex gap-3">
-          <button
-            type="button"
-            onClick={() => onApprove()}
-            disabled={!allocation}
-            className={buttonClass("success", "sm")}
-          >
+          <Button variant="success" size="sm" onClick={() => onApprove()} disabled={!allocation}>
             Approve
-          </button>
+          </Button>
 
-          <button
-            type="button"
-            onClick={() => onStartReject()}
-            className={buttonClass("danger", "sm")}
-          >
+          <Button variant="danger" size="sm" onClick={() => onStartReject()}>
             Reject
-          </button>
+          </Button>
         </div>
       )}
 
@@ -146,19 +128,15 @@ export default function TripCard({
       {trip.status === "Approved" && (onComplete || mode === "transportAdministrator") && (
         <div className="mt-3 flex items-center gap-3">
           {onComplete && (
-            <button type="button" onClick={onComplete} className={SMALL_ACTION_BUTTON_CLASS}>
+            <Button size="sm" onClick={onComplete}>
               Mark Completed
-            </button>
+            </Button>
           )}
 
           {mode === "transportAdministrator" && (
-            <button
-              type="button"
-              onClick={() => onResetDecision()}
-              className="text-xs font-medium text-secondary hover:underline"
-            >
+            <Button variant="link" size="sm" onClick={() => onResetDecision()}>
               Undo decision
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -172,21 +150,17 @@ export default function TripCard({
 
       {trip.status === "Completed" && recordedMileageKm === undefined && onRecordMileage && (
         <div className="mt-3">
-          <button type="button" onClick={onRecordMileage} className={SMALL_ACTION_BUTTON_CLASS}>
+          <Button size="sm" onClick={onRecordMileage}>
             Record Mileage
-          </button>
+          </Button>
         </div>
       )}
 
       {mode === "transportAdministrator" && trip.status === "Rejected" && (
         <div className="mt-3">
-          <button
-            type="button"
-            onClick={() => onResetDecision()}
-            className="text-xs font-medium text-secondary hover:underline"
-          >
+          <Button variant="link" size="sm" onClick={() => onResetDecision()}>
             Undo decision
-          </button>
+          </Button>
         </div>
       )}
 

@@ -1,10 +1,13 @@
 import useAuth from "@/features/auth/hooks/useAuth";
-import { isTransportAdministrator, isSuperAdmin } from "@/shared/utils/permissions";
-
-import { ApplicantDashboardContent } from "@/features/dashboard/pages/ApplicantDashboardPage";
 import SuperAdminDashboard from "@/features/dashboard/components/SuperAdminDashboard";
 import TransportAdministratorDashboard from "@/features/dashboard/components/TransportAdministratorDashboard";
 import TransportInChargeDashboard from "@/features/dashboard/components/TransportInChargeDashboard";
+import { ApplicantDashboardContent } from "@/features/dashboard/pages/ApplicantDashboardPage";
+import {
+  isDepartmentHead,
+  isSuperAdmin,
+  isTransportAdministrator,
+} from "@/shared/utils/permissions";
 
 /**
  * One landing page under /admin, by role. The Transport Office roles read `/dashboard/operations`,
@@ -14,7 +17,7 @@ export default function DashboardPage() {
   const { currentUser } = useAuth();
 
   // A Department Head also applies for vehicles; their dashboard shows their own requisitions.
-  if (currentUser?.role === "DepartmentHead") {
+  if (isDepartmentHead(currentUser?.role)) {
     return <ApplicantDashboardContent />;
   }
 

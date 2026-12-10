@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { apiRequest } from "./client";
-import { saveApplication, type RequisitionInput } from "./requisitions";
+import { type RequisitionInput, saveApplication } from "./requisitions";
 
 vi.mock("./client", () => ({ apiRequest: vi.fn() }));
 const request = vi.mocked(apiRequest);

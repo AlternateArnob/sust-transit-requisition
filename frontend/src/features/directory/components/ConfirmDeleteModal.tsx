@@ -1,8 +1,8 @@
 import { useState } from "react";
 
 import { errorMessage } from "@/shared/api/client";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
 import Modal from "@/shared/ui/Modal";
 
 /**
@@ -42,14 +42,14 @@ export default function ConfirmDeleteModal({
         accounts or old records still refer to it, it is not deleted and you will see who uses it.
         Switch it off instead if you only want to stop using it.
       </p>
-      {error ? <p className={`${ERROR_BANNER_CLASS} mt-3`}>{error}</p> : null}
+      <ErrorBanner className="mt-3">{error}</ErrorBanner>
       <div className="flex justify-end gap-2 pt-4">
-        <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onClose}>
           Cancel
-        </button>
-        <button type="button" disabled={busy} onClick={confirm} className={buttonClass("danger")}>
+        </Button>
+        <Button variant="danger" disabled={busy} onClick={confirm}>
           {busy ? "Deleting…" : "Delete"}
-        </button>
+        </Button>
       </div>
     </Modal>
   );

@@ -8,9 +8,12 @@ One spec per role of Part 1 §21 item 7: `applicant`, `department-head`, `in-cha
 ## One-time setup
 
 ```bash
-cd backend && docker compose up -d mysql mailhog && npm ci   # MySQL with sust_transit_test, local mail inbox
+mysql -u root -p < backend/scripts/sql/create-databases.sql   # creates sust_transit_test (once)
+cd backend && npm ci
 cd ../frontend && npm ci && npx playwright install chromium
 ```
+
+Start a local MailHog (the standalone binary; SMTP on `1025`, HTTP API on `8025`) before each run.
 
 ## Run
 
@@ -21,7 +24,7 @@ cd frontend && npm run e2e
 `playwright.config.ts` starts both servers itself. The API starts as `npm run db:reset && npm run dev`
 with `DB_NAME=sust_transit_test`, so every run begins with a clean database (migrations, directory
 units and the three seeded staff accounts) and the local mail driver. Verification codes are read
-from the MailHog inbox (`http://localhost:8025`), so `docker compose up -d` must have started it.
+from the MailHog inbox (`http://localhost:8025`), so MailHog must be running.
 Registration needs the university records, so each applicant is first listed in the directory through
 the Super Admin API (`addToDirectory` in `helpers/api.ts`). The specs run one after another
 in a single worker because they share that database.

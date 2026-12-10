@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import type { UserAccount } from "@/types";
 
 interface Step1RequesterProps {
@@ -31,7 +32,7 @@ export default function Step1Requester({ requester }: Step1RequesterProps) {
       </div>
 
       <Link
-        to="/profile-setup"
+        to={PATHS.profileSetup}
         className="inline-block text-sm font-medium text-primary hover:underline"
       >
         Edit profile →

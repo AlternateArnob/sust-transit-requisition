@@ -1,30 +1,45 @@
 import { useState } from "react";
 
-import useVehicles from "@/features/fleet/hooks/useVehicles";
-import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
-import useOffDays from "@/features/fleet/hooks/useOffDays";
-
-import Modal from "@/shared/ui/Modal";
-import TransportScheduleForm from "@/features/fleet/components/TransportScheduleForm";
 import OffDayForm from "@/features/fleet/components/OffDayForm";
-
+import TransportScheduleForm from "@/features/fleet/components/TransportScheduleForm";
+import useOffDays from "@/features/fleet/hooks/useOffDays";
+import useTransportSchedule from "@/features/fleet/hooks/useTransportSchedule";
+import useVehicles from "@/features/fleet/hooks/useVehicles";
 import {
-  formatTimeDisplay,
   formatScheduledDays,
+  formatTimeDisplay,
   getScheduledDays,
 } from "@/features/fleet/utils/scheduleUtils";
-import type { StudentTransportVehicle, StudentTransportSchedule } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import PageTitle from "@/shared/ui/PageTitle";
-import { ERROR_BANNER_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import { errorMessage } from "@/shared/api/client";
+import Button from "@/shared/ui/Button";
+import DataTable from "@/shared/ui/DataTable";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Modal from "@/shared/ui/Modal";
+import PageTitle from "@/shared/ui/PageTitle";
+import Tabs from "@/shared/ui/Tabs";
+import useConfirm from "@/shared/ui/useConfirm";
+import { formatDate } from "@/shared/utils/date";
+import type { StudentTransportSchedule, StudentTransportVehicle } from "@/types";
 
 type Tab = "schedule" | "offdays";
 
 export default function TransportSchedulePage() {
   const { vehicles } = useVehicles();
-  const { schedules, saveSchedule, deleteSchedule } = useTransportSchedule();
-  const { offDays, addOffDay, deleteOffDay } = useOffDays();
+  const {
+    schedules,
+    isLoading: schedulesLoading,
+    error: schedulesError,
+    saveSchedule,
+    deleteSchedule,
+  } = useTransportSchedule();
+  const {
+    offDays,
+    isLoading: offDaysLoading,
+    error: offDaysError,
+    addOffDay,
+    deleteOffDay,
+  } = useOffDays();
+  const { confirm, confirmDialog } = useConfirm();
 
   const [tab, setTab] = useState<Tab>("schedule");
   const [actionError, setActionError] = useState<string | null>(null);
@@ -60,12 +75,9 @@ export default function TransportSchedulePage() {
 
   function formatFreeAfterSummary(schedule: StudentTransportSchedule) {
     const days = getScheduledDays(schedule);
-
-    if (days.length === 0) {
-      return "—";
-    }
-
     const first = days[0];
+    if (!first) return "—";
+
     const firstTime = schedule[first];
     const allSame = days.every((day) => schedule[day] === firstTime);
 
@@ -81,242 +93,156 @@ export default function TransportSchedulePage() {
     ));
   }
 
-  function handleDeleteRoute(entry: StudentTransportVehicle) {
-    const confirmed = window.confirm(
-      `Remove ${getVehicleLabel(entry.vehicleId)} from the student transport schedule?`,
-    );
-
-    if (confirmed) void run(() => deleteSchedule(entry.vehicleId));
+  async function handleDeleteRoute(entry: StudentTransportVehicle) {
+    const confirmed = await confirm({
+      title: "Remove from schedule",
+      message: `Remove ${getVehicleLabel(entry.vehicleId)} from the student transport schedule?`,
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (confirmed) await run(() => deleteSchedule(entry.vehicleId));
   }
 
-  function handleDeleteOffDay(offDayId: string) {
-    const confirmed = window.confirm("Remove this off-day entry?");
-
-    if (confirmed) void run(() => deleteOffDay(offDayId));
+  async function handleDeleteOffDay(offDayId: string) {
+    const confirmed = await confirm({
+      title: "Remove off-day",
+      message: "Remove this off-day entry?",
+      confirmLabel: "Remove",
+      tone: "danger",
+    });
+    if (confirmed) await run(() => deleteOffDay(offDayId));
   }
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <PageTitle
-          title="Transport Schedule"
-          subtitle="Vehicles used for regular student transportation, and when each becomes free for requisition"
+      <PageTitle
+        title="Transport Schedule"
+        subtitle="Vehicles used for regular student transportation, and when each becomes free for requisition"
+        actions={
+          tab === "schedule" ? (
+            <Button onClick={() => setIsAddRouteOpen(true)}>+ Add Vehicle</Button>
+          ) : (
+            <Button onClick={() => setIsAddOffDayOpen(true)}>+ Mark Off-Day</Button>
+          )
+        }
+      />
+
+      <ErrorBanner>{actionError}</ErrorBanner>
+
+      <Tabs
+        label="Transport schedule sections"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { value: "schedule", label: `Student Transport Vehicles (${schedules.length})` },
+          { value: "offdays", label: `Vehicle Off-Days (${offDays.length})` },
+        ]}
+      />
+
+      {tab === "schedule" ? (
+        <DataTable
+          striped
+          isLoading={schedulesLoading}
+          error={schedulesError}
+          rows={schedules}
+          rowKey={(entry) => entry.id}
+          emptyTitle="No student transport vehicles found"
+          emptyDescription="Add a vehicle used for regular student transportation."
+          columns={[
+            {
+              header: "Vehicle Number",
+              className: "font-medium",
+              render: (entry) =>
+                getVehicle(entry.vehicleId)?.registrationNumber ?? "Unknown Vehicle",
+            },
+            {
+              header: "Vehicle Category",
+              className: "text-text-muted",
+              render: (entry) => getVehicle(entry.vehicleId)?.category ?? "—",
+            },
+            {
+              header: "Scheduled Days",
+              className: "font-medium text-secondary",
+              render: (entry) => formatScheduledDays(entry.schedule),
+            },
+            { header: "Free After", render: (entry) => formatFreeAfterSummary(entry.schedule) },
+            {
+              header: "Actions",
+              align: "right",
+              render: (entry) => (
+                <div className="flex justify-end gap-3">
+                  <Button variant="link" onClick={() => setEditingRoute(entry)}>
+                    Edit
+                  </Button>
+                  <Button variant="linkDanger" onClick={() => void handleDeleteRoute(entry)}>
+                    Delete
+                  </Button>
+                </div>
+              ),
+            },
+          ]}
         />
-
-        {tab === "schedule" ? (
-          <button
-            type="button"
-            onClick={() => setIsAddRouteOpen(true)}
-            className={buttonClass("primary")}
-          >
-            + Add Vehicle
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setIsAddOffDayOpen(true)}
-            className={buttonClass("primary")}
-          >
-            + Mark Off-Day
-          </button>
-        )}
-      </div>
-
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
-
-      {/* Tabs */}
-      <div className="flex gap-2 border-b border-border">
-        <button
-          type="button"
-          onClick={() => setTab("schedule")}
-          className={`px-4 py-2 text-sm font-medium ${
-            tab === "schedule"
-              ? "border-b-2 border-primary text-primary"
-              : "text-text-muted hover:text-text"
-          }`}
-        >
-          Student Transport Vehicles ({schedules.length})
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setTab("offdays")}
-          className={`px-4 py-2 text-sm font-medium ${
-            tab === "offdays"
-              ? "border-b-2 border-primary text-primary"
-              : "text-text-muted hover:text-text"
-          }`}
-        >
-          Vehicle Off-Days ({offDays.length})
-        </button>
-      </div>
-
-      {/* Schedule Tab */}
-      {tab === "schedule" && (
-        <div className={TABLE_CARD_CLASS}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className={TABLE_HEAD_CLASS}>
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Vehicle Number</th>
-                  <th className="px-4 py-3 font-semibold">Vehicle Category</th>
-                  <th className="px-4 py-3 font-semibold">Scheduled Days</th>
-                  <th className="px-4 py-3 font-semibold">Free After</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {schedules.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center">
-                      <p className="font-medium text-text">No student transport vehicles found</p>
-
-                      <p className="mt-1 text-sm text-text-muted">
-                        Add a vehicle used for regular student transportation.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  schedules.map((entry, index) => {
-                    const vehicle = getVehicle(entry.vehicleId);
-
-                    return (
-                      <tr
-                        key={entry.id}
-                        className={`border-t border-border ${
-                          index % 2 === 1 ? "bg-surface" : "bg-white"
-                        }`}
-                      >
-                        <td className="px-4 py-3 font-medium text-text">
-                          {vehicle?.registrationNumber ?? "Unknown Vehicle"}
-                        </td>
-
-                        <td className="px-4 py-3 text-text-muted">{vehicle?.category ?? "—"}</td>
-
-                        <td className="px-4 py-3 font-medium text-secondary">
-                          {formatScheduledDays(entry.schedule)}
-                        </td>
-
-                        <td className="px-4 py-3">{formatFreeAfterSummary(entry.schedule)}</td>
-
-                        <td className="px-4 py-3 text-right">
-                          <div className="flex justify-end gap-3">
-                            <button
-                              type="button"
-                              onClick={() => setEditingRoute(entry)}
-                              className="text-sm font-medium text-secondary hover:underline"
-                            >
-                              Edit
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteRoute(entry)}
-                              className="text-sm font-medium text-error hover:underline"
-                            >
-                              Delete
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+      ) : (
+        <DataTable
+          striped
+          isLoading={offDaysLoading}
+          error={offDaysError}
+          rows={offDays}
+          rowKey={(offDay) => offDay.id}
+          emptyTitle="No off-days found"
+          emptyDescription="Mark a vehicle unavailable for a date or weekday."
+          columns={[
+            {
+              header: "Vehicle",
+              className: "font-medium",
+              render: (offDay) => getVehicleLabel(offDay.vehicleId),
+            },
+            { header: "Type", className: "text-text-muted", render: (offDay) => offDay.type },
+            {
+              header: "Date / Weekday",
+              className: "text-text-muted",
+              render: (offDay) =>
+                offDay.type === "One-time" ? formatDate(offDay.date) : (offDay.weekday ?? "—"),
+            },
+            {
+              header: "Reason",
+              className: "text-text-muted",
+              render: (offDay) => offDay.reason ?? "—",
+            },
+            {
+              header: "Actions",
+              align: "right",
+              render: (offDay) => (
+                <Button variant="linkDanger" onClick={() => void handleDeleteOffDay(offDay.id)}>
+                  Delete
+                </Button>
+              ),
+            },
+          ]}
+        />
       )}
 
-      {/* Off-Days Tab — unchanged */}
-      {tab === "offdays" && (
-        <div className={TABLE_CARD_CLASS}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className={TABLE_HEAD_CLASS}>
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Vehicle</th>
-                  <th className="px-4 py-3 font-semibold">Type</th>
-                  <th className="px-4 py-3 font-semibold">Date / Weekday</th>
-                  <th className="px-4 py-3 font-semibold">Reason</th>
-                  <th className="px-4 py-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {offDays.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-12 text-center">
-                      <p className="font-medium text-text">No off-days found</p>
-
-                      <p className="mt-1 text-sm text-text-muted">
-                        Mark a vehicle unavailable for a date or weekday.
-                      </p>
-                    </td>
-                  </tr>
-                ) : (
-                  offDays.map((offDay, index) => (
-                    <tr
-                      key={offDay.id}
-                      className={`border-t border-border ${
-                        index % 2 === 1 ? "bg-surface" : "bg-white"
-                      }`}
-                    >
-                      <td className="px-4 py-3 font-medium text-text">
-                        {getVehicleLabel(offDay.vehicleId)}
-                      </td>
-
-                      <td className="px-4 py-3 text-text-muted">{offDay.type}</td>
-
-                      <td className="px-4 py-3 text-text-muted">
-                        {offDay.type === "One-time" ? offDay.date : offDay.weekday}
-                      </td>
-
-                      <td className="px-4 py-3 text-text-muted">{offDay.reason ?? "—"}</td>
-
-                      <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteOffDay(offDay.id)}
-                          className="text-sm font-medium text-error hover:underline"
-                        >
-                          Delete
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Add Vehicle Modal */}
-      {isAddRouteOpen && (
+      {isAddRouteOpen ? (
         <Modal title="Add Student Transport Vehicle" onClose={() => setIsAddRouteOpen(false)}>
           <TransportScheduleForm
             onSubmit={handleRouteSubmit}
             onCancel={() => setIsAddRouteOpen(false)}
           />
         </Modal>
-      )}
+      ) : null}
 
-      {/* Edit Vehicle Modal */}
-      {editingRoute && (
+      {editingRoute ? (
         <Modal title="Edit Student Transport Schedule" onClose={() => setEditingRoute(null)}>
           <TransportScheduleForm
+            key={editingRoute.id}
             route={editingRoute}
             onSubmit={handleRouteSubmit}
             onCancel={() => setEditingRoute(null)}
           />
         </Modal>
-      )}
+      ) : null}
 
-      {/* Add Off-Day Modal — unchanged */}
-      {isAddOffDayOpen && (
+      {isAddOffDayOpen ? (
         <Modal title="Mark Off-Day" onClose={() => setIsAddOffDayOpen(false)}>
           <OffDayForm
             onSubmit={async (offDay) => {
@@ -326,7 +252,9 @@ export default function TransportSchedulePage() {
             onCancel={() => setIsAddOffDayOpen(false)}
           />
         </Modal>
-      )}
+      ) : null}
+
+      {confirmDialog}
     </div>
   );
 }

@@ -1,23 +1,36 @@
-import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import type { ReactNode } from "react";
 
-interface Column<T> {
+import { errorMessage } from "@/shared/api/client";
+
+import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "./formStyles";
+import Spinner from "./Spinner";
+
+export interface Column<T> {
   header: string;
   align?: "left" | "right";
-  render: (row: T) => React.ReactNode;
+  /** Extra classes for this column's cells (e.g. "font-medium text-text"). */
+  className?: string;
+  render: (row: T) => ReactNode;
 }
 
 interface DataTableProps<T> {
-  columns: Column<T>[];
-  rows: T[];
+  columns: ReadonlyArray<Column<T>>;
+  rows: ReadonlyArray<T>;
   rowKey: (row: T) => string;
   emptyTitle: string;
   emptyDescription?: string;
+  /** While true the body shows a spinner instead of rows or the empty message. */
+  isLoading?: boolean;
+  /** A failed load: the body shows the error instead of "nothing here". */
+  error?: unknown;
+  /** Alternate row shading for long lists. */
+  striped?: boolean;
 }
 
 /**
- * Standard table: white card, light header row with small uppercase
- * column labels, thin row rules — the same quiet look as the form and
- * the printed slips.
+ * Standard table: white card, light header row with small uppercase column labels, thin row
+ * rules — the same quiet look as the form and the printed slips. Loading, failure and empty states
+ * are part of the table, so no page shows "No vehicles found" while a request is failing.
  */
 export default function DataTable<T>({
   columns,
@@ -25,7 +38,60 @@ export default function DataTable<T>({
   rowKey,
   emptyTitle,
   emptyDescription,
+  isLoading = false,
+  error,
+  striped = false,
 }: DataTableProps<T>) {
+  const alignClass = (column: Column<T>) => (column.align === "right" ? "text-right" : "");
+
+  function statusRow(content: ReactNode) {
+    return (
+      <tr>
+        <td colSpan={columns.length} className="px-4 py-12 text-center">
+          {content}
+        </td>
+      </tr>
+    );
+  }
+
+  let body: ReactNode;
+  if (isLoading) {
+    body = statusRow(<Spinner />);
+  } else if (error) {
+    body = statusRow(
+      <p role="alert" className="text-sm text-error">
+        {errorMessage(error)}
+      </p>,
+    );
+  } else if (rows.length === 0) {
+    body = statusRow(
+      <>
+        <p className="font-medium text-text">{emptyTitle}</p>
+        {emptyDescription ? (
+          <p className="mt-1 text-sm text-text-muted">{emptyDescription}</p>
+        ) : null}
+      </>,
+    );
+  } else {
+    body = rows.map((row) => (
+      <tr
+        key={rowKey(row)}
+        className={`border-t border-border first:border-t-0 hover:bg-surface/60 ${
+          striped ? "even:bg-surface" : ""
+        }`}
+      >
+        {columns.map((column) => (
+          <td
+            key={column.header}
+            className={`px-4 py-3 text-text ${alignClass(column)} ${column.className ?? ""}`}
+          >
+            {column.render(row)}
+          </td>
+        ))}
+      </tr>
+    ));
+  }
+
   return (
     <div className={TABLE_CARD_CLASS}>
       <div className="overflow-x-auto">
@@ -35,47 +101,15 @@ export default function DataTable<T>({
               {columns.map((column) => (
                 <th
                   key={column.header}
-                  className={`px-4 py-3 font-semibold ${
-                    column.align === "right" ? "text-right" : ""
-                  }`}
+                  scope="col"
+                  className={`px-4 py-3 font-semibold ${alignClass(column)}`}
                 >
                   {column.header}
                 </th>
               ))}
             </tr>
           </thead>
-
-          <tbody>
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={columns.length} className="px-4 py-12 text-center">
-                  <p className="font-medium text-text">{emptyTitle}</p>
-
-                  {emptyDescription && (
-                    <p className="mt-1 text-sm text-text-muted">{emptyDescription}</p>
-                  )}
-                </td>
-              </tr>
-            ) : (
-              rows.map((row) => (
-                <tr
-                  key={rowKey(row)}
-                  className="border-t border-border first:border-t-0 hover:bg-surface/60"
-                >
-                  {columns.map((column) => (
-                    <td
-                      key={column.header}
-                      className={`px-4 py-3 text-text ${
-                        column.align === "right" ? "text-right" : ""
-                      }`}
-                    >
-                      {column.render(row)}
-                    </td>
-                  ))}
-                </tr>
-              ))
-            )}
-          </tbody>
+          <tbody>{body}</tbody>
         </table>
       </div>
     </div>

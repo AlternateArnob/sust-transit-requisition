@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DirectoryPerson } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
 
 /**
@@ -52,24 +53,23 @@ export default function CreatePersonAccountModal({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">First password</span>
-          <input
+          <Input
             type="password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete="new-password"
-            className={INPUT_CLASS}
           />
         </label>
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? "Creating…" : "Create account"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

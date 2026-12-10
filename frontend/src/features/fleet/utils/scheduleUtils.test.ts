@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { formatTimeDisplay, getWeekdayFromDate } from "./scheduleUtils";
 
 // Whether a vehicle is free (off-day, student transport, double booking) is decided by the server

@@ -1,12 +1,15 @@
 import { useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+
+import { PATHS } from "@/app/paths";
+import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import useAuth from "@/features/auth/hooks/useAuth";
+import { isSustEmail } from "@/features/auth/utils/authUtils";
 import * as authApi from "@/shared/api/auth";
 import { ApiError, errorMessage } from "@/shared/api/client";
-import { isSustEmail } from "@/features/auth/utils/authUtils";
-import AuthShell, { AuthError } from "@/features/auth/components/AuthShell";
 import Button from "@/shared/ui/Button";
-import { FIELD_BOXED, FIELD_LABEL } from "@/features/requisitions/components/application/formTheme";
+import { FORM_LABEL_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 
 /** Shown when the email is not in the university records (the server sends the same words). */
 export const NOT_IN_DIRECTORY_MESSAGE =
@@ -33,7 +36,7 @@ export default function RegisterPage() {
     setSubmitting(true);
     try {
       setPendingOtp(await authApi.register(trimmed));
-      navigate("/otp");
+      navigate(PATHS.otp);
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.code === "EMAIL_NOT_IN_DIRECTORY"
@@ -51,7 +54,7 @@ export default function RegisterPage() {
       footer={
         <>
           Already have an account?{" "}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to={PATHS.login} className="font-medium text-primary hover:underline">
             Log in
           </Link>
         </>
@@ -59,16 +62,16 @@ export default function RegisterPage() {
     >
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="flex flex-col">
-          <span className={FIELD_LABEL}>
+          <span className={FORM_LABEL_CLASS}>
             Email <span className="text-form-seal">*</span>
           </span>
-          <input
+          <Input
+            variant="form"
             type="email"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@sust.edu"
-            className={FIELD_BOXED}
           />
         </label>
 

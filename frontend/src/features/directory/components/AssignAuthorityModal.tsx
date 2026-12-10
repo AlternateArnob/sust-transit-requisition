@@ -9,14 +9,16 @@ import {
 } from "@/features/directory/utils/authorityForm";
 import { errorMessage } from "@/shared/api/client";
 import {
-  listPeople,
-  needsScopeConfirmation,
   type AssignAuthorityInput,
   type DirectoryPerson,
+  listPeople,
+  needsScopeConfirmation,
 } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, FULL_WIDTH_SELECT_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
+import Select from "@/shared/ui/Select";
 import { profileLabel } from "@/shared/utils/profileLabel";
 
 /**
@@ -87,25 +89,24 @@ export default function AssignAuthorityModal({
               <span>
                 <strong>{person.fullName}</strong> · {person.email}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={() => {
                   setPerson(null);
                   setConfirmScope(false);
                 }}
-                className={buttonClass("secondary", "sm")}
               >
                 Change
-              </button>
+              </Button>
             </div>
           ) : (
             <>
-              <input
+              <Input
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search by name or email"
-                className={INPUT_CLASS}
                 aria-label="Search people"
               />
               {matches.data?.data.length ? (
@@ -135,13 +136,12 @@ export default function AssignAuthorityModal({
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Department or office</span>
-          <select
+          <Select
             value={unitId}
             onChange={(event) => {
               setUnitId(event.target.value);
               setConfirmScope(false);
             }}
-            className={FULL_WIDTH_SELECT_CLASS}
           >
             <option value="">Choose…</option>
             <optgroup label="Departments">
@@ -158,7 +158,7 @@ export default function AssignAuthorityModal({
                 </option>
               ))}
             </optgroup>
-          </select>
+          </Select>
         </label>
 
         {unit ? (
@@ -176,15 +176,15 @@ export default function AssignAuthorityModal({
           </p>
         ) : null}
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? "Assigning…" : confirmScope || outside ? "Assign anyway" : "Assign"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

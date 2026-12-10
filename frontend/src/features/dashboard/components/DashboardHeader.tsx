@@ -1,4 +1,5 @@
 import PageTitle from "@/shared/ui/PageTitle";
+import { formatLongDate } from "@/shared/utils/date";
 
 export default function DashboardHeader({ subtitle }: { subtitle: string }) {
   return (
@@ -6,13 +7,7 @@ export default function DashboardHeader({ subtitle }: { subtitle: string }) {
       title="Dashboard"
       subtitle={
         <>
-          {subtitle} —{" "}
-          {new Date().toLocaleDateString(undefined, {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
+          {subtitle} — {formatLongDate()}
         </>
       }
     />

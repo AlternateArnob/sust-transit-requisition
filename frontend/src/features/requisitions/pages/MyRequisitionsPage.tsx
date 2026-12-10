@@ -1,19 +1,20 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
-import useAuth from "@/features/auth/hooks/useAuth";
-import useMyRequisitions from "@/features/requisitions/hooks/useMyRequisitions";
-import { errorMessage } from "@/shared/api/client";
-
-import Modal from "@/shared/ui/Modal";
-import ApplicantRequisitionDetail from "@/features/requisitions/components/ApplicantRequisitionDetail";
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
-import DataTable from "@/shared/ui/DataTable";
-import PageTitle from "@/shared/ui/PageTitle";
-import { ApplicationStatusBadge } from "@/shared/ui/StatusBadge";
-
+import { PATHS, pathTo } from "@/app/paths";
+import useAuth from "@/features/auth/hooks/useAuth";
+import ApplicantRequisitionDetail from "@/features/requisitions/components/ApplicantRequisitionDetail";
+import useMyRequisitions from "@/features/requisitions/hooks/useMyRequisitions";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
 import { downloadConfirmationSlip } from "@/features/slips/utils/pdf/downloadSlips";
+import { errorMessage } from "@/shared/api/client";
+import Button from "@/shared/ui/Button";
+import DataTable from "@/shared/ui/DataTable";
+import Modal from "@/shared/ui/Modal";
+import PageTitle from "@/shared/ui/PageTitle";
+import { ApplicationStatusBadge } from "@/shared/ui/StatusBadge";
+import useConfirm from "@/shared/ui/useConfirm";
 
 /**
  * Applicant-facing "My Requisitions" page (spec §6, Post-Approval).
@@ -34,6 +35,7 @@ export default function MyRequisitionsPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | undefined>();
+  const { confirm, confirmDialog } = useConfirm();
 
   // A notification's "requisition" link deep-links here as
   // /my-requisitions?open=<id> instead of an admin route. Once the list
@@ -65,7 +67,7 @@ export default function MyRequisitionsPage() {
   }, [openParam, handledOpenId, searchParams, setSearchParams]);
 
   if (!currentUser) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={PATHS.login} replace />;
   }
 
   const selected = myRequisitions.find((requisition) => requisition.id === selectedId);
@@ -82,7 +84,13 @@ export default function MyRequisitionsPage() {
   }
 
   async function handleDeleteDraft(id: string) {
-    if (!window.confirm(`Delete draft ${id}? This cannot be undone.`)) return;
+    const confirmed = await confirm({
+      title: "Delete draft",
+      message: `Delete draft ${id}? This cannot be undone.`,
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!confirmed) return;
     setActionError(undefined);
     try {
       await deleteDraft(id);
@@ -151,39 +159,32 @@ export default function MyRequisitionsPage() {
               render: (requisition) => (
                 <div className="flex justify-end gap-4">
                   {requisition.status === "Information Requested" ? (
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/apply?resubmit=${requisition.id}`)}
-                      className="text-sm font-medium text-primary hover:underline"
+                    <Button
+                      variant="link"
+                      onClick={() => navigate(pathTo.resubmitRequisition(requisition.id))}
                     >
                       Edit and Resubmit
-                    </button>
+                    </Button>
                   ) : null}
                   {requisition.status === "Draft" ? (
                     <>
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/apply?draft=${requisition.id}`)}
-                        className="text-sm font-medium text-primary hover:underline"
+                      <Button
+                        variant="link"
+                        onClick={() => navigate(pathTo.continueDraft(requisition.id))}
                       >
                         Continue
-                      </button>
-                      <button
-                        type="button"
+                      </Button>
+                      <Button
+                        variant="linkDanger"
                         onClick={() => void handleDeleteDraft(requisition.id)}
-                        className="text-sm font-medium text-error hover:underline"
                       >
                         Delete
-                      </button>
+                      </Button>
                     </>
                   ) : null}
-                  <button
-                    type="button"
-                    onClick={() => setSelectedId(requisition.id)}
-                    className="text-sm font-medium text-primary hover:underline"
-                  >
+                  <Button variant="link" onClick={() => setSelectedId(requisition.id)}>
                     View
-                  </button>
+                  </Button>
                 </div>
               ),
             },
@@ -197,10 +198,12 @@ export default function MyRequisitionsPage() {
             requisition={selected}
             requester={currentUser}
             onDownloadConfirmationSlip={() => void handleDownloadConfirmationSlip()}
-            onEditAndResubmit={() => navigate(`/apply?resubmit=${selected.id}`)}
+            onEditAndResubmit={() => navigate(pathTo.resubmitRequisition(selected.id))}
           />
         </Modal>
       )}
+
+      {confirmDialog}
     </div>
   );
 }

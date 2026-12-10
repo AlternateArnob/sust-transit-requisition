@@ -8,21 +8,17 @@ import { useUnits } from "@/features/directory/hooks/useDirectoryAdmin";
 import { buildUnitPatch } from "@/features/directory/utils/directoryForms";
 import { ApiError, errorMessage } from "@/shared/api/client";
 import {
-  inUseDetails,
   type DirectoryUnit,
   type InUseDetails,
+  inUseDetails,
   type UnitKind,
 } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  INPUT_CLASS,
-  SELECT_CLASS,
-  TABLE_CARD_CLASS,
-  TABLE_HEAD_CLASS,
-} from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
+import Select from "@/shared/ui/Select";
 
 const TEXT: Record<UnitKind, { title: string; subtitle: string; one: string }> = {
   Department: {
@@ -107,35 +103,31 @@ export default function DirectoryUnitsPage({ kind }: { kind: UnitKind }) {
       <PageTitle
         title={text.title}
         subtitle={text.subtitle}
-        actions={
-          <button type="button" onClick={() => setAdding(true)} className={buttonClass("primary")}>
-            Add {text.one}
-          </button>
-        }
+        actions={<Button onClick={() => setAdding(true)}>Add {text.one}</Button>}
       />
 
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
+          className="w-full max-w-sm"
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Search by name"
-          className={`${INPUT_CLASS} w-full max-w-sm`}
         />
-        <select
+        <Select
+          className="w-auto"
           value={status}
           onChange={(event) => setStatus(event.target.value as StatusFilter)}
-          className={SELECT_CLASS}
           aria-label="Status"
         >
           <option value="all">All</option>
           <option value="active">Active</option>
           <option value="inactive">Switched off</option>
-        </select>
+        </Select>
       </div>
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+      <ErrorBanner error={error} />
+      <ErrorBanner>{actionError}</ErrorBanner>
       {blocked ? <InUseNotice name={blocked.name} details={blocked.details} /> : null}
       {deleteBlocked ? (
         <DeleteBlockedNotice message={deleteBlocked.message} details={deleteBlocked.details} />
@@ -187,27 +179,19 @@ export default function DirectoryUnitsPage({ kind }: { kind: UnitKind }) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditing(unit)}
-                          className={buttonClass("secondary", "sm")}
-                        >
+                        <Button variant="secondary" size="sm" onClick={() => setEditing(unit)}>
                           Edit
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant={unit.isActive ? "danger" : "secondary"}
                           onClick={() => setActive(unit, !unit.isActive)}
-                          className={buttonClass(unit.isActive ? "danger" : "secondary", "sm")}
                         >
                           {unit.isActive ? "Switch off" : "Switch on"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleting(unit)}
-                          className={buttonClass("danger", "sm")}
-                        >
+                        </Button>
+                        <Button variant="danger" size="sm" onClick={() => setDeleting(unit)}>
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </td>
                   </tr>

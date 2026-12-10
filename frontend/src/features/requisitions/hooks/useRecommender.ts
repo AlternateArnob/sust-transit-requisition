@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
 import useAuth from "@/features/auth/hooks/useAuth";
 import * as recommenderApi from "@/shared/api/recommender";
 import { getRequisition } from "@/shared/api/requisitions";
+import { isDepartmentHead } from "@/shared/utils/permissions";
 import type { RejectionReason } from "@/types";
 
 const KEYS = {
@@ -14,7 +16,7 @@ const KEYS = {
 /** True for a Department Head who has finished onboarding; other roles would get a 403. */
 function useHeadEnabled(): boolean {
   const { currentUser } = useAuth();
-  return Boolean(currentUser && !currentUser.nextStep && currentUser.role === "DepartmentHead");
+  return Boolean(currentUser && !currentUser.nextStep && isDepartmentHead(currentUser.role));
 }
 
 /** Requisitions waiting for this head, as the server scopes them (oldest first). */

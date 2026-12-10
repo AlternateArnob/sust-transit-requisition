@@ -1,24 +1,22 @@
 import type { ReactNode } from "react";
 
 import GovFormMasthead from "@/features/requisitions/components/application/GovFormMasthead";
-import {
-  SECTION_TITLE,
-  SECTION_WRAP,
-} from "@/features/requisitions/components/application/formTheme";
 import DocumentThumb from "@/features/requisitions/components/view/DocumentThumb";
 import SignatureBox from "@/features/requisitions/components/view/SignatureBox";
 import {
+  type ApplicationViewer,
   historyEvents,
   viewOptions,
-  type ApplicationViewer,
 } from "@/features/requisitions/utils/applicationView";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
+import { FORM_SECTION_CLASS, FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
 import {
   ApplicationStatusBadge,
   AwaitingAuthorityBadge,
   RequisitionTypeBadge,
   TripStatusBadge,
 } from "@/shared/ui/StatusBadge";
+import { formatDate, formatDateTime } from "@/shared/utils/date";
 import { profileLabel } from "@/shared/utils/profileLabel";
 import type { Requisition, Trip } from "@/types";
 
@@ -36,8 +34,6 @@ interface ApplicationViewProps {
   /** Replaces the read-only trip card, for a role that acts on trips (assign, approve, reject). */
   renderTrip?: (trip: Trip, index: number) => ReactNode;
 }
-
-const dateOf = (iso: string): string => new Date(iso).toLocaleDateString();
 
 /**
  * One read-only view of an application, in the layout of the form: requester, transport user,
@@ -90,8 +86,8 @@ export default function ApplicationView({
 
       {beforeJourney}
 
-      <div className={SECTION_WRAP} data-view="journey">
-        <h2 className={`${SECTION_TITLE} mb-3`}>
+      <div className={FORM_SECTION_CLASS} data-view="journey">
+        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>
           Journey Details ({tripCount} {tripCount === 1 ? "trip" : "trips"})
         </h2>
         <p className="mb-3 text-sm text-form-ink">{requisition.purpose}</p>
@@ -116,8 +112,8 @@ export default function ApplicationView({
         </div>
       </div>
 
-      <div className={SECTION_WRAP} data-view="details">
-        <h2 className={`${SECTION_TITLE} mb-3`}>Details and Signature</h2>
+      <div className={FORM_SECTION_CLASS} data-view="details">
+        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Details and Signature</h2>
         <div className="flex flex-wrap items-start gap-8">
           {requisition.supportingDocumentUrl ? (
             <div>
@@ -134,15 +130,15 @@ export default function ApplicationView({
               label="Requester"
               url={signatureUrl}
               name={requisition.requesterName}
-              date={dateOf(requisition.createdAt)}
+              date={formatDate(requisition.createdAt)}
             />
           </div>
         </div>
       </div>
 
       {options.showRecommendation && requisition.recommenderName ? (
-        <div className={SECTION_WRAP} data-view="recommendation">
-          <h2 className={`${SECTION_TITLE} mb-3`}>Recommendation</h2>
+        <div className={FORM_SECTION_CLASS} data-view="recommendation">
+          <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Recommendation</h2>
           <div className="flex flex-wrap items-start gap-8">
             <div className="min-w-[14rem] flex-1 space-y-2 text-sm">
               <Field label="Recommended by" value={requisition.recommenderName} />
@@ -156,20 +152,20 @@ export default function ApplicationView({
               label="Recommender"
               url={requisition.recommenderSignatureUrl}
               name={requisition.recommenderName}
-              date={requisition.recommendedAt ? dateOf(requisition.recommendedAt) : undefined}
+              date={requisition.recommendedAt ? formatDate(requisition.recommendedAt) : undefined}
             />
           </div>
         </div>
       ) : null}
 
       {options.showHistory ? (
-        <div className={SECTION_WRAP} data-view="history">
-          <h2 className={`${SECTION_TITLE} mb-3`}>History</h2>
+        <div className={FORM_SECTION_CLASS} data-view="history">
+          <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>History</h2>
           <ol className="space-y-2 text-sm">
             {historyEvents(requisition).map((event) => (
               <li key={event.key} className="border-b border-form-rule pb-1.5">
                 <span className="font-medium text-form-ink">{event.label}</span>
-                <span className="text-form-muted"> · {new Date(event.at).toLocaleString()}</span>
+                <span className="text-form-muted"> · {formatDateTime(event.at)}</span>
                 {event.note ? <p className="text-form-muted">“{event.note}”</p> : null}
               </li>
             ))}
@@ -182,8 +178,8 @@ export default function ApplicationView({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className={SECTION_WRAP}>
-      <h2 className={`${SECTION_TITLE} mb-3`}>{title}</h2>
+    <div className={FORM_SECTION_CLASS}>
+      <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>{title}</h2>
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">{children}</div>
     </div>
   );

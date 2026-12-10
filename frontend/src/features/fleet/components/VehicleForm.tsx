@@ -1,19 +1,22 @@
-import { useState } from "react";
+import { type FormEvent, useState } from "react";
 
-import { errorMessage, fieldErrors } from "@/shared/api/client";
-import { guardConflict, type GuardConflict } from "@/shared/api/guardConflict";
-import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
-import type { VehicleInput } from "@/shared/api/vehicles";
 import useDrivers from "@/features/fleet/hooks/useDrivers";
-
+import { errorMessage, fieldErrors } from "@/shared/api/client";
+import { type GuardConflict, guardConflict } from "@/shared/api/guardConflict";
+import type { VehicleInput } from "@/shared/api/vehicles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import FormField from "@/shared/ui/FormField";
+import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
 import {
+  type Vehicle,
   VEHICLE_CATEGORIES,
   VEHICLE_STATUSES,
-  type Vehicle,
   type VehicleCategory,
   type VehicleStatus,
 } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 
 interface VehicleFormProps {
   vehicle?: Vehicle;
@@ -90,7 +93,7 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
 
   const [busy, setBusy] = useState(false);
 
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setSubmitError("");
@@ -118,271 +121,86 @@ export default function VehicleForm({ vehicle, onSubmit, onCancel }: VehicleForm
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
-      {/* Registration Number */}
-      <div>
-        <label
-          htmlFor="registrationNumber"
-          className="
-            mb-1.5 block
-            text-sm font-medium
-            text-text
-          "
-        >
-          Registration Number
-        </label>
-
-        <input
-          id="registrationNumber"
+    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+      <FormField label="Registration Number" required error={errors.registrationNumber}>
+        <Input
           type="text"
           value={registrationNumber}
           onChange={(event) => setRegistrationNumber(event.target.value)}
           placeholder="e.g. SUST-001"
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            px-3
-            text-sm text-text
-            outline-none
-            placeholder:text-text-muted
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
         />
+      </FormField>
 
-        {errors.registrationNumber && (
-          <p className="mt-1 text-xs text-error">{errors.registrationNumber}</p>
-        )}
-      </div>
-
-      {/* Category */}
-      <div>
-        <label
-          htmlFor="category"
-          className="
-            mb-1.5 block
-            text-sm font-medium
-            text-text
-          "
-        >
-          Category
-        </label>
-
-        <select
-          id="category"
+      <FormField label="Category" required error={errors.category}>
+        <Select
           value={category}
           onChange={(event) => setCategory(event.target.value as VehicleCategory)}
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            bg-white px-3
-            text-sm text-text
-            outline-none
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
-        >
-          {VEHICLE_CATEGORIES.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          options={VEHICLE_CATEGORIES}
+        />
+      </FormField>
 
-        {errors.category && <p className="mt-1 text-xs text-error">{errors.category}</p>}
-      </div>
-
-      {/* Fuel */}
-      <div>
-        <label
-          htmlFor="fuelType"
-          className="
-            mb-1.5 block
-            text-sm font-medium
-            text-text
-          "
-        >
-          Fuel Type
-        </label>
-
-        <input
-          id="fuelType"
+      <FormField label="Fuel Type">
+        <Input
           type="text"
           value={fuelType}
           onChange={(event) => setFuelType(event.target.value)}
           placeholder="e.g. Diesel"
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            px-3
-            text-sm text-text
-            outline-none
-            placeholder:text-text-muted
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
         />
-      </div>
+      </FormField>
 
-      {/* Operational Status */}
-      <div>
-        <label
-          htmlFor="operationalStatus"
-          className="
-            mb-1.5 block
-            text-sm font-medium
-            text-text
-          "
-        >
-          Operational Status
-        </label>
-
-        <select
-          id="operationalStatus"
+      <FormField label="Operational Status" required error={errors.operationalStatus}>
+        <Select
           value={operationalStatus}
           onChange={(event) => setOperationalStatus(event.target.value as VehicleStatus)}
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            bg-white px-3
-            text-sm text-text
-            outline-none
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
-        >
-          {VEHICLE_STATUSES.map((item) => (
-            <option key={item} value={item}>
-              {item}
-            </option>
-          ))}
-        </select>
+          options={VEHICLE_STATUSES}
+        />
+      </FormField>
 
-        {errors.operationalStatus && (
-          <p className="mt-1 text-xs text-error">{errors.operationalStatus}</p>
-        )}
-      </div>
-
-      {/* Driver */}
-      <div>
-        <label
-          htmlFor="driver"
-          className="
-            mb-1.5 block
-            text-sm font-medium
-            text-text
-          "
-        >
-          Driver
-        </label>
-
-        <select
-          id="driver"
+      <FormField label="Driver">
+        <Select
           value={permanentDriverId}
           onChange={(event) => setPermanentDriverId(event.target.value)}
-          className="
-            h-10 w-full rounded-md
-            border border-border
-            bg-white px-3
-            text-sm text-text
-            outline-none
-            focus:border-secondary
-            focus:ring-1
-            focus:ring-secondary
-          "
-        >
-          <option value="">No Driver</option>
+          placeholder="No Driver"
+          options={availableDrivers.map((driver) => ({
+            value: driver.id,
+            label: `${driver.name} — ${driver.designation}`,
+          }))}
+        />
+      </FormField>
 
-          {availableDrivers.map((driver) => (
-            <option key={driver.id} value={driver.id}>
-              {driver.name} — {driver.designation}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Requisition */}
-      <div>
-        <label
-          className="
-          mb-2 block
-          text-sm font-medium
-          text-text
-        "
-        >
+      <fieldset>
+        <legend className="mb-1 block text-sm font-medium text-text">
           Available for Requisition
-        </label>
-
+        </legend>
         <div className="flex gap-5">
-          <label
-            className="
-            flex items-center gap-2
-            text-sm text-text
-          "
-          >
-            <input
-              type="radio"
-              name="availableForRequisition"
-              checked={availableForRequisition}
-              onChange={() => setAvailableForRequisition(true)}
-            />
-            Yes
-          </label>
-
-          <label
-            className="
-            flex items-center gap-2
-            text-sm text-text
-          "
-          >
-            <input
-              type="radio"
-              name="availableForRequisition"
-              checked={!availableForRequisition}
-              onChange={() => setAvailableForRequisition(false)}
-            />
-            No
-          </label>
+          {[true, false].map((option) => (
+            <label key={String(option)} className="flex items-center gap-2 text-sm text-text">
+              <input
+                type="radio"
+                name="availableForRequisition"
+                checked={availableForRequisition === option}
+                onChange={() => setAvailableForRequisition(option)}
+                className="accent-primary"
+              />
+              {option ? "Yes" : "No"}
+            </label>
+          ))}
         </div>
-      </div>
+      </fieldset>
 
-      {/* Submit Error */}
       {submitConflict ? (
         <GuardConflictNotice conflict={submitConflict} />
       ) : (
-        submitError && (
-          <div
-            className="
-          rounded-md
-          border border-error/30
-          bg-error-bg/50
-          px-3 py-2
-        "
-          >
-            <p className="text-sm text-error">{submitError}</p>
-          </div>
-        )
+        <ErrorBanner>{submitError}</ErrorBanner>
       )}
 
-      {/* Buttons */}
-      <div
-        className="
-        flex justify-end gap-3
-        border-t border-border
-        pt-4
-      "
-      >
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+      <div className="flex justify-end gap-3 border-t border-border pt-4">
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
-
-        <button type="submit" disabled={busy} className={buttonClass("primary")}>
+        </Button>
+        <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : isEditing ? "Save Changes" : "Add Vehicle"}
-        </button>
+        </Button>
       </div>
     </form>
   );

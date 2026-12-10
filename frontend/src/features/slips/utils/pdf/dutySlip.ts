@@ -1,8 +1,9 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 
-import { drawFooter, drawHeader, drawInfoRows, drawSectionHeading, tableStyle } from "./pdfTheme";
 import type { DutySlipDocument } from "@/shared/api/slips";
+
+import { drawFooter, drawHeader, drawInfoRows, drawSectionHeading, tableStyle } from "./pdfTheme";
 
 /**
  * Draws a duty slip from what the server returned: the generated snapshot (Administrator) or the

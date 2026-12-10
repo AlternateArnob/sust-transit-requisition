@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Requisition, Trip } from "@/types";
+
 import { canForwardToAdministrator, getTripsMissingVehicleAssignment } from "./allocationUtils";
 
 const allocation = (vehicleId: string) => ({

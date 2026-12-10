@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { listDutySlips } from "@/shared/api/slips";
-import useStaffEnabled from "@/shared/api/useStaffEnabled";
+
 import {
   downloadConfirmationSlip,
   downloadDriverSlip,
   generateAndDownloadDutySlip,
 } from "@/features/slips/utils/pdf/downloadSlips";
+import { listDutySlips } from "@/shared/api/slips";
+import useStaffEnabled from "@/shared/api/useStaffEnabled";
 
 const DUTY_SLIPS_KEY = ["duty-slips"] as const;
 

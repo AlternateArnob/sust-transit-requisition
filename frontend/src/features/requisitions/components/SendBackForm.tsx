@@ -1,5 +1,6 @@
+import Button from "@/shared/ui/Button";
+import Select from "@/shared/ui/Select";
 import { REJECTION_REASONS, type RejectionReason } from "@/types";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 
 /**
  * Small shared form for the two "send the whole application back" flows.
@@ -34,17 +35,16 @@ export default function SendBackForm({
         <div>
           <label className="mb-1 block text-xs font-medium text-form-muted">Reason</label>
 
-          <select
+          <Select
             value={reason}
             onChange={(event) => onReasonChange(event.target.value as RejectionReason)}
-            className="h-9 w-full rounded-md border border-form-rule bg-white px-3 text-sm text-form-ink outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
           >
             {REJECTION_REASONS.map((item) => (
               <option key={item} value={item}>
                 {item}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
 
@@ -63,18 +63,18 @@ export default function SendBackForm({
       </div>
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary", "sm")}>
+        <Button variant="secondary" size="sm" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button
-          type="button"
+        <Button
+          variant="dangerSolid"
+          size="sm"
           disabled={!noteOptional && !remarks.trim()}
           onClick={onConfirm}
-          className="h-8 rounded-md bg-error px-3 text-xs font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Confirm Send Back
-        </button>
+        </Button>
       </div>
     </div>
   );

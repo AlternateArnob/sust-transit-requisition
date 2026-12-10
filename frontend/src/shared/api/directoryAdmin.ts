@@ -1,7 +1,8 @@
+import type { ApplicantProfile } from "@/types/user";
+
 import { ApiError, apiRequest } from "./client";
 import type { ApiUser } from "./types";
 import type { PageMeta } from "./users";
-import type { ApplicantProfile } from "@/types/user";
 
 // `/directory/*` management (Requirements v3 §3.2), Super Admin only: departments, offices and
 // designations and people. (The public name lists the registration screen uses are in `directory.ts`.)

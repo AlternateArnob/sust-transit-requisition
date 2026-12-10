@@ -1,11 +1,8 @@
-import type { Requisition, UserAccount } from "@/types";
 import ApplicationView from "@/features/requisitions/components/view/ApplicationView";
-import {
-  SECTION_TITLE,
-  SECTION_WRAP,
-} from "@/features/requisitions/components/application/formTheme";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 import { canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
+import Button from "@/shared/ui/Button";
+import { FORM_SECTION_CLASS, FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
+import type { Requisition, UserAccount } from "@/types";
 
 interface ApplicantRequisitionDetailProps {
   requisition: Requisition;
@@ -54,13 +51,9 @@ export default function ApplicantRequisitionDetail({
             "No note was added. Please review your application and resubmit."}
         </p>
         {onEditAndResubmit ? (
-          <button
-            type="button"
-            onClick={onEditAndResubmit}
-            className={`${buttonClass("primary", "sm")} mt-3`}
-          >
+          <Button size="sm" className="mt-3" onClick={onEditAndResubmit}>
             Edit and Resubmit
-          </button>
+          </Button>
         ) : null}
       </div>
     ) : null;
@@ -74,17 +67,11 @@ export default function ApplicantRequisitionDetail({
         notices={returnedNotice}
       />
 
-      <div className={SECTION_WRAP}>
-        <h2 className={`${SECTION_TITLE} mb-3`}>Documents</h2>
+      <div className={FORM_SECTION_CLASS}>
+        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Documents</h2>
 
         {canDownloadConfirmationSlip ? (
-          <button
-            type="button"
-            onClick={onDownloadConfirmationSlip}
-            className="h-9 rounded-md bg-form-action px-3 text-sm font-medium text-white hover:bg-secondary"
-          >
-            Download Confirmation Slip
-          </button>
+          <Button onClick={onDownloadConfirmationSlip}>Download Confirmation Slip</Button>
         ) : (
           <p className="text-sm text-form-muted">
             The confirmation slip becomes available once the Transport Administrator approves at

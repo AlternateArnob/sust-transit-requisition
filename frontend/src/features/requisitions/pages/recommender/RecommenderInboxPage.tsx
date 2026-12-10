@@ -1,17 +1,17 @@
 import { Link, Navigate } from "react-router-dom";
 
+import { PATHS, pathTo } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import { useRecommenderInbox } from "@/features/requisitions/hooks/useRecommender";
-import { errorMessage } from "@/shared/api/client";
-
 import {
   formatDateRange,
   getTripStatusCounts,
 } from "@/features/requisitions/utils/requisitionUtils";
-import DataTable from "@/shared/ui/DataTable";
+import { errorMessage } from "@/shared/api/client";
 import Card from "@/shared/ui/Card";
+import DataTable from "@/shared/ui/DataTable";
 import PageTitle from "@/shared/ui/PageTitle";
-
+import { isDepartmentHead } from "@/shared/utils/permissions";
 import type { Requisition } from "@/types";
 
 /** Requisitions waiting for this Department Head. The server lists only the ones in scope. */
@@ -20,8 +20,8 @@ export default function RecommenderInboxPage() {
   const { inbox, isLoading, error } = useRecommenderInbox();
 
   // Only DepartmentHeads are routed here; double-check.
-  if (!currentUser || currentUser.role !== "DepartmentHead") {
-    return <Navigate to="/login" replace />;
+  if (!currentUser || !isDepartmentHead(currentUser.role)) {
+    return <Navigate to={PATHS.login} replace />;
   }
 
   return (
@@ -32,7 +32,7 @@ export default function RecommenderInboxPage() {
         actions={
           <Card className="px-4 py-2.5 text-xs text-text-muted">
             <Link
-              to="/admin/recommender/history"
+              to={PATHS.recommenderHistory}
               className="mb-1 block font-medium text-primary hover:underline"
             >
               View requisitions I recommended →
@@ -82,7 +82,7 @@ export default function RecommenderInboxPage() {
             align: "right",
             render: (row) => (
               <Link
-                to={`/admin/recommender/${row.id}`}
+                to={pathTo.recommenderRequisition(row.id)}
                 className="text-sm font-medium text-secondary hover:underline"
               >
                 Review →

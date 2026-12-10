@@ -1,8 +1,10 @@
 import { useState } from "react";
-import type { Trip } from "@/types";
+
+import Button from "@/shared/ui/Button";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
 import { isPositiveNumber } from "@/shared/utils/validators";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { FULL_WIDTH_INPUT_CLASS, FULL_WIDTH_SELECT_CLASS } from "@/shared/ui/formStyles";
+import type { Trip } from "@/types";
 
 interface MileageEntryFormProps {
   /**
@@ -57,18 +59,17 @@ export default function MileageEntryForm({
             Trip
           </label>
 
-          <select
+          <Select
             id="mileageTrip"
             value={selectedTripId}
             onChange={(event) => setSelectedTripId(event.target.value)}
-            className={FULL_WIDTH_SELECT_CLASS}
           >
             {trips.map((trip) => (
               <option key={trip.id} value={trip.id}>
                 {trip.date} · {trip.startTime}–{trip.endTime} · {trip.route}
               </option>
             ))}
-          </select>
+          </Select>
         </div>
       )}
 
@@ -87,14 +88,13 @@ export default function MileageEntryForm({
           Total Distance Travelled (km)
         </label>
 
-        <input
+        <Input
           id="distanceKm"
           type="number"
           min="0"
           step="0.01"
           value={distanceKm}
           onChange={(event) => setDistanceKm(event.target.value)}
-          className={FULL_WIDTH_INPUT_CLASS}
         />
 
         {error && <p className="mt-1 text-xs text-error">{error}</p>}
@@ -112,13 +112,13 @@ export default function MileageEntryForm({
       </p>
 
       <div className="flex justify-end gap-3 border-t border-border pt-4">
-        <button type="button" onClick={onCancel} className={buttonClass("secondary")}>
+        <Button variant="secondary" onClick={onCancel}>
           Cancel
-        </button>
+        </Button>
 
-        <button type="submit" disabled={isSaving} className={buttonClass("primary")}>
+        <Button type="submit" disabled={isSaving}>
           Record Mileage
-        </button>
+        </Button>
       </div>
     </form>
   );

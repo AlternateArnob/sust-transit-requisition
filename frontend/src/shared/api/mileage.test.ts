@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { apiRequest } from "./client";
 import { completeTrip, listAwaitingMileage, listMyMileage, recordMileage } from "./mileage";
 

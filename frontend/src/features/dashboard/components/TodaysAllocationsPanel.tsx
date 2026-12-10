@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import type { TodaysAllocation } from "@/shared/api/dashboard";
 
 /** The first five of today's allocations, as the server describes them (vehicle and driver included). */
@@ -14,7 +15,7 @@ export default function TodaysAllocationsPanel({
         <p className="text-sm font-medium text-text">Today's Allocations</p>
 
         <Link
-          to="/admin/requisitions"
+          to={PATHS.requisitions}
           className="text-xs font-medium text-secondary hover:underline"
         >
           View all

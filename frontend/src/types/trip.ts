@@ -1,5 +1,5 @@
-import type { VehicleCategory } from "./vehicle";
 import type { RejectionReason, TripStatus } from "./requisition";
+import type { VehicleCategory } from "./vehicle";
 
 /**
  * A trip may request any specific fleet

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+
 import type { Requisition } from "@/types";
+
 import { canGenerateSlips } from "./dutySlipUtils";
 
 const withStatus = (status: Requisition["status"]) => ({ status }) as Requisition;

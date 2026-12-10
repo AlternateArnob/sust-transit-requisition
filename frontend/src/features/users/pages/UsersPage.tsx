@@ -1,19 +1,20 @@
 import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import useUsers from "@/features/users/hooks/useUsers";
-import { errorMessage } from "@/shared/api/client";
-import type { ApiUser } from "@/shared/api/types";
-import Modal from "@/shared/ui/Modal";
 import CreateAccountForm from "@/features/users/components/CreateAccountForm";
 import DeactivateAccountModal from "@/features/users/components/DeactivateAccountModal";
 import DeleteAccountModal from "@/features/users/components/DeleteAccountModal";
 import EditAccountForm from "@/features/users/components/EditAccountForm";
 import UsersTable from "@/features/users/components/UsersTable";
+import useUsers from "@/features/users/hooks/useUsers";
 import { deleteNotice } from "@/features/users/utils/accountActions";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import { errorMessage } from "@/shared/api/client";
+import type { ApiUser } from "@/shared/api/types";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
+import Modal from "@/shared/ui/Modal";
 import PageTitle from "@/shared/ui/PageTitle";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
 
 const PAGE_SIZE = 20;
 
@@ -66,16 +67,11 @@ export default function UsersPage() {
           subtitle="Every registered account — edit name, email, mobile or role, switch it on or off, or delete it. A Department Head is made on the Authorities page, not here."
         />
 
-        <button
-          type="button"
-          onClick={() => setShowCreate(true)}
-          className={buttonClass("primary")}
-        >
-          Add Transport Office Account
-        </button>
+        <Button onClick={() => setShowCreate(true)}>Add Transport Office Account</Button>
       </div>
 
-      <input
+      <Input
+        className="max-w-sm"
         type="search"
         value={search}
         onChange={(event) => {
@@ -83,11 +79,10 @@ export default function UsersPage() {
           setPage(1);
         }}
         placeholder="Search by name or email"
-        className={`${INPUT_CLASS} max-w-sm`}
       />
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{errorMessage(error)}</p> : null}
-      {actionError ? <p className={ERROR_BANNER_CLASS}>{actionError}</p> : null}
+      <ErrorBanner error={error} />
+      <ErrorBanner>{actionError}</ErrorBanner>
       {notice ? (
         <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
           {notice}
@@ -113,22 +108,20 @@ export default function UsersPage() {
             Page {meta.page} of {totalPages} · {meta.total} accounts
           </span>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
-              className={buttonClass("secondary")}
             >
               Previous
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}
-              className={buttonClass("secondary")}
             >
               Next
-            </button>
+            </Button>
           </div>
         </div>
       ) : null}

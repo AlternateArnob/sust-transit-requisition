@@ -1,11 +1,11 @@
 import type { ApplicationStatus, Requisition, Trip, VehicleStatus } from "@/types";
 
 import {
-  TONES,
   applicationStatusTone,
-  requisitionTypeTone,
-  tripStatusTone,
   type BadgeTone,
+  requisitionTypeTone,
+  TONES,
+  tripStatusTone,
 } from "./badgeTones";
 
 interface StatusBadgeProps {

@@ -1,5 +1,5 @@
-import type { Trip } from "./trip";
 import type { MileageStatus } from "./mileage";
+import type { Trip } from "./trip";
 import type { ApplicantProfile } from "./user";
 
 export type RequisitionType = "Personal" | "Departmental/Official" | "Club";
@@ -50,7 +50,7 @@ export type ScheduleType = "Single" | "Recurring";
 export type RejectionReason =
   "Vehicle unavailable" | "Driver unavailable" | "Schedule conflict" | "Other";
 
-export const REJECTION_REASONS: RejectionReason[] = [
+export const REJECTION_REASONS: readonly [RejectionReason, ...RejectionReason[]] = [
   "Vehicle unavailable",
   "Driver unavailable",
   "Schedule conflict",

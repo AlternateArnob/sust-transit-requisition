@@ -1,8 +1,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+
 import { ApiError } from "@/shared/api/client";
 import { guardConflict } from "@/shared/api/guardConflict";
+
 import GuardConflictNotice from "./GuardConflictNotice";
 
 // One test per guard of Part 1 §11.9, from the 409 body the backend really sends: what the person

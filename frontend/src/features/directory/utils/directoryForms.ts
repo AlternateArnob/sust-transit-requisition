@@ -1,3 +1,4 @@
+import { pathTo } from "@/app/paths";
 import type { DirectoryUnit, InUseDetails, UpdateUnitInput } from "@/shared/api/directoryAdmin";
 
 /** The server accepts 2 to 20 letters or digits and stores them in capitals. Empty means none. */
@@ -71,8 +72,7 @@ export function describeInUse(details: InUseDetails): string[] {
 }
 
 /** Where a person's edit form opens: the People page, straight on that person. */
-export const personEditPath = (personId: string): string =>
-  `/admin/directory/people?edit=${encodeURIComponent(personId)}`;
+export const personEditPath = (personId: string): string => pathTo.editPerson(personId);
 
 /** The other things that keep a department or office from being deleted, apart from its people. */
 export function describeDeleteExtras(details: InUseDetails): string[] {

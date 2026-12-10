@@ -53,7 +53,3 @@ export interface OnboardingSession {
   onboardingToken: string;
   user: ApiUser;
 }
-
-export interface ApiErrorBody {
-  error: { code: string; message: string; details?: unknown; requestId?: string };
-}

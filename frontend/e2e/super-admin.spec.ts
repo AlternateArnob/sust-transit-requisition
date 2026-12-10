@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+
 import { STAFF, STAFF_PASSWORD, unique } from "./helpers/api.ts";
 import { loginViaUi } from "./helpers/ui.ts";
 
@@ -25,7 +26,7 @@ test("super admin journey", async ({ page }) => {
   await expect(row.getByText("E2E Staff Renamed")).toBeVisible();
 
   // Deactivate: the dialog says what it ends first, then confirms.
-  const dialog = page.locator(".fixed");
+  const dialog = page.getByRole("dialog");
   await row.getByRole("button", { name: "Deactivate" }).click();
   await expect(dialog.getByText(/signed out at once/)).toBeVisible();
   await dialog.getByRole("button", { name: "Deactivate", exact: true }).click();

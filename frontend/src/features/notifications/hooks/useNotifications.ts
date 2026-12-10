@@ -54,6 +54,7 @@ export default function useNotifications(options: { listEnabled?: boolean } = {}
   return {
     notifications: list.data?.data ?? [],
     isLoading: list.isLoading,
+    error: list.error,
     unreadCount,
     markAsRead: (id: string) => markOne.mutate(id),
     markAllAsRead: () => markAll.mutate(),

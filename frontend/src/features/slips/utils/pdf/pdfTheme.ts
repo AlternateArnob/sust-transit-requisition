@@ -2,6 +2,7 @@ import type jsPDF from "jspdf";
 import type { UserOptions } from "jspdf-autotable";
 
 import sustLogo from "@/assets/sust-logo.png?inline";
+import { formatDateTime } from "@/shared/utils/date";
 
 /**
  * Shared look for the printable slips. Mirrors the requisition form on
@@ -147,7 +148,7 @@ export function drawFooter(doc: jsPDF) {
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...PDF_COLORS.muted);
-    doc.text(`Generated ${new Date().toLocaleString()}`, MARGIN, pageHeight - 10);
+    doc.text(`Generated ${formatDateTime(new Date())}`, MARGIN, pageHeight - 10);
     doc.text(`Page ${page} of ${total}`, pageWidth - MARGIN, pageHeight - 10, {
       align: "right",
     });

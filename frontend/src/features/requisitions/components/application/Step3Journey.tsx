@@ -1,13 +1,18 @@
-import { VEHICLE_CATEGORIES, createEmptyTripDraft } from "@/types";
+import { parseRoute } from "@/features/requisitions/utils/routeUtils";
+import Button from "@/shared/ui/Button";
+import FormField from "@/shared/ui/FormField";
+import { FORM_ERROR_CLASS, FORM_LABEL_CLASS } from "@/shared/ui/formStyles";
+import Input from "@/shared/ui/Input";
+import Select from "@/shared/ui/Select";
+import Textarea from "@/shared/ui/Textarea";
+import { isWithinHoldWindow } from "@/shared/utils/validators";
 import type {
   ApplicantProfile,
   RequestedVehicleCategory,
   RequisitionType,
   TripDraft,
 } from "@/types";
-import { isWithinHoldWindow } from "@/shared/utils/validators";
-import { parseRoute } from "@/features/requisitions/utils/routeUtils";
-import { ERROR_TEXT, FIELD_BOXED, FIELD_LABEL, FIELD_TEXTAREA } from "./formTheme";
+import { createEmptyTripDraft, VEHICLE_CATEGORIES } from "@/types";
 
 const VEHICLE_CATEGORY_OPTIONS: RequestedVehicleCategory[] = [...VEHICLE_CATEGORIES, "Any"];
 
@@ -74,7 +79,7 @@ export default function Step3Journey({
   return (
     <section className="space-y-5">
       <div>
-        <p className={FIELD_LABEL}>Purpose of requisition</p>
+        <p className={FORM_LABEL_CLASS}>Purpose of requisition</p>
         <div
           role="radiogroup"
           aria-label="Purpose of requisition"
@@ -100,7 +105,9 @@ export default function Step3Journey({
             </label>
           ))}
         </div>
-        {errors.requisitionType ? <p className={ERROR_TEXT}>{errors.requisitionType}</p> : null}
+        {errors.requisitionType ? (
+          <p className={FORM_ERROR_CLASS}>{errors.requisitionType}</p>
+        ) : null}
       </div>
 
       <div
@@ -122,13 +129,9 @@ export default function Step3Journey({
             Trip{isDepartmental && trips.length > 1 ? "s" : ""} requested
           </p>
           {isDepartmental ? (
-            <button
-              type="button"
-              onClick={addTrip}
-              className="text-sm font-medium text-primary hover:underline"
-            >
+            <Button variant="link" onClick={addTrip}>
               + Add another trip
-            </button>
+            </Button>
           ) : null}
         </div>
 
@@ -176,83 +179,72 @@ function TripCard({
         <div className="mb-3 flex items-center justify-between">
           <p className="text-[13px] font-medium text-primary">Trip No. {index + 1}</p>
           {showRemove ? (
-            <button
-              type="button"
-              onClick={onRemove}
-              className="text-xs font-medium text-form-seal hover:underline"
-            >
+            <Button variant="linkDanger" size="sm" onClick={onRemove}>
               Remove trip
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div>
-          <label className={FIELD_LABEL}>Date required</label>
-          <input
+        <FormField variant="form" label="Date required" error={errors[`date-${trip.id}`]}>
+          <Input
+            variant="form"
             type="date"
             value={trip.date}
             onChange={(event) => onChange({ date: event.target.value })}
-            className={FIELD_BOXED}
           />
-          {errors[`date-${trip.id}`] ? (
-            <p className={ERROR_TEXT}>{errors[`date-${trip.id}`]}</p>
-          ) : null}
-        </div>
+        </FormField>
 
-        <div>
-          <label className={FIELD_LABEL}>Vehicle category</label>
-          <select
+        <FormField variant="form" label="Vehicle category">
+          <Select
+            variant="form"
             value={trip.vehicleCategory}
             onChange={(event) =>
               onChange({
                 vehicleCategory: event.target.value as RequestedVehicleCategory,
               })
             }
-            className={FIELD_BOXED}
           >
             {VEHICLE_CATEGORY_OPTIONS.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>
             ))}
-          </select>
-        </div>
+          </Select>
+        </FormField>
 
-        <div>
-          <label className={FIELD_LABEL}>From time</label>
-          <input
+        <FormField variant="form" label="From time">
+          <Input
+            variant="form"
             type="time"
             value={trip.startTime}
             onChange={(event) => onChange({ startTime: event.target.value })}
-            className={FIELD_BOXED}
           />
-        </div>
+        </FormField>
 
-        <div>
-          <label className={FIELD_LABEL}>To time</label>
-          <input
+        <FormField variant="form" label="To time">
+          <Input
+            variant="form"
             type="time"
             value={trip.endTime}
             onChange={(event) => onChange({ endTime: event.target.value })}
-            className={FIELD_BOXED}
           />
-        </div>
+        </FormField>
 
         {errors[`time-${trip.id}`] ? (
-          <p className={`-mt-2 sm:col-span-2 ${ERROR_TEXT}`}>{errors[`time-${trip.id}`]}</p>
+          <p className={`-mt-2 sm:col-span-2 ${FORM_ERROR_CLASS}`}>{errors[`time-${trip.id}`]}</p>
         ) : null}
 
         {trip.startTime && trip.endTime && !durationOk ? (
-          <p className={`-mt-2 sm:col-span-2 ${ERROR_TEXT}`}>
+          <p className={`-mt-2 sm:col-span-2 ${FORM_ERROR_CLASS}`}>
             {holdLimitError ?? "This trip exceeds the 3-hour vehicle-hold limit."}
           </p>
         ) : null}
 
         {isPersonal ? (
           <div className="sm:col-span-2">
-            <label className={FIELD_LABEL}>Destination</label>
+            <label className={FORM_LABEL_CLASS}>Destination</label>
             <div className="flex flex-col gap-2 rounded-md border border-form-rule bg-form-band p-2.5 sm:flex-row sm:items-center">
               <span className="shrink-0 rounded bg-white px-2.5 py-1.5 text-xs font-medium text-form-ink ring-1 ring-form-rule">
                 From Campus
@@ -260,11 +252,11 @@ function TripCard({
               <span aria-hidden className="hidden text-form-muted sm:inline">
                 →
               </span>
-              <input
+              <Input
+                variant="form"
                 value={trip.destination}
                 onChange={(event) => onChange({ destination: event.target.value })}
                 placeholder="e.g. Osmani International Airport"
-                className={FIELD_BOXED}
               />
               <span aria-hidden className="hidden text-form-muted sm:inline">
                 →
@@ -274,18 +266,18 @@ function TripCard({
               </span>
             </div>
             {errors[`destination-${trip.id}`] ? (
-              <p className={ERROR_TEXT}>{errors[`destination-${trip.id}`]}</p>
+              <p className={FORM_ERROR_CLASS}>{errors[`destination-${trip.id}`]}</p>
             ) : null}
           </div>
         ) : (
           <div className="sm:col-span-2">
-            <label className={FIELD_LABEL}>Route</label>
-            <textarea
+            <label className={FORM_LABEL_CLASS}>Route</label>
+            <Textarea
+              variant="form"
               value={trip.routeText}
               onChange={(event) => onChange({ routeText: event.target.value })}
               rows={2}
               placeholder="Campus -> Amborkhana -> Zindabazar -> Campus"
-              className={FIELD_TEXTAREA}
             />
             <p className="mt-1 text-xs text-form-muted">
               Write every stop in order, separated by <span className="font-mono">-&gt;</span>.
@@ -303,7 +295,7 @@ function TripCard({
               </ol>
             ) : null}
             {errors[`route-${trip.id}`] ? (
-              <p className={ERROR_TEXT}>{errors[`route-${trip.id}`]}</p>
+              <p className={FORM_ERROR_CLASS}>{errors[`route-${trip.id}`]}</p>
             ) : null}
           </div>
         )}

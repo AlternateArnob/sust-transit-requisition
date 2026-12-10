@@ -2,8 +2,9 @@ import { useState } from "react";
 
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import type { DirectoryDesignation } from "@/shared/api/directoryAdmin";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
+import Button from "@/shared/ui/Button";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import Modal from "@/shared/ui/Modal";
 
 /** Add or rename a designation (a position such as "Professor"). */
@@ -43,23 +44,18 @@ export default function DesignationFormModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Name</span>
-          <input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            className={INPUT_CLASS}
-          />
+          <Input type="text" value={name} onChange={(event) => setName(event.target.value)} />
         </label>
 
-        {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+        <ErrorBanner>{error}</ErrorBanner>
 
         <div className="flex justify-end gap-2 pt-2">
-          <button type="button" onClick={onClose} className={buttonClass("secondary")}>
+          <Button variant="secondary" onClick={onClose}>
             Cancel
-          </button>
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          </Button>
+          <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : designation ? "Save Changes" : "Add designation"}
-          </button>
+          </Button>
         </div>
       </form>
     </Modal>

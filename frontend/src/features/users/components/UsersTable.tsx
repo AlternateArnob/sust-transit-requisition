@@ -1,7 +1,7 @@
-import { buttonClass } from "@/shared/ui/buttonStyles";
 import type { ApiUser } from "@/shared/api/types";
-import { roleLabel } from "@/shared/utils/roleLabel";
+import Button from "@/shared/ui/Button";
 import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
+import { roleLabel } from "@/shared/utils/roleLabel";
 
 interface UsersTableProps {
   users: ApiUser[];
@@ -61,42 +61,26 @@ export default function UsersTable({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onEdit(user)}
-                        className="h-8 rounded-md border border-border px-3 text-xs font-medium text-secondary hover:bg-surface"
-                      >
+                      <Button variant="secondary" size="sm" onClick={() => onEdit(user)}>
                         Edit
-                      </button>
+                      </Button>
 
                       {/* Only hints: the server refuses your own account and the last Super Admin. */}
                       {user.id !== currentUserId &&
                         (isActive ? (
-                          <button
-                            type="button"
-                            onClick={() => onDeactivate(user)}
-                            className={buttonClass("secondary", "sm")}
-                          >
+                          <Button variant="secondary" size="sm" onClick={() => onDeactivate(user)}>
                             Deactivate
-                          </button>
+                          </Button>
                         ) : (
-                          <button
-                            type="button"
-                            onClick={() => onActivate(user)}
-                            className={buttonClass("secondary", "sm")}
-                          >
+                          <Button variant="secondary" size="sm" onClick={() => onActivate(user)}>
                             Activate
-                          </button>
+                          </Button>
                         ))}
 
                       {user.id !== currentUserId && (
-                        <button
-                          type="button"
-                          onClick={() => onDelete(user)}
-                          className={buttonClass("danger", "sm")}
-                        >
+                        <Button variant="danger" size="sm" onClick={() => onDelete(user)}>
                           Delete
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </td>

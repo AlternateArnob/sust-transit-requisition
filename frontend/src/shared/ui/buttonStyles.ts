@@ -1,4 +1,13 @@
-export type ButtonVariant = "primary" | "secondary" | "danger" | "success";
+export type ButtonVariant =
+  | "primary"
+  | "secondary"
+  | "danger"
+  | "dangerSolid"
+  | "success"
+  | "link"
+  | "linkDanger"
+  | "linkWarning"
+  | "linkSuccess";
 export type ButtonSize = "md" | "sm";
 
 const BASE =
@@ -8,7 +17,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-form-action text-white hover:bg-secondary",
   secondary: "border border-border bg-white text-text hover:bg-surface",
   danger: "border border-error-bg bg-white text-error hover:bg-error-bg/50",
+  dangerSolid: "bg-error text-white hover:opacity-90",
   success: "bg-success text-white hover:opacity-90",
+  /** Text-only action inside tables and lists ("Edit", "View"). */
+  link: "text-primary hover:underline",
+  linkDanger: "text-error hover:underline",
+  linkWarning: "text-warning hover:underline",
+  linkSuccess: "text-success hover:underline",
 };
 
 const SIZES: Record<ButtonSize, string> = {
@@ -16,7 +31,14 @@ const SIZES: Record<ButtonSize, string> = {
   sm: "h-8 px-3 text-xs",
 };
 
+/** Link-style actions carry no box, so they get no height or padding. */
+const LINK_SIZES: Record<ButtonSize, string> = {
+  md: "text-sm",
+  sm: "text-xs",
+};
+
 /** Class string for anything that must look like a button (e.g. a router Link). */
 export function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize = "md"): string {
-  return `${BASE} ${VARIANTS[variant]} ${SIZES[size]}`;
+  const sizes = variant.startsWith("link") ? LINK_SIZES : SIZES;
+  return `${BASE} ${VARIANTS[variant]} ${sizes[size]}`;
 }

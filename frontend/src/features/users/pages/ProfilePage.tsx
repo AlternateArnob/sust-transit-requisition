@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import { saveProfile } from "@/shared/api/profile";
+import Button from "@/shared/ui/Button";
 import { buttonClass } from "@/shared/ui/buttonStyles";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
-import { ERROR_BANNER_CLASS, INPUT_CLASS } from "@/shared/ui/formStyles";
 import { roleLabel } from "@/shared/utils/roleLabel";
 
 /**
@@ -69,33 +72,31 @@ export default function ProfilePage() {
       >
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Full Name</span>
-          <input
+          <Input
             type="text"
             value={fullName}
             onChange={(event) => setFullName(event.target.value)}
-            className={INPUT_CLASS}
           />
           {errors.fullName ? <span className="text-xs text-error">{errors.fullName}</span> : null}
         </label>
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Email</span>
-          <input type="email" value={currentUser.email} readOnly disabled className={INPUT_CLASS} />
+          <Input type="email" value={currentUser.email} readOnly disabled />
         </label>
 
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-text">Mobile Number</span>
-          <input
+          <Input
             type="tel"
             value={mobile}
             onChange={(event) => setMobile(event.target.value)}
             placeholder="01XXXXXXXXX"
-            className={INPUT_CLASS}
           />
           {errors.mobile ? <span className="text-xs text-error">{errors.mobile}</span> : null}
         </label>
 
-        {error && <p className={ERROR_BANNER_CLASS}>{error}</p>}
+        <ErrorBanner>{error}</ErrorBanner>
 
         {saved && !error && (
           <p className="rounded-md border border-success-bg bg-success-bg px-3 py-2 text-sm text-success">
@@ -104,13 +105,13 @@ export default function ProfilePage() {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Link to="/admin" className={`${buttonClass("secondary")} flex`}>
+          <Link to={PATHS.admin} className={buttonClass("secondary")}>
             Back to Dashboard
           </Link>
 
-          <button type="submit" disabled={busy} className={buttonClass("primary")}>
+          <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save Changes"}
-          </button>
+          </Button>
         </div>
       </form>
 

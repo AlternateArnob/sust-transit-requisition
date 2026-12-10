@@ -1,94 +1,118 @@
 import { NavLink } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import {
-  isTransportInCharge,
-  isTransportAdministrator,
+  isDepartmentHead,
   isSuperAdmin,
+  isTransportAdministrator,
+  isTransportInCharge,
 } from "@/shared/utils/permissions";
+import type { UserRole } from "@/types";
 
 interface NavItem {
   label: string;
   path: string;
 }
 
-const DASHBOARD_ITEM: NavItem = { label: "Dashboard", path: "/admin" };
+const DASHBOARD_ITEM: NavItem = { label: "Dashboard", path: PATHS.admin };
 
 const RECOMMENDER_ITEM: NavItem = {
   label: "Request",
-  path: "/admin/recommender",
+  path: PATHS.recommender,
 };
 
 /**
- * The three admin roles no longer share one nav
- * list. Each role's surface is now genuinely different (not just a
- * couple of items hidden), so three explicit lists read more clearly
- * than one shared list with conditional filtering:
- *   - Transport In Charge keeps everything it always had.
- *   - Transport Administrator's only surface is Requisitions.
- *   - Super Admin's surface is Accounts and the university directory (departments, offices,
- *     designations).
- * These match the route guards in router.tsx exactly — a role never
- * sees a nav link for a route it would immediately get redirected away
- * from.
+ * One explicit list per role, matching the route guards in router.tsx: a role never sees a link
+ * to a page it would be redirected away from.
  */
 const TRANSPORT_IN_CHARGE_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Vehicle", path: "/admin/vehicle" },
-  { label: "Driver", path: "/admin/driver" },
-  { label: "Transport Schedule", path: "/admin/transport-schedule" },
-  { label: "Schedule Lookup", path: "/admin/schedule" },
-  { label: "Requisitions", path: "/admin/requisitions" },
-  { label: "Mileage", path: "/admin/mileage" },
+  { label: "Vehicle", path: PATHS.vehicles },
+  { label: "Driver", path: PATHS.drivers },
+  { label: "Transport Schedule", path: PATHS.transportSchedule },
+  { label: "Schedule Lookup", path: PATHS.scheduleLookup },
+  { label: "Requisitions", path: PATHS.requisitions },
+  { label: "Mileage", path: PATHS.mileage },
 ];
 
 const TRANSPORT_ADMINISTRATOR_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Requisitions", path: "/admin/requisitions" },
+  { label: "Requisitions", path: PATHS.requisitions },
 ];
 
 const SUPER_ADMIN_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Accounts", path: "/admin/users" },
-  { label: "People", path: "/admin/directory/people" },
-  { label: "Import people", path: "/admin/directory/import" },
-  { label: "Authorities", path: "/admin/directory/authorities" },
-  { label: "Departments", path: "/admin/directory/departments" },
-  { label: "Offices", path: "/admin/directory/offices" },
-  { label: "Designations", path: "/admin/directory/designations" },
+  { label: "Accounts", path: PATHS.users },
+  { label: "People", path: PATHS.people },
+  { label: "Import people", path: PATHS.importPeople },
+  { label: "Authorities", path: PATHS.authorities },
+  { label: "Departments", path: PATHS.departments },
+  { label: "Offices", path: PATHS.offices },
+  { label: "Designations", path: PATHS.designations },
 ];
 
-export default function Sidebar() {
-  const { currentUser } = useAuth();
+interface SidebarProps {
+  /** Phones only: whether the drawer is showing. From `md` up the sidebar is always visible. */
+  open: boolean;
+  onClose: () => void;
+}
 
-  const navigationItems: NavItem[] = isTransportInCharge(currentUser?.role)
-    ? TRANSPORT_IN_CHARGE_ITEMS
-    : isTransportAdministrator(currentUser?.role)
-      ? TRANSPORT_ADMINISTRATOR_ITEMS
-      : isSuperAdmin(currentUser?.role)
-        ? SUPER_ADMIN_ITEMS
-        : currentUser?.role === "DepartmentHead"
-          ? [DASHBOARD_ITEM, RECOMMENDER_ITEM]
-          : [DASHBOARD_ITEM];
+function itemsFor(role: UserRole | undefined): NavItem[] {
+  if (isTransportInCharge(role)) return TRANSPORT_IN_CHARGE_ITEMS;
+  if (isTransportAdministrator(role)) return TRANSPORT_ADMINISTRATOR_ITEMS;
+  if (isSuperAdmin(role)) return SUPER_ADMIN_ITEMS;
+  if (isDepartmentHead(role)) return [DASHBOARD_ITEM, RECOMMENDER_ITEM];
+  return [DASHBOARD_ITEM];
+}
+
+export default function Sidebar({ open, onClose }: SidebarProps) {
+  const { currentUser } = useAuth();
+  const navigationItems = itemsFor(currentUser?.role);
 
   return (
-    <aside className="flex min-h-screen w-56 flex-col border-r border-border bg-card">
-      <nav className="flex-1 space-y-1 p-3">
-        {navigationItems.map((item) => (
-          <NavLink
-            key={item.path}
-            to={item.path}
-            end={item.path === "/admin"}
-            className={({ isActive }) =>
-              `block rounded-md px-3 py-2 text-sm font-medium ${
-                isActive ? "bg-primary text-white" : "text-secondary hover:bg-surface"
-              }`
-            }
+    <>
+      {open ? (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          aria-hidden="true"
+          onClick={onClose}
+        />
+      ) : null}
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 w-56 transform border-r border-border bg-card transition-transform md:static md:z-auto md:translate-x-0 md:transition-none ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="flex h-16 items-center justify-between border-b border-border px-4 md:hidden">
+          <span className="text-sm font-semibold text-text">Menu</span>
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded text-xl leading-none text-text-muted hover:text-text"
+            aria-label="Close navigation menu"
           >
-            {item.label}
-          </NavLink>
-        ))}
-      </nav>
-    </aside>
+            ×
+          </button>
+        </div>
+        <nav aria-label="Main" className="space-y-1 p-3">
+          {navigationItems.map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              end={item.path === PATHS.admin}
+              onClick={onClose}
+              className={({ isActive }) =>
+                `block rounded-md px-3 py-2 text-sm font-medium ${
+                  isActive ? "bg-primary text-white" : "text-secondary hover:bg-surface"
+                }`
+              }
+            >
+              {item.label}
+            </NavLink>
+          ))}
+        </nav>
+      </aside>
+    </>
   );
 }

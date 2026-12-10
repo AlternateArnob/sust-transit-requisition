@@ -1,14 +1,19 @@
-import { getConfirmationSlip, getDutySlipData, generateDutySlip } from "@/shared/api/slips";
-import { generateConfirmationSlip } from "./confirmationSlip";
-import { generateDutySlipPdf } from "./dutySlip";
+import { generateDutySlip, getConfirmationSlip, getDutySlipData } from "@/shared/api/slips";
+
 import { loadPdfImage } from "./pdfImages";
 
 // Each function asks the server first and draws the PDF only from its answer, so a refusal (wrong
 // role, no approved trip yet) throws the server's `ApiError` before anything is downloaded.
+//
+// The PDF builders (jsPDF and its table plugin, about 380 kB) are imported on demand, so a visit
+// that never downloads a slip never loads them.
 
 /** Applicant, Department Head or Administrator. The server records the download. */
 export async function downloadConfirmationSlip(requisitionId: string): Promise<void> {
-  const slip = await getConfirmationSlip(requisitionId);
+  const [slip, { generateConfirmationSlip }] = await Promise.all([
+    getConfirmationSlip(requisitionId),
+    import("./confirmationSlip"),
+  ]);
   const signature = slip.signatureUrl ? await loadPdfImage(slip.signatureUrl) : undefined;
   generateConfirmationSlip(slip, signature);
 }
@@ -18,10 +23,18 @@ export async function generateAndDownloadDutySlip(
   requisitionId: string,
   driverId: string,
 ): Promise<void> {
-  generateDutySlipPdf(await generateDutySlip(requisitionId, driverId));
+  const [data, { generateDutySlipPdf }] = await Promise.all([
+    generateDutySlip(requisitionId, driverId),
+    import("./dutySlip"),
+  ]);
+  generateDutySlipPdf(data);
 }
 
 /** In-Charge: a copy of the current slip. The server records nothing. */
 export async function downloadDriverSlip(requisitionId: string, driverId: string): Promise<void> {
-  generateDutySlipPdf(await getDutySlipData(requisitionId, driverId));
+  const [data, { generateDutySlipPdf }] = await Promise.all([
+    getDutySlipData(requisitionId, driverId),
+    import("./dutySlip"),
+  ]);
+  generateDutySlipPdf(data);
 }

@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as usersApi from "@/shared/api/users";
+
 import type { UserListParams } from "@/shared/api/users";
+import * as usersApi from "@/shared/api/users";
 
 const USERS_KEY = ["users"] as const;
 

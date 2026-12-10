@@ -1,6 +1,9 @@
 import { useRef, useState } from "react";
 
-import { ERROR_TEXT, FIELD_LABEL, FIELD_TEXTAREA, HELPER_TEXT } from "./formTheme";
+import Button from "@/shared/ui/Button";
+import FormField from "@/shared/ui/FormField";
+import { FORM_ERROR_CLASS, FORM_HINT_CLASS, FORM_LABEL_CLASS } from "@/shared/ui/formStyles";
+import Textarea from "@/shared/ui/Textarea";
 
 export interface DetailsDraft {
   reason: string;
@@ -52,20 +55,18 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
 
   return (
     <section className="space-y-4">
-      <div>
-        <label className={FIELD_LABEL}>Reason for vehicle requisition</label>
-        <textarea
+      <FormField variant="form" label="Reason for vehicle requisition" error={errors.reason}>
+        <Textarea
+          variant="form"
           value={value.reason}
           onChange={(event) => handleField("reason", event.target.value)}
           rows={4}
           placeholder="Briefly describe why the vehicle is needed"
-          className={FIELD_TEXTAREA}
         />
-        {errors.reason ? <p className={ERROR_TEXT}>{errors.reason}</p> : null}
-      </div>
+      </FormField>
 
       <div>
-        <label className={FIELD_LABEL}>Supporting document (optional)</label>
+        <label className={FORM_LABEL_CLASS}>Supporting document (optional)</label>
 
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-form-dashed bg-form-band px-4 py-3">
           <span
@@ -77,22 +78,14 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
           </span>
 
           {value.file ? (
-            <button
-              type="button"
-              onClick={handleRemove}
-              className="text-sm font-medium text-form-seal hover:underline"
-            >
+            <Button variant="linkDanger" onClick={handleRemove}>
               Remove
-            </button>
+            </Button>
           ) : null}
 
-          <button
-            type="button"
-            onClick={() => inputRef.current?.click()}
-            className="h-9 rounded-md border border-form-rule bg-white px-4 text-sm font-medium text-form-ink hover:bg-form-field"
-          >
+          <Button variant="secondary" onClick={() => inputRef.current?.click()}>
             {shownName ? "Replace" : "Browse"}
-          </button>
+          </Button>
         </div>
 
         <input
@@ -103,9 +96,9 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
           className="hidden"
         />
 
-        <p className={HELPER_TEXT}>Accepted formats: PDF, PNG, JPG (max 5 MB).</p>
+        <p className={FORM_HINT_CLASS}>Accepted formats: PDF, PNG, JPG (max 5 MB).</p>
 
-        {readError ? <p className={ERROR_TEXT}>{readError}</p> : null}
+        {readError ? <p className={FORM_ERROR_CLASS}>{readError}</p> : null}
       </div>
     </section>
   );

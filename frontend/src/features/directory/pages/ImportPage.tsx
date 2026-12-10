@@ -1,24 +1,23 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 
+import { PATHS } from "@/app/paths";
 import { errorMessage } from "@/shared/api/client";
 import {
   confirmImport,
   fetchImportTemplate,
-  previewImport,
   type ImportPreview,
   type ImportResult,
   type ImportRow,
   type ImportRowStatus,
+  previewImport,
 } from "@/shared/api/directoryAdmin";
+import Button from "@/shared/ui/Button";
 import { buttonClass } from "@/shared/ui/buttonStyles";
-import {
-  EMPTY_STATE_CLASS,
-  ERROR_BANNER_CLASS,
-  TABLE_CARD_CLASS,
-  TABLE_HEAD_CLASS,
-} from "@/shared/ui/formStyles";
+import ErrorBanner from "@/shared/ui/ErrorBanner";
+import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import PageTitle from "@/shared/ui/PageTitle";
+import { formatTime } from "@/shared/utils/date";
 
 const TABS: { status: ImportRowStatus; label: string }[] = [
   { status: "add", label: "To add" },
@@ -120,13 +119,13 @@ export default function ImportPage() {
         title="Import people"
         subtitle="Upload a CSV of the university's people. You see exactly what would change before anything is saved."
         actions={
-          <Link to="/admin/directory/people" className={buttonClass("secondary")}>
+          <Link to={PATHS.people} className={buttonClass("secondary")}>
             Back to People
           </Link>
         }
       />
 
-      {error ? <p className={ERROR_BANNER_CLASS}>{error}</p> : null}
+      <ErrorBanner>{error}</ErrorBanner>
 
       <section className="space-y-3 rounded-lg border border-border bg-white p-4">
         <h2 className="text-base font-semibold text-text">1. Choose the file</h2>
@@ -146,21 +145,12 @@ export default function ImportPage() {
             }}
             className="text-sm"
           />
-          <button
-            type="button"
-            onClick={() => void handlePreview()}
-            disabled={!file || busy}
-            className={buttonClass("primary")}
-          >
+          <Button onClick={() => void handlePreview()} disabled={!file || busy}>
             {busy && !preview ? "Checking…" : "Check file"}
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleTemplate()}
-            className={buttonClass("secondary")}
-          >
+          </Button>
+          <Button variant="secondary" onClick={() => void handleTemplate()}>
             Download template
-          </button>
+          </Button>
         </div>
       </section>
 
@@ -170,21 +160,21 @@ export default function ImportPage() {
           <p className="text-sm text-text-muted">
             {preview.counts.total} rows: {preview.counts.add} to add, {preview.counts.update} to
             update, {preview.counts.unchanged} unchanged, {preview.counts.rejected} rejected. This
-            check is kept until {new Date(preview.expiresAt).toLocaleTimeString()}.
+            check is kept until {formatTime(preview.expiresAt)}.
           </p>
 
           <div className="flex flex-wrap gap-2" role="tablist">
             {TABS.map((item) => (
-              <button
+              <Button
                 key={item.status}
-                type="button"
+                size="sm"
+                variant={tab === item.status ? "primary" : "secondary"}
                 role="tab"
                 aria-selected={tab === item.status}
                 onClick={() => setTab(item.status)}
-                className={buttonClass(tab === item.status ? "primary" : "secondary", "sm")}
               >
                 {item.label} ({preview.counts[item.status]})
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -236,14 +226,9 @@ export default function ImportPage() {
                 ? "Rejected lines are skipped; fix them in the file and import again if needed."
                 : "Every row is valid."}
             </p>
-            <button
-              type="button"
-              onClick={() => void handleConfirm()}
-              disabled={busy || importable === 0}
-              className={buttonClass("primary")}
-            >
+            <Button onClick={() => void handleConfirm()} disabled={busy || importable === 0}>
               {busy ? "Importing…" : `Import ${importable} ${importable === 1 ? "row" : "rows"}`}
-            </button>
+            </Button>
           </div>
         </section>
       ) : null}
@@ -264,7 +249,7 @@ export default function ImportPage() {
               ))}
             </ul>
           ) : null}
-          <Link to="/admin/directory/people" className={buttonClass("secondary")}>
+          <Link to={PATHS.people} className={buttonClass("secondary")}>
             See the people
           </Link>
         </section>

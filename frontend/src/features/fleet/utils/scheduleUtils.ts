@@ -1,24 +1,17 @@
-import type { Weekday, StudentTransportSchedule } from "@/types";
+import { type StudentTransportSchedule, type Weekday, WEEKDAYS } from "@/types";
 
-const WEEKDAY_INDEX: Weekday[] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+/** Sunday first, the order of `Date.getDay()`. */
+const WEEKDAY_INDEX = WEEKDAYS;
 
 export function getWeekdayFromDate(dateString: string): Weekday {
   const date = new Date(`${dateString}T00:00:00`);
-  return WEEKDAY_INDEX[date.getDay()];
-}
-
-/** Today's date as YYYY-MM-DD, in the browser's local time zone. */
-export function todayString(): string {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return WEEKDAY_INDEX[date.getDay()] ?? WEEKDAY_INDEX[0];
 }
 
 export function formatTimeDisplay(time: string): string {
-  const [hoursStr, minutes] = time.split(":");
+  const [hoursStr = "", minutes = "00"] = time.split(":");
   let hours = parseInt(hoursStr, 10);
+  if (Number.isNaN(hours)) return time;
   const period = hours >= 12 ? "PM" : "AM";
 
   hours = hours % 12;
@@ -39,10 +32,6 @@ const WEEKDAY_FULL: Record<Weekday, string> = {
   Fri: "Friday",
   Sat: "Saturday",
 };
-
-export function getWeekdayFull(weekday: Weekday): string {
-  return WEEKDAY_FULL[weekday];
-}
 
 /*
  * Returns the scheduled weekdays as Weekday[] in Sun..Sat order.
@@ -73,9 +62,10 @@ export function formatScheduledDays(schedule: StudentTransportSchedule): string 
   let bestStart = 0;
   let bestEnd = -1;
 
-  for (let i = 0; i < days.length; i++) {
-    const prevIndex = WEEKDAY_INDEX.indexOf(days[i]);
-    const nextIndex = i + 1 < days.length ? WEEKDAY_INDEX.indexOf(days[i + 1]) : -1;
+  days.forEach((day, i) => {
+    const prevIndex = WEEKDAY_INDEX.indexOf(day);
+    const next = days[i + 1];
+    const nextIndex = next ? WEEKDAY_INDEX.indexOf(next) : -1;
     const isContiguous = nextIndex === prevIndex + 1;
 
     const runEnd = isContiguous ? i + 1 : i;
@@ -90,16 +80,18 @@ export function formatScheduledDays(schedule: StudentTransportSchedule): string 
     if (!isContiguous) {
       runStart = i + 1;
     }
-  }
+  });
 
-  if (bestEnd >= 0) {
-    const firstFull = WEEKDAY_FULL[days[bestStart]];
-    const lastFull = WEEKDAY_FULL[days[bestEnd]];
+  const firstDay = days[bestStart];
+  const lastDay = days[bestEnd];
+  if (firstDay && lastDay) {
+    const firstFull = WEEKDAY_FULL[firstDay];
+    const lastFull = WEEKDAY_FULL[lastDay];
 
     const common = findCommonSuffix(firstFull, lastFull);
 
     if (common.length > 0) {
-      return firstFull.slice(0, firstFull.length - common.length) + "–" + days[bestEnd];
+      return firstFull.slice(0, firstFull.length - common.length) + "–" + lastDay;
     }
   }
 

@@ -1,4 +1,6 @@
-import type { AppNotification } from "@/types";
+import { PATHS, pathTo } from "@/app/paths";
+import { isApplicant, isDepartmentHead } from "@/shared/utils/permissions";
+import type { AppNotification, UserRole } from "@/types";
 
 /**
  * Where a notification opens for the signed-in role, or `null` when it has no page. The server
@@ -6,18 +8,17 @@ import type { AppNotification } from "@/types";
  * A Department Head's "needs your recommendation" pings go to the recommender; their other pings
  * are about their own requisitions.
  */
-export function notificationTarget(notification: AppNotification, role: string): string | null {
+export function notificationTarget(notification: AppNotification, role: UserRole): string | null {
   if (notification.linkType === "requisition" && notification.linkId) {
     const id = notification.linkId;
-    if (role === "Applicant") return `/my-requisitions?open=${id}`;
-    if (role === "DepartmentHead") {
+    if (isApplicant(role)) return pathTo.openMyRequisition(id);
+    if (isDepartmentHead(role)) {
       const needsRecommendation =
         notification.type === "New Requisition" || notification.type === "Resubmission";
-      return needsRecommendation ? `/admin/recommender/${id}` : `/my-requisitions?open=${id}`;
+      return needsRecommendation ? pathTo.recommenderRequisition(id) : pathTo.openMyRequisition(id);
     }
-    return "/admin/requisitions";
+    return PATHS.requisitions;
   }
-  if (notification.linkType === "user")
-    return role === "Applicant" ? "/profile-setup" : "/admin/users";
-  return role === "Applicant" ? "/dashboard" : null;
+  if (notification.linkType === "user") return isApplicant(role) ? PATHS.profileSetup : PATHS.users;
+  return isApplicant(role) ? PATHS.dashboard : null;
 }

@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 
-import SustLogo from "@/shared/ui/SustLogo";
+import { PATHS } from "@/app/paths";
 import LogoutButton from "@/features/auth/components/LogoutButton";
-import { buttonClass } from "@/shared/ui/buttonStyles";
 import useAuth from "@/features/auth/hooks/useAuth";
-import { isAdminRole } from "@/shared/utils/permissions";
+import { buttonClass } from "@/shared/ui/buttonStyles";
+import SustLogo from "@/shared/ui/SustLogo";
+import { homePathFor, isAdminRole } from "@/shared/utils/permissions";
 
 const STEPS = [
   {
@@ -30,8 +31,7 @@ export default function LandingPage() {
   const { currentUser, isAuthenticated } = useAuth();
 
   const isTransportStaff = isAdminRole(currentUser?.role);
-  const homePath =
-    isTransportStaff || currentUser?.role === "DepartmentHead" ? "/admin" : "/dashboard";
+  const homePath = homePathFor(currentUser?.role);
 
   return (
     <div className="flex min-h-screen flex-col bg-surface">
@@ -62,16 +62,16 @@ export default function LandingPage() {
 
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
             {isAuthenticated ? (
-              <Link to={homePath} className={`${buttonClass("primary")} justify-center`}>
+              <Link to={homePath} className={buttonClass("primary")}>
                 Go to my dashboard
               </Link>
             ) : (
-              <Link to="/login" className={`${buttonClass("primary")} justify-center`}>
+              <Link to={PATHS.login} className={buttonClass("primary")}>
                 Log in
               </Link>
             )}
             {!isTransportStaff ? (
-              <Link to="/apply" className={`${buttonClass("secondary")} justify-center`}>
+              <Link to={PATHS.apply} className={buttonClass("secondary")}>
                 Submit Transport Requisition
               </Link>
             ) : null}
@@ -80,7 +80,7 @@ export default function LandingPage() {
           {!isAuthenticated ? (
             <p className="mt-5 text-sm text-form-muted">
               New to the system?{" "}
-              <Link to="/register" className="font-medium text-primary hover:underline">
+              <Link to={PATHS.register} className="font-medium text-primary hover:underline">
                 Create an account
               </Link>
               . You will be asked to log in before submitting a requisition.

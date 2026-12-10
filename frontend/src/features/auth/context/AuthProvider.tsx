@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+
+import { toSessionUser } from "@/features/auth/utils/sessionUser";
 import * as authApi from "@/shared/api/auth";
 import { clearAccessToken, getTokenKind, onSessionLost, setAccessToken } from "@/shared/api/client";
-import { toSessionUser } from "@/features/auth/utils/sessionUser";
 import type { SessionUser } from "@/types";
+
 import { AuthContext, type AuthContextValue, type PendingOtp } from "./AuthContext";
 
 type Session = { loading: true; user: null } | { loading: false; user: SessionUser | null };

@@ -1,5 +1,7 @@
-import StatCard from "@/shared/ui/StatCard";
+import { PATHS } from "@/app/paths";
 import { useOperationsDashboard } from "@/features/dashboard/hooks/useDashboard";
+import StatCard from "@/shared/ui/StatCard";
+
 import DashboardHeader from "./DashboardHeader";
 import TodaysAllocationsPanel from "./TodaysAllocationsPanel";
 
@@ -15,18 +17,18 @@ export default function TransportAdministratorDashboard() {
         <StatCard
           label="Today's Allocations"
           value={allocations.length}
-          href="/admin/requisitions"
+          href={PATHS.requisitions}
         />
         <StatCard
           label="Pending Requisitions"
           value={dashboard?.pendingRequisitions ?? 0}
-          href="/admin/requisitions"
+          href={PATHS.requisitions}
           accent="warning"
         />
         <StatCard
           label="Unread Notifications"
           value={dashboard?.unreadNotifications ?? 0}
-          href="/admin/notifications"
+          href={PATHS.adminNotifications}
         />
       </div>
 
