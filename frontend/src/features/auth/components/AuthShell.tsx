@@ -1,9 +1,6 @@
 import type { ReactNode } from "react";
 
-import useAuth from "@/features/auth/hooks/useAuth";
-import SustLogo from "@/shared/ui/SustLogo";
-
-import LogoutButton from "./LogoutButton";
+import PublicHeader from "@/app/layout/PublicHeader";
 
 interface AuthShellProps {
   /** Page title, shown in bold uppercase with a rule under it. */
@@ -12,42 +9,21 @@ interface AuthShellProps {
   children: ReactNode;
   /** Small line under the card's content (e.g. "Need an account? Register"). */
   footer?: ReactNode;
-  /** Only the verification step shows Log out: that visitor is signed in but not finished. */
-  showLogout?: boolean;
 }
 
 /**
- * Shared frame for the Login, Register and Verify pages: the same white
- * rounded card, logo and underlined title as the requisition form, on the
- * off-white page background. If someone is signed in but hasn't finished
- * verifying (so they land here), a Log out button is shown top-right so
- * they are never stuck without a way out.
+ * Frame of the Log in, Register and Verify pages: the public header (logo back to the home page,
+ * and the other of Log in / Create account, or Log out for a half-finished sign-up), then one
+ * white card on the off-white background, styled like the requisition form.
  */
-export default function AuthShell({
-  title,
-  subtitle,
-  children,
-  footer,
-  showLogout = false,
-}: AuthShellProps) {
-  const { isAuthenticated } = useAuth();
-
+export default function AuthShell({ title, subtitle, children, footer }: AuthShellProps) {
   return (
-    <div className="min-h-screen bg-surface px-4 py-10">
-      {showLogout && isAuthenticated ? (
-        <div className="mx-auto mb-4 flex max-w-md justify-end">
-          <LogoutButton tone="light" />
-        </div>
-      ) : null}
-
-      <main className="mx-auto max-w-md">
-        <div className="rounded-lg border border-form-rule bg-white px-6 py-8 shadow-sm sm:px-9">
+    <div className="flex min-h-screen flex-col bg-surface">
+      <PublicHeader />
+      <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
+        <div className="w-full max-w-md rounded-xl border border-form-rule bg-white px-6 py-8 shadow-sm sm:px-9">
           <div className="text-center">
-            <SustLogo heightClass="h-16" className="mx-auto block" />
-            <p className="mt-3 text-xs text-form-muted">
-              Shahjalal University of Science and Technology · Transport Wing
-            </p>
-            <h1 className="mt-2 inline-block border-b-2 border-form-action pb-1 text-lg font-bold uppercase tracking-wide text-form-action">
+            <h1 className="inline-block border-b-2 border-sust-gold pb-1 font-display text-2xl font-semibold text-primary">
               {title}
             </h1>
             {subtitle ? <p className="mt-3 text-sm text-form-muted">{subtitle}</p> : null}
@@ -62,6 +38,9 @@ export default function AuthShell({
           ) : null}
         </div>
       </main>
+      <footer className="px-4 pb-6 text-center text-xs text-text-muted">
+        Shahjalal University of Science and Technology · Transport Office
+      </footer>
     </div>
   );
 }

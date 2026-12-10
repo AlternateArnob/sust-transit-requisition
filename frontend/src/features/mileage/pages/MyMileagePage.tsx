@@ -45,7 +45,7 @@ export default function MyMileagePage() {
 
   return (
     <div className="min-h-screen bg-surface">
-      <ApplicantHeader active="my-mileage" title="My Mileage" />
+      <ApplicantHeader active="my-mileage" />
 
       <main className="mx-auto max-w-4xl px-4 py-10">
         <div className="mb-6">

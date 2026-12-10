@@ -102,7 +102,7 @@ export default function MyRequisitionsPage() {
 
   return (
     <div className="min-h-screen bg-surface">
-      <ApplicantHeader active="my-requisitions" title="My Requisitions" />
+      <ApplicantHeader active="my-requisitions" />
 
       <main className="mx-auto max-w-4xl px-4 py-10">
         <div className="mb-6">

@@ -1,3 +1,5 @@
+// Serif used for the brand name and public headings (self-hosted; only the Latin subset loads).
+import "@fontsource-variable/source-serif-4";
 import "@/index.css";
 
 import { QueryClientProvider } from "@tanstack/react-query";

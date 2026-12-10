@@ -87,7 +87,7 @@ export default function NotificationsPage() {
   if (showApplicantShell) {
     return (
       <div className="min-h-screen bg-surface">
-        <ApplicantHeader title="Notifications" />
+        <ApplicantHeader />
 
         <main className="mx-auto max-w-4xl space-y-6 px-4 py-10">{body}</main>
       </div>

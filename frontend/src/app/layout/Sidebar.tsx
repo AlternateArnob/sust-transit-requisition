@@ -29,6 +29,8 @@ import {
 } from "@/shared/utils/permissions";
 import type { UserRole } from "@/types";
 
+import { NAV_ICON_CLASS, navItemClass } from "./navStyles";
+
 interface NavItem {
   label: string;
   path: string;
@@ -101,7 +103,7 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
         />
       ) : null}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-56 transform border-r border-border bg-card transition-transform md:static md:z-auto md:translate-x-0 md:transition-none ${
+        className={`fixed inset-y-0 left-0 z-40 w-60 transform border-r border-border bg-white transition-transform md:static md:z-auto md:translate-x-0 md:transition-none ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -123,13 +125,9 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
               to={item.path}
               end={item.path === PATHS.admin}
               onClick={onClose}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
-                  isActive ? "bg-primary text-white" : "text-secondary hover:bg-surface"
-                }`
-              }
+              className={({ isActive }) => `${navItemClass(isActive)} w-full`}
             >
-              <item.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+              <item.icon aria-hidden="true" className={NAV_ICON_CLASS} />
               {item.label}
             </NavLink>
           ))}

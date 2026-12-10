@@ -1,99 +1,35 @@
-import { ChevronDown, Menu, UserPen } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Menu } from "lucide-react";
 
 import { PATHS } from "@/app/paths";
-import LogoutButton from "@/features/auth/components/LogoutButton";
-import useAuth from "@/features/auth/hooks/useAuth";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
-import SustLogo from "@/shared/ui/SustLogo";
+
+import AccountMenu from "./AccountMenu";
+import BrandLink from "./BrandLink";
 
 interface NavbarProps {
-  title: string;
   /** Opens the sidebar on small screens, where it is hidden by default. */
   onMenuClick: () => void;
 }
 
-/** Top bar of the /admin shell: menu button (phones), title, notifications, account menu. */
-export default function Navbar({ title, onMenuClick }: NavbarProps) {
-  const { currentUser } = useAuth();
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close the account menu on a click outside it or on Escape.
-  useEffect(() => {
-    if (!isMenuOpen) return;
-    function handleClickOutside(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setIsMenuOpen(false);
-      }
-    }
-    function handleKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setIsMenuOpen(false);
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [isMenuOpen]);
-
+/** Top bar of the /admin shell: menu button (phones), brand, notifications, account menu. */
+export default function Navbar({ onMenuClick }: NavbarProps) {
   return (
-    <header className="flex h-16 items-center justify-between gap-3 bg-primary px-4 text-white sm:px-6">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-white px-4 sm:px-6">
+      <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={onMenuClick}
-          className="rounded-md p-2 hover:bg-white/10 md:hidden"
+          className="rounded-md p-2 text-text-muted hover:bg-surface hover:text-text md:hidden"
           aria-label="Open navigation menu"
         >
           <Menu aria-hidden="true" className="h-5 w-5" />
         </button>
-        <SustLogo badge heightClass="h-8" className="shrink-0" />
-        <h1 className="truncate text-lg font-semibold">{title}</h1>
+        <BrandLink />
       </div>
 
-      <div className="flex items-center gap-2 sm:gap-4">
+      <div className="flex items-center gap-1 sm:gap-2">
         <NotificationBell />
-
-        <div className="relative" ref={menuRef}>
-          <button
-            type="button"
-            onClick={() => setIsMenuOpen((current) => !current)}
-            aria-haspopup="menu"
-            aria-expanded={isMenuOpen}
-            className="flex max-w-[12rem] items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-white/10"
-          >
-            <span className="hidden truncate sm:inline">
-              {currentUser?.fullName ?? currentUser?.email ?? "Account"}
-            </span>
-            <span className="sm:hidden">Account</span>
-            <ChevronDown
-              aria-hidden="true"
-              className={`h-3.5 w-3.5 transition-transform ${isMenuOpen ? "rotate-180" : ""}`}
-            />
-          </button>
-
-          {isMenuOpen ? (
-            <div
-              role="menu"
-              className="absolute right-0 top-full z-50 mt-2 w-48 rounded-lg border border-border bg-white py-1 text-text shadow-lg"
-            >
-              <Link
-                role="menuitem"
-                to={PATHS.adminProfile}
-                onClick={() => setIsMenuOpen(false)}
-                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface"
-              >
-                <UserPen aria-hidden="true" className="h-4 w-4 text-text-muted" />
-                Edit Profile
-              </Link>
-            </div>
-          ) : null}
-        </div>
-
-        <LogoutButton />
+        <AccountMenu profilePath={PATHS.adminProfile} />
       </div>
     </header>
   );

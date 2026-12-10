@@ -28,7 +28,7 @@ export default function AdminLayout() {
 
   return (
     <div className="flex min-h-screen flex-col bg-surface">
-      <Navbar title="SUST Transit Admin" onMenuClick={() => setSidebarOpen(true)} />
+      <Navbar onMenuClick={() => setSidebarOpen(true)} />
       <div className="flex flex-1">
         <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         <main className="min-w-0 flex-1 p-4 sm:p-6">

@@ -1,0 +1,18 @@
+{
+  "name": "sust-transit-requisition",
+  "private": true,
+  "description": "Runs the SUST Transit backend and frontend together for local development",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "concurrently --kill-others-on-fail --names api,web --prefix-colors blue,magenta \"npm:dev:api\" \"npm:dev:web\"",
+    "start": "npm run dev",
+    "dev:api": "npm --prefix backend run dev",
+    "dev:web": "npm --prefix frontend run dev",
+    "install:all": "npm ci --prefix backend && npm ci --prefix frontend"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

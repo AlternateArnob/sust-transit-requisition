@@ -6,17 +6,18 @@ import {
   Inbox,
   LayoutDashboard,
   type LucideIcon,
-  UserRound,
 } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
-import LogoutButton from "@/features/auth/components/LogoutButton";
 import useAuth from "@/features/auth/hooks/useAuth";
 import NotificationBell from "@/features/notifications/components/NotificationBell";
 import { useRecommendationsCount } from "@/features/requisitions/hooks/useRecommender";
-import SustLogo from "@/shared/ui/SustLogo";
 import { isDepartmentHead } from "@/shared/utils/permissions";
+
+import AccountMenu from "./AccountMenu";
+import BrandLink from "./BrandLink";
+import { NAV_ICON_CLASS, navItemClass } from "./navStyles";
 
 type NavKey =
   "dashboard" | "apply" | "my-requisitions" | "my-mileage" | "request" | "recommended" | "profile";
@@ -68,68 +69,55 @@ function keyFromPath(pathname: string): NavKey | undefined {
 }
 
 interface ApplicantHeaderProps {
-  /** Which nav item to underline as current. Defaults to whatever the
-   *  current URL implies, so pages rarely need to pass it. */
+  /** Which nav item to mark as current. Defaults to whatever the current URL implies. */
   active?: NavKey;
-  title?: string;
 }
 
 /**
- * One shared top bar for every applicant-facing page and for the
- * Department / Office Head's whole area. Always at the top of the page
- * (never a sidebar) so navigation stays in the same place everywhere.
+ * Top bar of every applicant page and of the Department / Office Head's area: brand,
+ * notifications and the account menu in the first row, the page links in a second row (they
+ * scroll sideways on a phone). Always at the top, never a sidebar, so navigation stays in one
+ * place.
  */
-export default function ApplicantHeader({ active, title }: ApplicantHeaderProps) {
+export default function ApplicantHeader({ active }: ApplicantHeaderProps) {
   const location = useLocation();
   const { currentUser } = useAuth();
   const recommendationsCount = useRecommendationsCount();
 
-  const isHead = isDepartmentHead(currentUser?.role);
-  const links = isHead ? HEAD_LINKS : APPLICANT_LINKS;
+  const links = isDepartmentHead(currentUser?.role) ? HEAD_LINKS : APPLICANT_LINKS;
   const current = active ?? keyFromPath(location.pathname);
 
-  const linkClass = (key: NavKey) =>
-    current === key ? "font-semibold underline underline-offset-4" : "hover:underline";
-
   return (
-    <header className="flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-2 bg-primary px-6 py-3 text-white">
-      <div className="flex items-center gap-3">
-        <SustLogo badge heightClass="h-8" />
-        <h1 className="text-lg font-semibold">
-          {title ? `SUST Transit — ${title}` : "SUST Transit"}
-        </h1>
+    <header className="sticky top-0 z-30 border-b border-border bg-white">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+        <BrandLink />
+        <div className="flex items-center gap-1 sm:gap-2">
+          <NotificationBell />
+          <AccountMenu profilePath={PATHS.profileSetup} />
+        </div>
       </div>
 
-      <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-        {links.map((link) => (
-          <Link
-            key={link.key}
-            to={link.to}
-            aria-current={current === link.key ? "page" : undefined}
-            className={`inline-flex items-center gap-1.5 ${linkClass(link.key)}`}
-          >
-            <link.icon aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
-            {link.label}
-            {link.key === "request" && recommendationsCount > 0 ? (
-              <span className="ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-primary">
-                {recommendationsCount}
-              </span>
-            ) : null}
-          </Link>
-        ))}
-
-        <Link
-          to={PATHS.profileSetup}
-          aria-current={current === "profile" ? "page" : undefined}
-          className={`inline-flex items-center gap-1.5 ${linkClass("profile")}`}
-        >
-          <UserRound aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
-          Profile
-        </Link>
-
-        <NotificationBell />
-
-        <LogoutButton />
+      <nav aria-label="Main" className="mx-auto max-w-6xl overflow-x-auto px-4 sm:px-6">
+        {/* -ml-3 lines the first link's text up with the logo; its tint extends to the left. */}
+        <ul className="-ml-3 flex gap-1 pb-2">
+          {links.map((link) => (
+            <li key={link.key}>
+              <Link
+                to={link.to}
+                aria-current={current === link.key ? "page" : undefined}
+                className={navItemClass(current === link.key)}
+              >
+                <link.icon aria-hidden="true" className={NAV_ICON_CLASS} />
+                {link.label}
+                {link.key === "request" && recommendationsCount > 0 ? (
+                  <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-sust-gold px-1.5 text-[11px] font-semibold text-primary-deep">
+                    {recommendationsCount}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
     </header>
   );

@@ -1,5 +1,4 @@
-import "@fontsource-variable/source-serif-4";
-
+import PublicHeader from "@/app/layout/PublicHeader";
 import useAuth from "@/features/auth/hooks/useAuth";
 import { homePathFor, isApplicantSide } from "@/shared/utils/permissions";
 
@@ -7,15 +6,13 @@ import Hero from "../components/Hero";
 import Highlights from "../components/Highlights";
 import HowItWorks from "../components/HowItWorks";
 import LandingFooter from "../components/LandingFooter";
-import LandingHeader from "../components/LandingHeader";
 import RequisitionTypes from "../components/RequisitionTypes";
 import WhoCanApply from "../components/WhoCanApply";
 
 /**
  * Public front page of the Transport Office portal, in the university's identity: navy with the
  * gold and green of the SUST logo, a serif for headings, and an illustration of Sylhet's tea
- * hills. Signed-in users get a shortcut to their own home; the serif font loads with this page
- * only.
+ * hills. Signed-in users get a shortcut to their own home.
  */
 export default function LandingPage() {
   const { currentUser, isAuthenticated } = useAuth();
@@ -31,7 +28,7 @@ export default function LandingPage() {
       >
         Skip to content
       </a>
-      <LandingHeader isAuthenticated={isAuthenticated} homePath={homePath} />
+      <PublicHeader showSections />
       <main id="main" className="flex-1">
         <Hero isAuthenticated={isAuthenticated} homePath={homePath} canApply={canApply} />
         <Highlights />

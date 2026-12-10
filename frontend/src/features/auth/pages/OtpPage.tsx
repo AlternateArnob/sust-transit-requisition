@@ -87,7 +87,6 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
 
   return (
     <AuthShell
-      showLogout
       title="Verify your email"
       subtitle={
         <>

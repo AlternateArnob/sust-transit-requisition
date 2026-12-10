@@ -57,6 +57,10 @@ src/
   comparing `role === "..."`. The server checks everything again.
 - **UI.** Use the shared components in `src/shared/ui`. Form fields go in a `FormField`, which links
   the label, help text and error to the control. `variant="form"` gives the applicant-form look.
+- **Headers.** Public pages use `PublicHeader`; the /admin shell uses `Navbar` + `Sidebar`; applicant
+  and Head pages use `ApplicantHeader`. All are white, start with `BrandLink` (logo → home page) and
+  mark the current page with `navItemClass` (a soft tint, no underline). Profile and Log out live in
+  `AccountMenu`.
 - **Lists.** `DataTable` takes `isLoading` and `error`, so a failed request never looks like an empty
   list.
 - **Icons.** [Lucide](https://lucide.dev) (`lucide-react`) only, imported per icon. Pass them to

@@ -46,7 +46,7 @@ export default function NotificationBell() {
       <button
         type="button"
         onClick={() => setIsOpen((current) => !current)}
-        className="relative rounded-md p-2 text-white hover:bg-white/10"
+        className="relative rounded-full p-2 text-text-muted hover:bg-surface hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         aria-label="Notifications"
       >
         <Bell aria-hidden="true" className="h-5 w-5" />

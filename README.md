@@ -28,4 +28,11 @@ cd backend && cp .env.example .env && npm ci && npm run migrate && npm run seed 
 cd frontend && cp .env.example .env && npm ci && npm run dev
 ```
 
+After that one-time setup, you can start both from the repo root in one terminal:
+
+```bash
+npm install          # once: installs the root runner (concurrently)
+npm run dev          # or: npm start — API on :4000 and web app on :5173
+```
+
 Never commit a real `.env`. The `.env.example` files hold placeholders only.
