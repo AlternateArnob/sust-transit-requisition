@@ -5,14 +5,14 @@ import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import RecommenderActions from "@/features/requisitions/components/recommender/RecommenderActions";
 import ApplicationView from "@/features/requisitions/components/view/ApplicationView";
+import ViewNotice from "@/features/requisitions/components/view/ViewNotice";
 import {
   useRecommenderActions,
   useRecommenderRequisition,
 } from "@/features/requisitions/hooks/useRecommender";
 import { errorMessage } from "@/shared/api/client";
-import Card from "@/shared/ui/Card";
+import { ERROR_BANNER_CLASS } from "@/shared/ui/formStyles";
 import PageTitle from "@/shared/ui/PageTitle";
-import { ApplicationStatusBadge } from "@/shared/ui/StatusBadge";
 import { formatDateTime } from "@/shared/utils/date";
 import { isDepartmentHead } from "@/shared/utils/permissions";
 import type { RejectionReason } from "@/types";
@@ -83,45 +83,37 @@ export default function RecommenderRequisitionDetailPage() {
           <PageTitle
             title={`Requisition ${requisition.id}`}
             subtitle={`Submitted by ${requisition.requesterName} on ${formatDateTime(requisition.createdAt)}`}
-            actions={
-              <Card className="px-4 py-2.5 text-xs text-text-muted">
-                <p>
-                  Status: <ApplicationStatusBadge status={requisition.status} />
-                </p>
-              </Card>
-            }
           />
         </div>
       </div>
 
-      {requisition.recommenderMessage ? (
-        <Card className="px-4 py-3 text-sm text-text">
-          <p className="text-xs font-medium uppercase tracking-wide text-text-muted">
-            Your message to the Transport Office
-          </p>
-          <p className="mt-1">{requisition.recommenderMessage}</p>
-        </Card>
-      ) : null}
-
-      {actionError && (
-        <div className="rounded-md border border-error-bg bg-error-bg/50 px-4 py-3 text-sm text-error">
-          {actionError}
-        </div>
-      )}
-
       <ApplicationView
         requisition={requisition}
         viewer="recommender"
-        formTitle="Requisition for Recommendation"
-      />
-
-      <RecommenderActions
-        status={requisition.status}
-        recommenderName={recommenderName}
-        isSubmitting={isSubmitting}
-        onRecommend={handleRecommend}
-        onReject={handleReject}
-        onSendBack={handleSendBack}
+        notices={
+          requisition.recommenderMessage ? (
+            <ViewNotice tone="info" title="Your message to the Transport Office">
+              {requisition.recommenderMessage}
+            </ViewNotice>
+          ) : null
+        }
+        actions={
+          <div className="space-y-3">
+            {actionError ? (
+              <p role="alert" className={ERROR_BANNER_CLASS}>
+                {actionError}
+              </p>
+            ) : null}
+            <RecommenderActions
+              status={requisition.status}
+              recommenderName={recommenderName}
+              isSubmitting={isSubmitting}
+              onRecommend={handleRecommend}
+              onReject={handleReject}
+              onSendBack={handleSendBack}
+            />
+          </div>
+        }
       />
     </div>
   );

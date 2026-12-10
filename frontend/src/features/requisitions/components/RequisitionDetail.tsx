@@ -9,6 +9,7 @@ import {
 import { errorMessage } from "@/shared/api/client";
 import { type GuardConflict, guardConflict } from "@/shared/api/guardConflict";
 import Button from "@/shared/ui/Button";
+import { ERROR_BANNER_CLASS } from "@/shared/ui/formStyles";
 import GuardConflictNotice from "@/shared/ui/GuardConflictNotice";
 import Modal from "@/shared/ui/Modal";
 import { REJECTION_REASONS, type RejectionReason, type Requisition, type Trip } from "@/types";
@@ -19,6 +20,7 @@ import RejectTripForm from "./RejectTripForm";
 import SendBackForm from "./SendBackForm";
 import TripCard, { type RequisitionDetailMode } from "./TripCard";
 import ApplicationView from "./view/ApplicationView";
+import ViewNotice from "./view/ViewNotice";
 
 /**
  * This used to be a single admin-only view that
@@ -155,13 +157,11 @@ export default function RequisitionDetail({
       <ApplicationView
         requisition={requisition}
         viewer="transport"
-        formTitle="Requisition Review"
         notices={
           requisition.transportOfficeRemarks && mode === "transportInCharge" ? (
-            <div className="rounded-md border border-form-warn-border bg-form-warn-bg p-4 text-sm text-form-warn-text">
-              <p className="font-medium">Sent back by Transport Administrator</p>
-              <p className="mt-1">{requisition.transportOfficeRemarks}</p>
-            </div>
+            <ViewNotice title="Sent back by Transport Administrator">
+              {requisition.transportOfficeRemarks}
+            </ViewNotice>
           ) : null
         }
         beforeJourney={
@@ -171,10 +171,7 @@ export default function RequisitionDetail({
           (actionConflict ? (
             <GuardConflictNotice conflict={actionConflict} />
           ) : (
-            <p
-              role="alert"
-              className="rounded-md border border-error/30 bg-error-bg p-3 text-sm text-error"
-            >
+            <p role="alert" className={ERROR_BANNER_CLASS}>
               {actionError}
             </p>
           ))
@@ -219,107 +216,105 @@ export default function RequisitionDetail({
             )}
           </TripCard>
         )}
-      />
+        documents={
+          mode !== "transportInCharge" ? (
+            <DutySlipsSection
+              requisition={requisition}
+              canGenerate={canGenerateSlips}
+              canDownloadDriverSlip={canDownloadDriverSlip}
+              {...(onGenerateConfirmationSlip ? { onGenerateConfirmationSlip } : {})}
+              {...(onGenerateDutySlip ? { onGenerateDutySlip } : {})}
+              {...(onDownloadDriverSlip ? { onDownloadDriverSlip } : {})}
+            />
+          ) : null
+        }
+        actions={
+          mode === "transportInCharge" ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-secondary">
+                  {canForward
+                    ? "Every trip has a vehicle assigned — ready to forward."
+                    : `${missingVehicle.length} trip(s) still need a vehicle before this can be forwarded.`}
+                </p>
 
-      {/* Transport In Charge — forward / send back */}
-      {mode === "transportInCharge" && (
-        <div className="space-y-3 rounded-md border border-form-rule bg-surface p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-secondary">
-              {canForward
-                ? "Every trip has a vehicle assigned — ready to forward."
-                : `${missingVehicle.length} trip(s) still need a vehicle before this can be forwarded.`}
-            </p>
+                <div className="flex shrink-0 gap-2">
+                  <Button
+                    icon={Undo2}
+                    variant="danger"
+                    onClick={() => setShowSendBackToApplicant(true)}
+                  >
+                    Send Back to Applicant
+                  </Button>
 
-            <div className="flex shrink-0 gap-2">
-              <Button
-                icon={Undo2}
-                variant="danger"
-                onClick={() => setShowSendBackToApplicant(true)}
-              >
-                Send Back to Applicant
-              </Button>
+                  <Button
+                    icon={Send}
+                    onClick={() => void run(() => onForwardToAdministrator?.())}
+                    disabled={!canForward || isWorking}
+                  >
+                    Forward to Administrator
+                  </Button>
+                </div>
+              </div>
 
-              <Button
-                icon={Send}
-                onClick={() => void run(() => onForwardToAdministrator?.())}
-                disabled={!canForward || isWorking}
-              >
-                Forward to Administrator
-              </Button>
+              {showSendBackToApplicant && (
+                <SendBackForm
+                  withReason={false}
+                  noteOptional
+                  remarks={remarks}
+                  onRemarksChange={setRemarks}
+                  onCancel={() => {
+                    setShowSendBackToApplicant(false);
+                    setRemarks("");
+                  }}
+                  onConfirm={async () => {
+                    const note = remarks.trim();
+                    if (await run(() => onSendBackToApplicant?.(note))) {
+                      setShowSendBackToApplicant(false);
+                      setRemarks("");
+                    }
+                  }}
+                />
+              )}
             </div>
-          </div>
+          ) : mode === "transportAdministrator" ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm text-secondary">
+                  Not right? Send the whole application back to Transport In Charge instead of
+                  deciding trip-by-trip.
+                </p>
 
-          {showSendBackToApplicant && (
-            <SendBackForm
-              withReason={false}
-              noteOptional
-              remarks={remarks}
-              onRemarksChange={setRemarks}
-              onCancel={() => {
-                setShowSendBackToApplicant(false);
-                setRemarks("");
-              }}
-              onConfirm={async () => {
-                const note = remarks.trim();
-                if (await run(() => onSendBackToApplicant?.(note))) {
-                  setShowSendBackToApplicant(false);
-                  setRemarks("");
-                }
-              }}
-            />
-          )}
-        </div>
-      )}
+                <Button
+                  icon={Undo2}
+                  variant="danger"
+                  className="shrink-0"
+                  onClick={() => setShowSendBackToTIC(true)}
+                >
+                  Send Back to Transport In-Charge
+                </Button>
+              </div>
 
-      {/* Transport Administrator — send back to Transport In Charge */}
-      {mode === "transportAdministrator" && (
-        <div className="space-y-3 rounded-md border border-form-rule bg-surface p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-secondary">
-              Not right? Send the whole application back to Transport In Charge instead of deciding
-              trip-by-trip.
-            </p>
-
-            <Button
-              icon={Undo2}
-              variant="danger"
-              className="shrink-0"
-              onClick={() => setShowSendBackToTIC(true)}
-            >
-              Send Back to Transport In-Charge
-            </Button>
-          </div>
-
-          {showSendBackToTIC && (
-            <SendBackForm
-              withReason={false}
-              remarks={remarks}
-              onRemarksChange={setRemarks}
-              onCancel={() => setShowSendBackToTIC(false)}
-              onConfirm={async () => {
-                const text = remarks.trim();
-                if (!text) return;
-                if (await run(() => onSendBackToTransportInCharge?.(text))) {
-                  setShowSendBackToTIC(false);
-                  setRemarks("");
-                }
-              }}
-            />
-          )}
-        </div>
-      )}
-
-      {mode !== "transportInCharge" && (
-        <DutySlipsSection
-          requisition={requisition}
-          canGenerate={canGenerateSlips}
-          canDownloadDriverSlip={canDownloadDriverSlip}
-          {...(onGenerateConfirmationSlip ? { onGenerateConfirmationSlip } : {})}
-          {...(onGenerateDutySlip ? { onGenerateDutySlip } : {})}
-          {...(onDownloadDriverSlip ? { onDownloadDriverSlip } : {})}
-        />
-      )}
+              {showSendBackToTIC && (
+                <SendBackForm
+                  withReason={false}
+                  remarks={remarks}
+                  onRemarksChange={setRemarks}
+                  onCancel={() => setShowSendBackToTIC(false)}
+                  onConfirm={async () => {
+                    const text = remarks.trim();
+                    if (!text) return;
+                    if (await run(() => onSendBackToTransportInCharge?.(text))) {
+                      setShowSendBackToTIC(false);
+                      setRemarks("");
+                    }
+                  }}
+                />
+              )}
+            </div>
+          ) : null
+        }
+      />
 
       {mileageTrip && (
         <Modal title="Record Mileage" onClose={() => setMileageTrip(null)}>

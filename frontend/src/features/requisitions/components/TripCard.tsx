@@ -1,8 +1,9 @@
 import { Bus, Check, CircleCheckBig, Gauge, RotateCcw, X } from "lucide-react";
 
 import Button from "@/shared/ui/Button";
-import { TripStatusBadge } from "@/shared/ui/StatusBadge";
 import type { Trip } from "@/types";
+
+import TripSummary from "./view/TripSummary";
 
 export type RequisitionDetailMode = "transportInCharge" | "transportAdministrator" | "viewOnly";
 
@@ -44,57 +45,15 @@ export default function TripCard({
   // The vehicle and driver are part of the trip: the API embeds them.
   const allocation = trip.allocation;
 
+  // The trip is drawn by the same `TripSummary` every role sees; only the buttons are added here.
   return (
-    <div className="rounded-lg border border-form-rule bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium text-form-ink">
-            Trip {index + 1} · {trip.date} · {trip.startTime}–{trip.endTime}
-          </p>
-
-          <p className="mt-1 text-sm text-form-muted">
-            {trip.vehicleCategory} · {trip.route}
-          </p>
-
-          {trip.stoppageSequence && trip.stoppageSequence.length > 0 && (
-            <p className="mt-1 text-xs text-form-muted">{trip.stoppageSequence.join(" → ")}</p>
-          )}
-
-          {trip.passengerGroups && trip.passengerGroups.length > 0 && (
-            <p className="mt-1 text-xs text-form-muted">
-              Passengers: {trip.passengerGroups.join(", ")}
-            </p>
-          )}
-
-          {trip.status === "Rejected" && (
-            <p className="mt-2 text-xs font-medium text-error">
-              Rejected — {trip.rejectionReason}
-              {trip.rejectionRemarks ? `: ${trip.rejectionRemarks}` : ""}
-            </p>
-          )}
-
-          {allocation && (
-            <p
-              className={`mt-2 text-xs font-medium ${
-                trip.status === "Rejected" ? "text-form-muted line-through" : "text-success"
-              }`}
-            >
-              Vehicle assigned — {allocation.vehicleRegistrationNumber} (
-              {allocation.vehicleCategory})
-              {allocation.driverName ? ` · Driver: ${allocation.driverName}` : " · No driver"}
-            </p>
-          )}
-
-          {!allocation && trip.status === "Pending" && mode === "transportAdministrator" && (
-            <p className="mt-2 text-xs font-medium text-warning">
-              No vehicle on file — this trip shouldn't have reached this queue without one. Send the
-              application back to Transport In-Charge.
-            </p>
-          )}
-        </div>
-
-        <TripStatusBadge status={trip.status} />
-      </div>
+    <TripSummary trip={trip} index={index} showAllocation>
+      {!allocation && trip.status === "Pending" && mode === "transportAdministrator" && (
+        <p className="mt-2 text-xs font-medium text-warning">
+          No vehicle on file — this trip shouldn't have reached this queue without one. Send the
+          application back to Transport In-Charge.
+        </p>
+      )}
 
       {/* Transport In Charge — assign / change / remove vehicle */}
       {mode === "transportInCharge" && trip.status === "Pending" && (
@@ -173,6 +132,6 @@ export default function TripCard({
       )}
 
       {children}
-    </div>
+    </TripSummary>
   );
 }

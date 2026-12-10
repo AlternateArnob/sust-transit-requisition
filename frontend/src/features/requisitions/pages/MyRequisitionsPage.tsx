@@ -197,7 +197,7 @@ export default function MyRequisitionsPage() {
       </main>
 
       {selected && (
-        <Modal title={`Requisition — ${selected.id}`} onClose={() => setSelectedId(null)} wide>
+        <Modal title={`Requisition ${selected.id}`} onClose={() => setSelectedId(null)} wide>
           <ApplicantRequisitionDetail
             requisition={selected}
             requester={currentUser}

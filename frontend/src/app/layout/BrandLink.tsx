@@ -21,9 +21,7 @@ export default function BrandLink({ compact = false }: BrandLinkProps) {
     >
       <SustLogo heightClass="h-10" className="shrink-0" />
       <span className="min-w-0 leading-tight">
-        <span className="block font-display text-lg font-semibold text-primary">
-          SUST Transit
-        </span>
+        <span className="block font-display text-lg font-semibold text-primary">SUST Transit</span>
         {compact ? null : (
           <span className="hidden truncate text-xs text-text-muted sm:block">
             Transport Requisition Management System

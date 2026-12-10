@@ -1,9 +1,11 @@
 import { Download, Pencil } from "lucide-react";
 
 import ApplicationView from "@/features/requisitions/components/view/ApplicationView";
+import ViewNotice from "@/features/requisitions/components/view/ViewNotice";
+import ViewSection from "@/features/requisitions/components/view/ViewSection";
+import { CONFIRMATION_SLIP_PENDING } from "@/features/requisitions/utils/applicationView";
 import { canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
 import Button from "@/shared/ui/Button";
-import { FORM_SECTION_CLASS, FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
 import type { Requisition, UserAccount } from "@/types";
 
 interface ApplicantRequisitionDetailProps {
@@ -16,10 +18,9 @@ interface ApplicantRequisitionDetailProps {
 }
 
 /**
- * Read-only requisition detail for the applicant. Deliberately
- * separate from the admin-facing `RequisitionDetail`, which exposes
- * approve/reject/allocate actions that must never be reachable from an
- * applicant's own view of their requisition.
+ * Read-only requisition detail for the applicant: the same `ApplicationView`, notices and Documents
+ * section every role gets. Deliberately separate from the admin-facing `RequisitionDetail`, which
+ * exposes approve/reject/allocate actions that must never be reachable from an applicant's view.
  */
 export default function ApplicantRequisitionDetail({
   requisition,
@@ -27,62 +28,45 @@ export default function ApplicantRequisitionDetail({
   onDownloadConfirmationSlip,
   onEditAndResubmit,
 }: ApplicantRequisitionDetailProps) {
-  // "Final Approved" is retired; the confirmation slip is
-  // available as soon as the Administrator has approved anything,
-  // including a partially-approved multi-trip application (FRD §20
-  // shows per-trip Approved/Rejected/Pending on the same slip).
-  //
-  // This used to be its own copy of the same condition
-  // as RequisitionDetail.tsx and RequisitionsPage.tsx; now all three
-  // share canGenerateSlips() so they can't drift apart.
+  // Available as soon as the Administrator has approved anything, including a partially-approved
+  // multi-trip application (FRD §20). Shared with the Transport Office's view via canGenerateSlips().
   const canDownloadConfirmationSlip = canGenerateSlips(requisition);
 
   const returnedNotice =
     requisition.status === "Information Requested" ? (
-      <div
-        role="note"
-        className="rounded-md border border-form-warn-border bg-form-warn-bg px-4 py-3 text-sm text-form-warn-text"
+      <ViewNotice
+        title={`Returned for correction${requisition.sentBackBy ? ` by ${requisition.sentBackBy}` : ""}`}
+        action={
+          onEditAndResubmit ? (
+            <Button icon={Pencil} size="sm" onClick={onEditAndResubmit}>
+              Edit and Resubmit
+            </Button>
+          ) : null
+        }
       >
-        <p className="font-semibold">
-          Returned for correction
-          {requisition.sentBackBy ? ` by ${requisition.sentBackBy}` : ""}
-        </p>
-        <p className="mt-1">
-          {requisition.sendBackNote ??
-            requisition.trips[0]?.rejectionRemarks ??
-            "No note was added. Please review your application and resubmit."}
-        </p>
-        {onEditAndResubmit ? (
-          <Button icon={Pencil} size="sm" className="mt-3" onClick={onEditAndResubmit}>
-            Edit and Resubmit
-          </Button>
-        ) : null}
-      </div>
+        {requisition.sendBackNote ??
+          requisition.trips[0]?.rejectionRemarks ??
+          "No note was added. Please review your application and resubmit."}
+      </ViewNotice>
     ) : null;
 
   return (
-    <div className="space-y-7">
-      <ApplicationView
-        requisition={requisition}
-        viewer="applicant"
-        fallbackSignatureUrl={requester?.signatureUrl}
-        notices={returnedNotice}
-      />
-
-      <div className={FORM_SECTION_CLASS}>
-        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Documents</h2>
-
-        {canDownloadConfirmationSlip ? (
-          <Button icon={Download} onClick={onDownloadConfirmationSlip}>
-            Download Confirmation Slip
-          </Button>
-        ) : (
-          <p className="text-sm text-form-muted">
-            The confirmation slip becomes available once the Transport Administrator approves at
-            least one trip.
-          </p>
-        )}
-      </div>
-    </div>
+    <ApplicationView
+      requisition={requisition}
+      viewer="applicant"
+      fallbackSignatureUrl={requester?.signatureUrl}
+      notices={returnedNotice}
+      documents={
+        <ViewSection view="documents" title="Documents">
+          {canDownloadConfirmationSlip ? (
+            <Button icon={Download} variant="secondary" onClick={onDownloadConfirmationSlip}>
+              Download Confirmation Slip
+            </Button>
+          ) : (
+            <p className="text-sm text-form-muted">{CONFIRMATION_SLIP_PENDING}</p>
+          )}
+        </ViewSection>
+      }
+    />
   );
 }

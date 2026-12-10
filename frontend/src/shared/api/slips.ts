@@ -41,6 +41,14 @@ export interface ConfirmationSlip {
   trips: ConfirmationSlipTrip[];
   /** `/api/v1/files/:id`; needs the bearer token. */
   signatureUrl?: string;
+  /** The head who recommended it, when it went through one. */
+  recommender?: {
+    name: string;
+    designation: string | null;
+    department: string | null;
+    /** `/api/v1/files/:id`; needs the bearer token. */
+    signatureUrl?: string;
+  };
 }
 
 export interface DutySlipTrip {

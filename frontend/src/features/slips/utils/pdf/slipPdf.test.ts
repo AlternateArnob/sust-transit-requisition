@@ -89,7 +89,41 @@ describe("confirmation slip PDF", () => {
     expect(text).toContain("Dr. Rahim");
     expect(text).toContain("SYLHET-11-2233");
     expect(text).toContain("Karim Mia");
-    expect(text).toContain("Vehicle unavailable: Workshop");
+    // A long status wraps in its column, so its words are checked apart.
+    expect(text).toContain("Vehicle unavailable");
+    expect(text).toContain("Workshop");
+  });
+
+  it("follows the view's layout: status in the masthead, same sections, signatures", () => {
+    const text = textOf(buildConfirmationSlip(confirmation));
+    expect(text).toContain("PARTIALLY APPROVED");
+    for (const heading of [
+      "REQUESTER INFORMATION",
+      "REQUISITION DETAILS",
+      "JOURNEY DETAILS \\(2 TRIPS\\)",
+      "SIGNATURES",
+    ]) {
+      expect(text).toContain(heading);
+    }
+    expect(text).toContain("10 Dec 2026");
+    expect(text).toContain("SUST Transit");
+  });
+
+  it("shows the recommender's box when the application was recommended", () => {
+    const text = textOf(
+      buildConfirmationSlip({
+        ...confirmation,
+        recommender: { name: "Prof. Head", designation: "Head", department: "CSE" },
+      }),
+    );
+    expect(text).toContain("Recommended by");
+    expect(text).toContain("Prof. Head");
+  });
+
+  it("prints the stop arrow in a form the PDF font has", () => {
+    const text = textOf(buildConfirmationSlip(confirmation));
+    expect(text).toContain("Campus -> Airport");
+    expect(text).not.toContain("→");
   });
 
   it("is a single page without a signature", () => {
@@ -106,8 +140,19 @@ describe("duty slip PDF", () => {
     expect(text).not.toContain("Superseded");
   });
 
-  it("marks a superseded slip", () => {
-    expect(textOf(buildDutySlip({ ...duty, status: "Superseded" }))).toContain("Superseded");
+  it("marks a superseded slip under the masthead and across the page", () => {
+    const text = textOf(buildDutySlip({ ...duty, status: "Superseded" }));
+    expect(text).toContain("Superseded");
+    expect(text).toContain("see new slip");
+    expect(text).toContain("SUPERSEDED");
+  });
+
+  it("uses the same sections as the confirmation slip", () => {
+    const text = textOf(buildDutySlip(duty));
+    for (const heading of ["DRIVER INFORMATION", "REQUISITION DETAILS", "SIGNATURES"]) {
+      expect(text).toContain(heading);
+    }
+    expect(buildDutySlip(duty).getNumberOfPages()).toBe(1);
   });
 });
 

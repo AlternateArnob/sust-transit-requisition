@@ -86,18 +86,13 @@ export default function RecommenderActions({
       : "The applicant will see your remark and can edit & resubmit the requisition.";
 
   if (status !== "Pending Recommendation") {
-    return (
-      <div className="rounded-md border border-border bg-surface p-4 text-sm text-text-muted">
-        {statusNotice(status)}
-      </div>
-    );
+    return <p className="text-sm text-form-muted">{statusNotice(status)}</p>;
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-border bg-surface p-4">
+    <div className="space-y-3">
       <div>
-        <p className="text-sm font-semibold text-text">Your decision</p>
-        <p className="text-xs text-text-muted">
+        <p className="text-sm text-form-muted">
           Acting as {recommenderName || "Recommender"}. A remark is required for reject and
           send-back.
         </p>

@@ -201,7 +201,7 @@ export default function RequisitionsPage() {
 
       {selectedId && (
         <Modal
-          title={selected ? `Requisition — ${selected.requesterName}` : "Requisition"}
+          title={selected ? `Requisition ${selected.id}` : "Requisition"}
           onClose={() => setSelectedId(null)}
           wide
         >

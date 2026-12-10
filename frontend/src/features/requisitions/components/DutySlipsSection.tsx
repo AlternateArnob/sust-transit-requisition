@@ -1,15 +1,17 @@
 import { Download, FileDown } from "lucide-react";
 import { useState } from "react";
 
+import { CONFIRMATION_SLIP_PENDING } from "@/features/requisitions/utils/applicationView";
 import { useDutySlipGroups } from "@/features/slips/hooks/useSlips";
 import { canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
 import { errorMessage } from "@/shared/api/client";
 import type { DriverDutySlips } from "@/shared/api/slips";
 import Button from "@/shared/ui/Button";
-import { FORM_SECTION_CLASS, FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
 import useConfirm from "@/shared/ui/useConfirm";
 import { formatDateTime } from "@/shared/utils/date";
 import type { Requisition } from "@/types";
+
+import ViewSection from "./view/ViewSection";
 
 interface DutySlipsSectionProps {
   requisition: Requisition;
@@ -67,9 +69,7 @@ export default function DutySlipsSection({
   }
 
   return (
-    <div className={FORM_SECTION_CLASS}>
-      <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Documents</h2>
-
+    <ViewSection view="documents" title="Documents">
       {canGenerate &&
         (slipsGeneratable ? (
           <Button
@@ -82,9 +82,7 @@ export default function DutySlipsSection({
             Download Confirmation Slip
           </Button>
         ) : (
-          <p className="mb-3 text-sm text-form-muted">
-            Confirmation slip becomes available once at least one trip is approved.
-          </p>
+          <p className="mb-3 text-sm text-form-muted">{CONFIRMATION_SLIP_PENDING}</p>
         ))}
 
       {error && (
@@ -219,6 +217,6 @@ export default function DutySlipsSection({
         </div>
       )}
       {confirmDialog}
-    </div>
+    </ViewSection>
   );
 }

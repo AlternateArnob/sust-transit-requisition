@@ -28,6 +28,10 @@ export function viewOptions(viewer: ApplicationViewer): ViewOptions {
   }
 }
 
+/** Shown in every role's Documents section until the confirmation slip can be downloaded. */
+export const CONFIRMATION_SLIP_PENDING =
+  "The confirmation slip becomes available once the Transport Administrator approves at least one trip.";
+
 export type DocumentKind = "image" | "pdf" | "other";
 
 /** How the supporting document is previewed, decided by its file name. */

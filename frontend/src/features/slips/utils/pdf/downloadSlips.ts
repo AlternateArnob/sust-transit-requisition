@@ -14,8 +14,12 @@ export async function downloadConfirmationSlip(requisitionId: string): Promise<v
     getConfirmationSlip(requisitionId),
     import("./confirmationSlip"),
   ]);
-  const signature = slip.signatureUrl ? await loadPdfImage(slip.signatureUrl) : undefined;
-  generateConfirmationSlip(slip, signature);
+  const recommenderSignatureUrl = slip.recommender?.signatureUrl;
+  const [requester, recommender] = await Promise.all([
+    slip.signatureUrl ? loadPdfImage(slip.signatureUrl) : undefined,
+    recommenderSignatureUrl ? loadPdfImage(recommenderSignatureUrl) : undefined,
+  ]);
+  generateConfirmationSlip(slip, { requester, recommender });
 }
 
 /** Administrator: records a new slip, supersedes the previous one and downloads it. */

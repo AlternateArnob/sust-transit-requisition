@@ -9,45 +9,53 @@ import {
   viewOptions,
 } from "@/features/requisitions/utils/applicationView";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
-import { FORM_SECTION_CLASS, FORM_SECTION_TITLE_CLASS } from "@/shared/ui/formStyles";
 import {
   ApplicationStatusBadge,
   AwaitingAuthorityBadge,
   RequisitionTypeBadge,
-  TripStatusBadge,
 } from "@/shared/ui/StatusBadge";
 import { formatDate, formatDateTime } from "@/shared/utils/date";
 import { profileLabel } from "@/shared/utils/profileLabel";
 import type { Requisition, Trip } from "@/types";
 
+import TripSummary from "./TripSummary";
+import ViewSection from "./ViewSection";
+
+/** Every role's view of a requisition carries this masthead title, as the printed slips do. */
+export const APPLICATION_VIEW_TITLE = "Vehicle Requisition";
+
 interface ApplicationViewProps {
   requisition: Requisition;
   viewer: ApplicationViewer;
-  /** Heading of the masthead, e.g. "Requisition Review". */
-  formTitle?: string;
   /** Used only when the application has no signature saved on it (an old one): the applicant's own. */
   fallbackSignatureUrl?: string | undefined;
-  /** Shown right under the masthead (a returned-for-correction or send-back note). */
+  /** Shown right under the masthead: a send-back or returned-for-correction note. */
   notices?: ReactNode;
-  /** Shown right above the journey (an action's error), where the actions are. */
+  /** Shown right above the journey (an action's error), where the trip actions are. */
   beforeJourney?: ReactNode;
-  /** Replaces the read-only trip card, for a role that acts on trips (assign, approve, reject). */
+  /** Wraps the trip, for a role that acts on trips (assign, approve, reject): its buttons go inside. */
   renderTrip?: (trip: Trip, index: number) => ReactNode;
+  /** The Documents section (slips), after the application itself. */
+  documents?: ReactNode;
+  /** The viewer's own decision, last of the application, before the history. */
+  actions?: ReactNode;
 }
 
 /**
- * One read-only view of an application, in the layout of the form: requester, transport user,
- * journey, then the details with the document and the requester's signature. What else is shown
- * (the recommendation, the vehicle and driver, the history) depends on who is looking.
+ * The one view of a requisition, for every role, in the layout of the form and always in this
+ * order: masthead, badges, notices, requester, transport user, journey, details and signature,
+ * recommendation, documents, actions, history. What a role may see (the recommendation, the vehicle
+ * and driver, the history) comes from `viewOptions`; what it may do comes in through the slots.
  */
 export default function ApplicationView({
   requisition,
   viewer,
-  formTitle = "Vehicle Requisition",
   fallbackSignatureUrl,
   notices,
   beforeJourney,
   renderTrip,
+  documents,
+  actions,
 }: ApplicationViewProps) {
   const options = viewOptions(viewer);
   const signatureUrl = requisition.requesterSignatureUrl ?? fallbackSignatureUrl;
@@ -55,7 +63,7 @@ export default function ApplicationView({
 
   return (
     <div className="space-y-7" data-view="application">
-      <GovFormMasthead formTitle={formTitle} applicationNo={requisition.id} />
+      <GovFormMasthead formTitle={APPLICATION_VIEW_TITLE} applicationNo={requisition.id} />
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <RequisitionTypeBadge type={requisition.requisitionType} />
@@ -81,15 +89,25 @@ export default function ApplicationView({
         <Field label="Name" value={requisition.requesterName} />
         <Field label="Mobile number" value={requisition.contactNumber} />
         <Field label="Request type" value={requisition.requisitionType} />
-        <Field label="Date" value={formatDateRange(requisition.startDate, requisition.endDate)} />
+        <Field
+          label="Date"
+          value={
+            requisition.startDate
+              ? formatDateRange(
+                  formatDate(requisition.startDate),
+                  formatDate(requisition.endDate || requisition.startDate),
+                )
+              : undefined
+          }
+        />
       </Section>
 
       {beforeJourney}
 
-      <div className={FORM_SECTION_CLASS} data-view="journey">
-        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>
-          Journey Details ({tripCount} {tripCount === 1 ? "trip" : "trips"})
-        </h2>
+      <ViewSection
+        view="journey"
+        title={`Journey Details (${tripCount} ${tripCount === 1 ? "trip" : "trips"})`}
+      >
         <p className="mb-3 text-sm text-form-ink">{requisition.purpose}</p>
         <div className="space-y-3">
           {tripCount === 0 ? (
@@ -99,21 +117,19 @@ export default function ApplicationView({
               renderTrip ? (
                 renderTrip(trip, index)
               ) : (
-                <ReadOnlyTrip
+                <TripSummary
                   key={trip.id}
                   trip={trip}
                   index={index}
-                  count={tripCount}
                   showAllocation={options.showAllocation}
                 />
               ),
             )
           )}
         </div>
-      </div>
+      </ViewSection>
 
-      <div className={FORM_SECTION_CLASS} data-view="details">
-        <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Details and Signature</h2>
+      <ViewSection view="details" title="Details and Signature">
         <div className="flex flex-wrap items-start gap-8">
           {requisition.supportingDocumentUrl ? (
             <div>
@@ -134,11 +150,10 @@ export default function ApplicationView({
             />
           </div>
         </div>
-      </div>
+      </ViewSection>
 
       {options.showRecommendation && requisition.recommenderName ? (
-        <div className={FORM_SECTION_CLASS} data-view="recommendation">
-          <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Recommendation</h2>
+        <ViewSection view="recommendation" title="Recommendation">
           <div className="flex flex-wrap items-start gap-8">
             <div className="min-w-[14rem] flex-1 space-y-2 text-sm">
               <Field label="Recommended by" value={requisition.recommenderName} />
@@ -155,12 +170,19 @@ export default function ApplicationView({
               date={requisition.recommendedAt ? formatDate(requisition.recommendedAt) : undefined}
             />
           </div>
-        </div>
+        </ViewSection>
+      ) : null}
+
+      {documents}
+
+      {actions ? (
+        <ViewSection view="actions" title="Actions">
+          {actions}
+        </ViewSection>
       ) : null}
 
       {options.showHistory ? (
-        <div className={FORM_SECTION_CLASS} data-view="history">
-          <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>History</h2>
+        <ViewSection view="history" title="History">
           <ol className="space-y-2 text-sm">
             {historyEvents(requisition).map((event) => (
               <li key={event.key} className="border-b border-form-rule pb-1.5">
@@ -170,7 +192,7 @@ export default function ApplicationView({
               </li>
             ))}
           </ol>
-        </div>
+        </ViewSection>
       ) : null}
     </div>
   );
@@ -178,10 +200,9 @@ export default function ApplicationView({
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className={FORM_SECTION_CLASS}>
-      <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>{title}</h2>
+    <ViewSection title={title}>
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">{children}</div>
-    </div>
+    </ViewSection>
   );
 }
 
@@ -192,60 +213,6 @@ function Field({ label, value }: { label: string; value: string | undefined }) {
     <div className="border-b border-form-rule pb-1.5">
       <p className="text-xs font-medium text-form-muted">{label}</p>
       <p className="text-sm text-form-ink">{value}</p>
-    </div>
-  );
-}
-
-/** A trip as text only: when, where, status and (when allowed) the vehicle and driver. */
-function ReadOnlyTrip({
-  trip,
-  index,
-  count,
-  showAllocation,
-}: {
-  trip: Trip;
-  index: number;
-  count: number;
-  showAllocation: boolean;
-}) {
-  const { allocation } = trip;
-  return (
-    <div className="rounded-lg border border-form-rule bg-white p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium text-form-ink">
-            {count > 1 ? `Trip ${index + 1} · ` : ""}
-            {trip.date} · {trip.startTime}–{trip.endTime}
-          </p>
-          <p className="mt-1 text-sm text-form-muted">
-            {trip.vehicleCategory} · {trip.route}
-          </p>
-          {trip.stoppageSequence && trip.stoppageSequence.length > 0 ? (
-            <p className="mt-1 text-xs text-form-muted">{trip.stoppageSequence.join(" → ")}</p>
-          ) : null}
-          {trip.passengerGroups && trip.passengerGroups.length > 0 ? (
-            <p className="mt-1 text-xs text-form-muted">
-              Passengers: {trip.passengerGroups.join(", ")}
-            </p>
-          ) : null}
-          {trip.status === "Rejected" ? (
-            <p className="mt-2 text-xs font-medium text-error">
-              Rejected — {trip.rejectionReason}
-              {trip.rejectionRemarks ? `: ${trip.rejectionRemarks}` : ""}
-            </p>
-          ) : null}
-          {trip.status !== "Rejected" && trip.rejectionRemarks ? (
-            <p className="mt-2 text-xs text-error">Earlier note: {trip.rejectionRemarks}</p>
-          ) : null}
-          {showAllocation && allocation ? (
-            <p className="mt-2 text-xs font-medium text-success">
-              Vehicle: {allocation.vehicleRegistrationNumber} ({allocation.vehicleCategory})
-              {allocation.driverName ? ` · Driver: ${allocation.driverName}` : ""}
-            </p>
-          ) : null}
-        </div>
-        <TripStatusBadge status={trip.status} />
-      </div>
     </div>
   );
 }
