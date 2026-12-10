@@ -1,3 +1,4 @@
+import { ThumbsUp, Undo2, X } from "lucide-react";
 import { useState } from "react";
 
 import Button from "@/shared/ui/Button";
@@ -118,16 +119,27 @@ export default function RecommenderActions({
 
       <div className="flex flex-wrap gap-2">
         <Button
+          icon={ThumbsUp}
           variant="success"
           onClick={() => onRecommend(recommendMessage)}
           disabled={isSubmitting}
         >
           Recommend
         </Button>
-        <Button variant="secondary" onClick={() => openDialog("send-back")} disabled={isSubmitting}>
+        <Button
+          icon={Undo2}
+          variant="secondary"
+          onClick={() => openDialog("send-back")}
+          disabled={isSubmitting}
+        >
           Send back to applicant
         </Button>
-        <Button variant="danger" onClick={() => openDialog("reject")} disabled={isSubmitting}>
+        <Button
+          icon={X}
+          variant="danger"
+          onClick={() => openDialog("reject")}
+          disabled={isSubmitting}
+        >
           Reject
         </Button>
       </div>

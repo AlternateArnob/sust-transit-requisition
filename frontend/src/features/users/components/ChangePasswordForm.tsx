@@ -1,3 +1,4 @@
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
@@ -85,7 +86,7 @@ export default function ChangePasswordForm() {
       ) : null}
 
       <div className="flex justify-end">
-        <Button type="submit" disabled={busy}>
+        <Button icon={KeyRound} type="submit" disabled={busy}>
           {busy ? "Saving…" : "Change password"}
         </Button>
       </div>

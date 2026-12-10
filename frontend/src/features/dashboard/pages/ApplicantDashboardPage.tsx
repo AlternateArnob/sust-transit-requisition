@@ -1,3 +1,4 @@
+import { CircleCheckBig, CircleX, ClipboardList, FilePlus2, Hourglass } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
@@ -5,7 +6,7 @@ import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
 import { useApplicantDashboard } from "@/features/dashboard/hooks/useDashboard";
 import { formatDateRange } from "@/features/requisitions/utils/requisitionUtils";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import Card from "@/shared/ui/Card";
 import PageTitle from "@/shared/ui/PageTitle";
 import StatCard from "@/shared/ui/StatCard";
@@ -44,23 +45,27 @@ export function ApplicantDashboardContent() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
+          icon={ClipboardList}
           label="Total Requisitions"
           value={dashboard?.total ?? 0}
           href={PATHS.myRequisitions}
         />
         <StatCard
+          icon={Hourglass}
           label="Pending Trips"
           value={tripCounts?.Pending ?? 0}
           href={PATHS.myRequisitions}
           accent="warning"
         />
         <StatCard
+          icon={CircleCheckBig}
           label="Approved Trips"
           value={tripCounts?.Approved ?? 0}
           href={PATHS.myRequisitions}
           accent="success"
         />
         <StatCard
+          icon={CircleX}
           label="Rejected Trips"
           value={tripCounts?.Rejected ?? 0}
           href={PATHS.myRequisitions}
@@ -78,12 +83,12 @@ export function ApplicantDashboardContent() {
       ) : null}
 
       <div className="flex flex-wrap gap-3">
-        <Link to={PATHS.apply} className={buttonClass("primary")}>
-          + New Requisition
-        </Link>
-        <Link to={PATHS.myRequisitions} className={buttonClass("secondary")}>
+        <ButtonLink to={PATHS.apply} icon={FilePlus2}>
+          New Requisition
+        </ButtonLink>
+        <ButtonLink to={PATHS.myRequisitions} variant="secondary" icon={ClipboardList}>
           View My Requisitions
-        </Link>
+        </ButtonLink>
       </div>
 
       <Card flush>

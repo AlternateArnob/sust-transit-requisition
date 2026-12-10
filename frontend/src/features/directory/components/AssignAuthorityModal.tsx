@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Pencil, Search, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 
 import { useUnitOptions } from "@/features/directory/hooks/useDirectoryAdmin";
@@ -90,6 +91,7 @@ export default function AssignAuthorityModal({
                 <strong>{person.fullName}</strong> · {person.email}
               </span>
               <Button
+                icon={Pencil}
                 variant="secondary"
                 size="sm"
                 onClick={() => {
@@ -103,6 +105,7 @@ export default function AssignAuthorityModal({
           ) : (
             <>
               <Input
+                icon={Search}
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -182,7 +185,7 @@ export default function AssignAuthorityModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button icon={ShieldCheck} type="submit" disabled={busy}>
             {busy ? "Assigning…" : confirmScope || outside ? "Assign anyway" : "Assign"}
           </Button>
         </div>

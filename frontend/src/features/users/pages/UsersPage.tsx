@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Search, UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
@@ -67,10 +68,13 @@ export default function UsersPage() {
           subtitle="Every registered account — edit name, email, mobile or role, switch it on or off, or delete it. A Department Head is made on the Authorities page, not here."
         />
 
-        <Button onClick={() => setShowCreate(true)}>Add Transport Office Account</Button>
+        <Button icon={UserPlus} onClick={() => setShowCreate(true)}>
+          Add Transport Office Account
+        </Button>
       </div>
 
       <Input
+        icon={Search}
         className="max-w-sm"
         type="search"
         value={search}
@@ -109,6 +113,7 @@ export default function UsersPage() {
           </span>
           <div className="flex gap-2">
             <Button
+              icon={ChevronLeft}
               variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
@@ -116,6 +121,7 @@ export default function UsersPage() {
               Previous
             </Button>
             <Button
+              iconEnd={ChevronRight}
               variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}

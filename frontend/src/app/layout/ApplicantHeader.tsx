@@ -1,3 +1,13 @@
+import {
+  ClipboardList,
+  FilePlus2,
+  Gauge,
+  History,
+  Inbox,
+  LayoutDashboard,
+  type LucideIcon,
+  UserRound,
+} from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
@@ -11,13 +21,18 @@ import { isDepartmentHead } from "@/shared/utils/permissions";
 type NavKey =
   "dashboard" | "apply" | "my-requisitions" | "my-mileage" | "request" | "recommended" | "profile";
 
-type NavLinkItem = { key: NavKey; to: string; label: string };
+type NavLinkItem = { key: NavKey; to: string; label: string; icon: LucideIcon };
 
 const APPLICANT_LINKS: NavLinkItem[] = [
-  { key: "dashboard", to: PATHS.dashboard, label: "Dashboard" },
-  { key: "apply", to: PATHS.apply, label: "New Requisition" },
-  { key: "my-requisitions", to: PATHS.myRequisitions, label: "My Requisitions" },
-  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage" },
+  { key: "dashboard", to: PATHS.dashboard, label: "Dashboard", icon: LayoutDashboard },
+  { key: "apply", to: PATHS.apply, label: "New Requisition", icon: FilePlus2 },
+  {
+    key: "my-requisitions",
+    to: PATHS.myRequisitions,
+    label: "My Requisitions",
+    icon: ClipboardList,
+  },
+  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage", icon: Gauge },
 ];
 
 /**
@@ -28,12 +43,17 @@ const APPLICANT_LINKS: NavLinkItem[] = [
  * equivalent for this role.
  */
 const HEAD_LINKS: NavLinkItem[] = [
-  { key: "dashboard", to: PATHS.admin, label: "Dashboard" },
-  { key: "request", to: PATHS.recommender, label: "Request" },
-  { key: "recommended", to: PATHS.recommenderHistory, label: "Recommended by me" },
-  { key: "apply", to: PATHS.apply, label: "New Requisition" },
-  { key: "my-requisitions", to: PATHS.myRequisitions, label: "My Requisitions" },
-  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage" },
+  { key: "dashboard", to: PATHS.admin, label: "Dashboard", icon: LayoutDashboard },
+  { key: "request", to: PATHS.recommender, label: "Request", icon: Inbox },
+  { key: "recommended", to: PATHS.recommenderHistory, label: "Recommended by me", icon: History },
+  { key: "apply", to: PATHS.apply, label: "New Requisition", icon: FilePlus2 },
+  {
+    key: "my-requisitions",
+    to: PATHS.myRequisitions,
+    label: "My Requisitions",
+    icon: ClipboardList,
+  },
+  { key: "my-mileage", to: PATHS.myMileage, label: "My Mileage", icon: Gauge },
 ];
 
 function keyFromPath(pathname: string): NavKey | undefined {
@@ -82,7 +102,13 @@ export default function ApplicantHeader({ active, title }: ApplicantHeaderProps)
 
       <nav className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
         {links.map((link) => (
-          <Link key={link.key} to={link.to} className={linkClass(link.key)}>
+          <Link
+            key={link.key}
+            to={link.to}
+            aria-current={current === link.key ? "page" : undefined}
+            className={`inline-flex items-center gap-1.5 ${linkClass(link.key)}`}
+          >
+            <link.icon aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
             {link.label}
             {link.key === "request" && recommendationsCount > 0 ? (
               <span className="ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-accent px-1.5 text-[11px] font-semibold text-primary">
@@ -92,7 +118,12 @@ export default function ApplicantHeader({ active, title }: ApplicantHeaderProps)
           </Link>
         ))}
 
-        <Link to={PATHS.profileSetup} className={linkClass("profile")}>
+        <Link
+          to={PATHS.profileSetup}
+          aria-current={current === "profile" ? "page" : undefined}
+          className={`inline-flex items-center gap-1.5 ${linkClass("profile")}`}
+        >
+          <UserRound aria-hidden="true" className="h-4 w-4 shrink-0 opacity-90" />
           Profile
         </Link>
 

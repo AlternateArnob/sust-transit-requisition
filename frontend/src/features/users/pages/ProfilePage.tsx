@@ -1,5 +1,5 @@
+import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
 import useAuth from "@/features/auth/hooks/useAuth";
@@ -7,7 +7,7 @@ import ChangePasswordForm from "@/features/users/components/ChangePasswordForm";
 import { errorMessage, fieldErrors } from "@/shared/api/client";
 import { saveProfile } from "@/shared/api/profile";
 import Button from "@/shared/ui/Button";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import ErrorBanner from "@/shared/ui/ErrorBanner";
 import Input from "@/shared/ui/Input";
 import PageTitle from "@/shared/ui/PageTitle";
@@ -105,9 +105,9 @@ export default function ProfilePage() {
         )}
 
         <div className="flex justify-end gap-2 pt-2">
-          <Link to={PATHS.admin} className={buttonClass("secondary")}>
+          <ButtonLink to={PATHS.admin} variant="secondary" icon={ArrowLeft}>
             Back to Dashboard
-          </Link>
+          </ButtonLink>
 
           <Button type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save Changes"}

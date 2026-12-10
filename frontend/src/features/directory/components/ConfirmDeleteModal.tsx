@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { errorMessage } from "@/shared/api/client";
@@ -47,7 +48,7 @@ export default function ConfirmDeleteModal({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" disabled={busy} onClick={confirm}>
+        <Button icon={Trash2} variant="danger" disabled={busy} onClick={confirm}>
           {busy ? "Deleting…" : "Delete"}
         </Button>
       </div>

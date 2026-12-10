@@ -16,10 +16,12 @@
     "e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/source-serif-4": "^5.3.2",
     "@tailwindcss/vite": "^4.3.3",
     "@tanstack/react-query": "^5.108.4",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.8",
+    "lucide-react": "^1.89.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2",

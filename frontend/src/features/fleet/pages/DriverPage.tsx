@@ -1,3 +1,4 @@
+import { Pencil, Plus, Search, Trash2, UserCheck, UserX } from "lucide-react";
 import { useState } from "react";
 
 import DriverForm from "@/features/fleet/components/DriverForm";
@@ -92,13 +93,18 @@ export default function DriverPage() {
       <PageTitle
         title="Driver Management"
         subtitle={`Manage university drivers (${drivers.length} drivers)`}
-        actions={<Button onClick={() => setIsAddModalOpen(true)}>+ Add Driver</Button>}
+        actions={
+          <Button icon={Plus} onClick={() => setIsAddModalOpen(true)}>
+            Add Driver
+          </Button>
+        }
       />
 
       <ErrorBanner>{actionError}</ErrorBanner>
 
       <FilterBar>
         <Input
+          icon={Search}
           type="search"
           aria-label="Search drivers by name or designation"
           placeholder="Search drivers..."
@@ -154,22 +160,31 @@ export default function DriverPage() {
             align: "right",
             render: (member) => (
               <div className="flex justify-end gap-3">
-                <Button variant="link" onClick={() => setEditingDriver(member)}>
+                <Button icon={Pencil} variant="link" onClick={() => setEditingDriver(member)}>
                   Edit
                 </Button>
                 {member.status === "Active" ? (
-                  <Button variant="linkWarning" onClick={() => void handleDeactivate(member)}>
+                  <Button
+                    icon={UserX}
+                    variant="linkWarning"
+                    onClick={() => void handleDeactivate(member)}
+                  >
                     Deactivate
                   </Button>
                 ) : (
                   <Button
+                    icon={UserCheck}
                     variant="linkSuccess"
                     onClick={() => void run(() => activateDriver(member.id))}
                   >
                     Activate
                   </Button>
                 )}
-                <Button variant="linkDanger" onClick={() => void handleDelete(member)}>
+                <Button
+                  icon={Trash2}
+                  variant="linkDanger"
+                  onClick={() => void handleDelete(member)}
+                >
                   Delete
                 </Button>
               </div>

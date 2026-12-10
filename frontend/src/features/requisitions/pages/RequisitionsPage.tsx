@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
@@ -178,6 +179,7 @@ export default function RequisitionsPage() {
             Page {page} of {pageCount} · {total} requisitions
           </span>
           <Button
+            icon={ChevronLeft}
             variant="secondary"
             size="sm"
             disabled={page <= 1}
@@ -186,6 +188,7 @@ export default function RequisitionsPage() {
             Previous
           </Button>
           <Button
+            iconEnd={ChevronRight}
             variant="secondary"
             size="sm"
             disabled={page >= pageCount}

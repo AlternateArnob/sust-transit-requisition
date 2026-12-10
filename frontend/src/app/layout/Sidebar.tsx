@@ -1,3 +1,22 @@
+import {
+  BadgeCheck,
+  Building2,
+  Bus,
+  CalendarClock,
+  CalendarSearch,
+  ClipboardList,
+  FileUp,
+  Gauge,
+  IdCard,
+  Inbox,
+  Landmark,
+  LayoutDashboard,
+  type LucideIcon,
+  ShieldCheck,
+  UserCog,
+  Users,
+  X,
+} from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
@@ -13,13 +32,15 @@ import type { UserRole } from "@/types";
 interface NavItem {
   label: string;
   path: string;
+  icon: LucideIcon;
 }
 
-const DASHBOARD_ITEM: NavItem = { label: "Dashboard", path: PATHS.admin };
+const DASHBOARD_ITEM: NavItem = { label: "Dashboard", path: PATHS.admin, icon: LayoutDashboard };
 
 const RECOMMENDER_ITEM: NavItem = {
   label: "Request",
   path: PATHS.recommender,
+  icon: Inbox,
 };
 
 /**
@@ -28,28 +49,28 @@ const RECOMMENDER_ITEM: NavItem = {
  */
 const TRANSPORT_IN_CHARGE_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Vehicle", path: PATHS.vehicles },
-  { label: "Driver", path: PATHS.drivers },
-  { label: "Transport Schedule", path: PATHS.transportSchedule },
-  { label: "Schedule Lookup", path: PATHS.scheduleLookup },
-  { label: "Requisitions", path: PATHS.requisitions },
-  { label: "Mileage", path: PATHS.mileage },
+  { label: "Vehicle", path: PATHS.vehicles, icon: Bus },
+  { label: "Driver", path: PATHS.drivers, icon: IdCard },
+  { label: "Transport Schedule", path: PATHS.transportSchedule, icon: CalendarClock },
+  { label: "Schedule Lookup", path: PATHS.scheduleLookup, icon: CalendarSearch },
+  { label: "Requisitions", path: PATHS.requisitions, icon: ClipboardList },
+  { label: "Mileage", path: PATHS.mileage, icon: Gauge },
 ];
 
 const TRANSPORT_ADMINISTRATOR_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Requisitions", path: PATHS.requisitions },
+  { label: "Requisitions", path: PATHS.requisitions, icon: ClipboardList },
 ];
 
 const SUPER_ADMIN_ITEMS: NavItem[] = [
   DASHBOARD_ITEM,
-  { label: "Accounts", path: PATHS.users },
-  { label: "People", path: PATHS.people },
-  { label: "Import people", path: PATHS.importPeople },
-  { label: "Authorities", path: PATHS.authorities },
-  { label: "Departments", path: PATHS.departments },
-  { label: "Offices", path: PATHS.offices },
-  { label: "Designations", path: PATHS.designations },
+  { label: "Accounts", path: PATHS.users, icon: UserCog },
+  { label: "People", path: PATHS.people, icon: Users },
+  { label: "Import people", path: PATHS.importPeople, icon: FileUp },
+  { label: "Authorities", path: PATHS.authorities, icon: ShieldCheck },
+  { label: "Departments", path: PATHS.departments, icon: Building2 },
+  { label: "Offices", path: PATHS.offices, icon: Landmark },
+  { label: "Designations", path: PATHS.designations, icon: BadgeCheck },
 ];
 
 interface SidebarProps {
@@ -89,10 +110,10 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded text-xl leading-none text-text-muted hover:text-text"
+            className="rounded-md p-1 text-text-muted hover:bg-surface hover:text-text"
             aria-label="Close navigation menu"
           >
-            ×
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
         <nav aria-label="Main" className="space-y-1 p-3">
@@ -103,11 +124,12 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
               end={item.path === PATHS.admin}
               onClick={onClose}
               className={({ isActive }) =>
-                `block rounded-md px-3 py-2 text-sm font-medium ${
+                `flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium ${
                   isActive ? "bg-primary text-white" : "text-secondary hover:bg-surface"
                 }`
               }
             >
+              <item.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
               {item.label}
             </NavLink>
           ))}

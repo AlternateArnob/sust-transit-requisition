@@ -1,3 +1,4 @@
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { errorMessage, fieldErrors } from "@/shared/api/client";
@@ -67,7 +68,7 @@ export default function CreatePersonAccountModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={busy}>
+          <Button icon={UserPlus} type="submit" disabled={busy}>
             {busy ? "Creating…" : "Create account"}
           </Button>
         </div>

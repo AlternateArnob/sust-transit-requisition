@@ -1,3 +1,4 @@
+import { UserPlus } from "lucide-react";
 import { useState } from "react";
 
 import { MIN_PASSWORD_LENGTH } from "@/features/auth/utils/passwordRules";
@@ -96,7 +97,7 @@ export default function CreateAccountForm({
           Cancel
         </Button>
 
-        <Button type="submit" disabled={busy}>
+        <Button icon={UserPlus} type="submit" disabled={busy}>
           {busy ? "Creating…" : "Create Account"}
         </Button>
       </div>

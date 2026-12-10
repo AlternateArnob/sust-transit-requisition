@@ -1,3 +1,4 @@
+import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/shared/api/client";
@@ -22,8 +23,9 @@ export default function ErrorBanner({ children, error, className = "" }: ErrorBa
     return null;
   }
   return (
-    <p role="alert" className={`${ERROR_BANNER_CLASS} ${className}`}>
-      {content}
-    </p>
+    <div role="alert" className={`flex items-start gap-2 ${ERROR_BANNER_CLASS} ${className}`}>
+      <CircleAlert aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+      <p>{content}</p>
+    </div>
   );
 }

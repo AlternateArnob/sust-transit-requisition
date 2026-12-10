@@ -1,112 +1,45 @@
-import { Link } from "react-router-dom";
+import "@fontsource-variable/source-serif-4";
 
-import { PATHS } from "@/app/paths";
-import LogoutButton from "@/features/auth/components/LogoutButton";
 import useAuth from "@/features/auth/hooks/useAuth";
-import { buttonClass } from "@/shared/ui/buttonStyles";
-import SustLogo from "@/shared/ui/SustLogo";
-import { homePathFor, isAdminRole } from "@/shared/utils/permissions";
+import { homePathFor, isApplicantSide } from "@/shared/utils/permissions";
 
-const STEPS = [
-  {
-    title: "Apply",
-    text: "Submit a vehicle requisition with the journey details and purpose.",
-  },
-  {
-    title: "Recommend",
-    text: "Your Department or Office Head reviews and recommends the request.",
-  },
-  {
-    title: "Approve",
-    text: "The Transport Office allocates a vehicle and issues the slips.",
-  },
-];
+import Hero from "../components/Hero";
+import Highlights from "../components/Highlights";
+import HowItWorks from "../components/HowItWorks";
+import LandingFooter from "../components/LandingFooter";
+import LandingHeader from "../components/LandingHeader";
+import RequisitionTypes from "../components/RequisitionTypes";
+import WhoCanApply from "../components/WhoCanApply";
 
 /**
- * Public front page. Deliberately plain: logo, one paragraph, the two
- * entry points. Signed-in users get a shortcut to their own home instead
- * of the login button.
+ * Public front page of the Transport Office portal, in the university's identity: navy with the
+ * gold and green of the SUST logo, a serif for headings, and an illustration of Sylhet's tea
+ * hills. Signed-in users get a shortcut to their own home; the serif font loads with this page
+ * only.
  */
 export default function LandingPage() {
   const { currentUser, isAuthenticated } = useAuth();
-
-  const isTransportStaff = isAdminRole(currentUser?.role);
   const homePath = homePathFor(currentUser?.role);
+  // Visitors may start an application (they are asked to log in first); staff accounts cannot apply.
+  const canApply = !currentUser || isApplicantSide(currentUser.role);
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
-      <header className="bg-primary text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
-            <SustLogo heightClass="h-10" badge />
-            <span className="text-base font-semibold sm:text-lg">SUST Transport Requisition</span>
-          </div>
-          {isAuthenticated ? <LogoutButton /> : null}
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-10 sm:px-6 sm:py-16">
-        <section className="rounded-lg border border-form-rule bg-white px-6 py-10 text-center shadow-sm sm:px-12 sm:py-14">
-          <SustLogo heightClass="h-20" className="mx-auto block" />
-          <p className="mt-4 text-xs uppercase tracking-wide text-form-muted">
-            Shahjalal University of Science and Technology · Transport Wing
-          </p>
-          <h1 className="mt-3 text-2xl font-bold text-form-action sm:text-3xl">
-            Transport Requisition Management System
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-form-muted sm:text-base">
-            Request university vehicles, follow the approval of your requisition and download your
-            confirmation slip, all in one place. The system replaces paper forms for the faculty,
-            officers and staff of the university.
-          </p>
-
-          <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            {isAuthenticated ? (
-              <Link to={homePath} className={buttonClass("primary")}>
-                Go to my dashboard
-              </Link>
-            ) : (
-              <Link to={PATHS.login} className={buttonClass("primary")}>
-                Log in
-              </Link>
-            )}
-            {!isTransportStaff ? (
-              <Link to={PATHS.apply} className={buttonClass("secondary")}>
-                Submit Transport Requisition
-              </Link>
-            ) : null}
-          </div>
-
-          {!isAuthenticated ? (
-            <p className="mt-5 text-sm text-form-muted">
-              New to the system?{" "}
-              <Link to={PATHS.register} className="font-medium text-primary hover:underline">
-                Create an account
-              </Link>
-              . You will be asked to log in before submitting a requisition.
-            </p>
-          ) : null}
-        </section>
-
-        <section className="mt-8 grid gap-4 sm:grid-cols-3">
-          {STEPS.map((step, index) => (
-            <div
-              key={step.title}
-              className="rounded-lg border border-form-rule bg-white p-5 shadow-sm"
-            >
-              <p className="text-xs font-semibold uppercase tracking-wide text-form-muted">
-                Step {index + 1}
-              </p>
-              <h2 className="mt-1 text-base font-semibold text-form-action">{step.title}</h2>
-              <p className="mt-2 text-sm text-form-muted">{step.text}</p>
-            </div>
-          ))}
-        </section>
+    <div className="flex min-h-screen flex-col bg-surface text-text">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-4 focus:py-2 focus:text-primary focus:shadow"
+      >
+        Skip to content
+      </a>
+      <LandingHeader isAuthenticated={isAuthenticated} homePath={homePath} />
+      <main id="main" className="flex-1">
+        <Hero isAuthenticated={isAuthenticated} homePath={homePath} canApply={canApply} />
+        <Highlights />
+        <HowItWorks />
+        <RequisitionTypes />
+        <WhoCanApply />
       </main>
-
-      <footer className="border-t border-form-rule bg-white py-4 text-center text-xs text-form-muted">
-        © Shahjalal University of Science and Technology, Sylhet
-      </footer>
+      <LandingFooter isAuthenticated={isAuthenticated} homePath={homePath} canApply={canApply} />
     </div>
   );
 }

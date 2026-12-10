@@ -1,3 +1,4 @@
+import { Bell, CheckCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -48,17 +49,7 @@ export default function NotificationBell() {
         className="relative rounded-md p-2 text-white hover:bg-white/10"
         aria-label="Notifications"
       >
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-        >
-          <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
-          <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-        </svg>
+        <Bell aria-hidden="true" className="h-5 w-5" />
 
         {unreadCount > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-error px-1 text-[10px] font-medium text-white">
@@ -73,7 +64,7 @@ export default function NotificationBell() {
             <p className="text-sm font-medium text-text">Notifications</p>
 
             {unreadCount > 0 && (
-              <Button variant="link" size="sm" onClick={markAllAsRead}>
+              <Button icon={CheckCheck} variant="link" size="sm" onClick={markAllAsRead}>
                 Mark all read
               </Button>
             )}

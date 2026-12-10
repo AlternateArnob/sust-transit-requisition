@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { UserX } from "lucide-react";
 import { useState } from "react";
 
 import { describeAuthorities } from "@/features/users/utils/accountActions";
@@ -80,7 +81,7 @@ export default function DeactivateAccountModal({
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
-        <Button variant="danger" disabled={!report || busy} onClick={confirm}>
+        <Button icon={UserX} variant="danger" disabled={!report || busy} onClick={confirm}>
           {busy ? "Deactivating…" : "Deactivate"}
         </Button>
       </div>

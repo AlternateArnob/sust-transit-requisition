@@ -1,3 +1,4 @@
+import { Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { emailMatches } from "@/features/users/utils/accountActions";
@@ -70,6 +71,7 @@ export default function DeleteAccountModal({
             Cancel
           </Button>
           <Button
+            icon={Trash2}
             variant="danger"
             type="submit"
             disabled={busy || !emailMatches(typed, user.email)}

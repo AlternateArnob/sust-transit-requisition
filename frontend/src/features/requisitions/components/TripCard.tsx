@@ -1,3 +1,5 @@
+import { Bus, Check, CircleCheckBig, Gauge, RotateCcw, X } from "lucide-react";
+
 import Button from "@/shared/ui/Button";
 import { TripStatusBadge } from "@/shared/ui/StatusBadge";
 import type { Trip } from "@/types";
@@ -97,12 +99,12 @@ export default function TripCard({
       {/* Transport In Charge — assign / change / remove vehicle */}
       {mode === "transportInCharge" && trip.status === "Pending" && (
         <div className="mt-3 flex gap-3">
-          <Button size="sm" onClick={() => onAssignVehicle()}>
+          <Button icon={Bus} size="sm" onClick={() => onAssignVehicle()}>
             {allocation ? "Change Vehicle" : "Assign Vehicle"}
           </Button>
 
           {allocation && (
-            <Button variant="danger" size="sm" onClick={() => onRemoveVehicle()}>
+            <Button icon={X} variant="danger" size="sm" onClick={() => onRemoveVehicle()}>
               Remove
             </Button>
           )}
@@ -113,11 +115,17 @@ export default function TripCard({
                     vehicle already on file */}
       {mode === "transportAdministrator" && trip.status === "Pending" && !isRejecting && (
         <div className="mt-3 flex gap-3">
-          <Button variant="success" size="sm" onClick={() => onApprove()} disabled={!allocation}>
+          <Button
+            icon={Check}
+            variant="success"
+            size="sm"
+            onClick={() => onApprove()}
+            disabled={!allocation}
+          >
             Approve
           </Button>
 
-          <Button variant="danger" size="sm" onClick={() => onStartReject()}>
+          <Button icon={X} variant="danger" size="sm" onClick={() => onStartReject()}>
             Reject
           </Button>
         </div>
@@ -128,13 +136,13 @@ export default function TripCard({
       {trip.status === "Approved" && (onComplete || mode === "transportAdministrator") && (
         <div className="mt-3 flex items-center gap-3">
           {onComplete && (
-            <Button size="sm" onClick={onComplete}>
+            <Button icon={CircleCheckBig} size="sm" onClick={onComplete}>
               Mark Completed
             </Button>
           )}
 
           {mode === "transportAdministrator" && (
-            <Button variant="link" size="sm" onClick={() => onResetDecision()}>
+            <Button icon={RotateCcw} variant="link" size="sm" onClick={() => onResetDecision()}>
               Undo decision
             </Button>
           )}
@@ -150,7 +158,7 @@ export default function TripCard({
 
       {trip.status === "Completed" && recordedMileageKm === undefined && onRecordMileage && (
         <div className="mt-3">
-          <Button size="sm" onClick={onRecordMileage}>
+          <Button icon={Gauge} size="sm" onClick={onRecordMileage}>
             Record Mileage
           </Button>
         </div>
@@ -158,7 +166,7 @@ export default function TripCard({
 
       {mode === "transportAdministrator" && trip.status === "Rejected" && (
         <div className="mt-3">
-          <Button variant="link" size="sm" onClick={() => onResetDecision()}>
+          <Button icon={RotateCcw} variant="link" size="sm" onClick={() => onResetDecision()}>
             Undo decision
           </Button>
         </div>

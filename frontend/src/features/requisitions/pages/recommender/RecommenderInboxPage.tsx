@@ -1,3 +1,4 @@
+import { History } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 
 import { PATHS, pathTo } from "@/app/paths";
@@ -33,9 +34,10 @@ export default function RecommenderInboxPage() {
           <Card className="px-4 py-2.5 text-xs text-text-muted">
             <Link
               to={PATHS.recommenderHistory}
-              className="mb-1 block font-medium text-primary hover:underline"
+              className="mb-1 inline-flex items-center gap-1 font-medium text-primary hover:underline"
             >
-              View requisitions I recommended →
+              <History aria-hidden="true" className="h-3.5 w-3.5" />
+              View requisitions I recommended
             </Link>
             <p>
               <span className="font-semibold text-text">{inbox.length}</span> pending

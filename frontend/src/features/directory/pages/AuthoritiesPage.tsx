@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, ShieldOff, ShieldPlus } from "lucide-react";
 import { useState } from "react";
 
 import AssignAuthorityModal from "@/features/directory/components/AssignAuthorityModal";
@@ -58,7 +59,11 @@ export default function AuthoritiesPage() {
       <PageTitle
         title="Approval authorities"
         subtitle="Who may recommend requisitions for each department and office. A requisition whose department or office has no one assigned shows “Waiting for authority assignment” until you assign someone here."
-        actions={<Button onClick={() => setAssigning(true)}>Assign authority</Button>}
+        actions={
+          <Button icon={ShieldPlus} onClick={() => setAssigning(true)}>
+            Assign authority
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap gap-3">
@@ -140,7 +145,12 @@ export default function AuthoritiesPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       {authority.isActive ? (
-                        <Button variant="danger" size="sm" onClick={() => setRevoking(authority)}>
+                        <Button
+                          icon={ShieldOff}
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setRevoking(authority)}
+                        >
                           End authority
                         </Button>
                       ) : null}
@@ -160,6 +170,7 @@ export default function AuthoritiesPage() {
           </span>
           <div className="flex gap-2">
             <Button
+              icon={ChevronLeft}
               variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
@@ -167,6 +178,7 @@ export default function AuthoritiesPage() {
               Previous
             </Button>
             <Button
+              iconEnd={ChevronRight}
               variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}
@@ -202,7 +214,7 @@ export default function AuthoritiesPage() {
               <Button variant="secondary" onClick={() => setRevoking(null)}>
                 Cancel
               </Button>
-              <Button variant="danger" onClick={() => void handleRevoke(revoking)}>
+              <Button icon={ShieldOff} variant="danger" onClick={() => void handleRevoke(revoking)}>
                 End authority
               </Button>
             </div>

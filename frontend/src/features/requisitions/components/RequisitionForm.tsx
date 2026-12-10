@@ -1,3 +1,4 @@
+import { ArrowRight, Save } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
@@ -329,13 +330,18 @@ export default function RequisitionForm({ onSave, onCancel, initial }: Requisiti
 
           <div className="flex flex-wrap items-center gap-3">
             {isResubmit ? null : (
-              <Button variant="secondary" onClick={handleSaveDraft} disabled={isSubmitting}>
+              <Button
+                icon={Save}
+                variant="secondary"
+                onClick={handleSaveDraft}
+                disabled={isSubmitting}
+              >
                 Save Draft
               </Button>
             )}
 
-            <Button onClick={handleSubmit} disabled={isSubmitting}>
-              {submitLabel} →
+            <Button iconEnd={ArrowRight} onClick={handleSubmit} disabled={isSubmitting}>
+              {submitLabel}
             </Button>
           </div>
         </div>

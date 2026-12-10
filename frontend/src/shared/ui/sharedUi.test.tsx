@@ -2,6 +2,7 @@
 import "@/test/renderWithAuth"; // DOM clean-up between tests
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { Search } from "lucide-react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/shared/api/client";
@@ -154,6 +155,15 @@ describe("FormField with Input and Select", () => {
     );
     expect(screen.getByLabelText("wide").className).toContain("w-full");
     expect(screen.getByLabelText("narrow").className).not.toContain("w-full");
+  });
+
+  it("shows an icon inside the field and keeps the caller's layout on the wrapper", () => {
+    render(<Input aria-label="search" icon={Search} className="md:flex-1" />);
+    const input = screen.getByLabelText("search");
+    const wrapper = input.parentElement as HTMLElement;
+    expect(wrapper.querySelector("svg")).not.toBeNull();
+    expect(wrapper.className).toContain("md:flex-1");
+    expect(input.className).toContain("pl-9");
   });
 
   it("builds options from a list, with a placeholder first", () => {

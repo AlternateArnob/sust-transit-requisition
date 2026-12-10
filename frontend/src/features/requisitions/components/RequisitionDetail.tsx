@@ -1,3 +1,4 @@
+import { Send, Undo2 } from "lucide-react";
 import { useState } from "react";
 
 import MileageEntryForm from "@/features/mileage/components/MileageEntryForm";
@@ -231,11 +232,16 @@ export default function RequisitionDetail({
             </p>
 
             <div className="flex shrink-0 gap-2">
-              <Button variant="danger" onClick={() => setShowSendBackToApplicant(true)}>
+              <Button
+                icon={Undo2}
+                variant="danger"
+                onClick={() => setShowSendBackToApplicant(true)}
+              >
                 Send Back to Applicant
               </Button>
 
               <Button
+                icon={Send}
                 onClick={() => void run(() => onForwardToAdministrator?.())}
                 disabled={!canForward || isWorking}
               >
@@ -276,6 +282,7 @@ export default function RequisitionDetail({
             </p>
 
             <Button
+              icon={Undo2}
               variant="danger"
               className="shrink-0"
               onClick={() => setShowSendBackToTIC(true)}

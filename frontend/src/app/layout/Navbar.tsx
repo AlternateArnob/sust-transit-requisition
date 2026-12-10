@@ -1,3 +1,4 @@
+import { ChevronDown, Menu, UserPen } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
@@ -47,17 +48,7 @@ export default function Navbar({ title, onMenuClick }: NavbarProps) {
           className="rounded-md p-2 hover:bg-white/10 md:hidden"
           aria-label="Open navigation menu"
         >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            aria-hidden="true"
-          >
-            <path d="M3 6h18M3 12h18M3 18h18" />
-          </svg>
+          <Menu aria-hidden="true" className="h-5 w-5" />
         </button>
         <SustLogo badge heightClass="h-8" className="shrink-0" />
         <h1 className="truncate text-lg font-semibold">{title}</h1>
@@ -78,18 +69,10 @@ export default function Navbar({ title, onMenuClick }: NavbarProps) {
               {currentUser?.fullName ?? currentUser?.email ?? "Account"}
             </span>
             <span className="sm:hidden">Account</span>
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
+            <ChevronDown
               aria-hidden="true"
-              className={isMenuOpen ? "rotate-180" : ""}
-            >
-              <path d="M6 9l6 6 6-6" />
-            </svg>
+              className={`h-3.5 w-3.5 transition-transform ${isMenuOpen ? "rotate-180" : ""}`}
+            />
           </button>
 
           {isMenuOpen ? (
@@ -101,8 +84,9 @@ export default function Navbar({ title, onMenuClick }: NavbarProps) {
                 role="menuitem"
                 to={PATHS.adminProfile}
                 onClick={() => setIsMenuOpen(false)}
-                className="block px-4 py-2 text-sm hover:bg-surface"
+                className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-surface"
               >
+                <UserPen aria-hidden="true" className="h-4 w-4 text-text-muted" />
                 Edit Profile
               </Link>
             </div>

@@ -1,3 +1,4 @@
+import { Upload, X } from "lucide-react";
 import { useRef, useState } from "react";
 
 import Button from "@/shared/ui/Button";
@@ -78,12 +79,12 @@ export default function Step4Details({ value, onChange, errors = {} }: Step4Deta
           </span>
 
           {value.file ? (
-            <Button variant="linkDanger" onClick={handleRemove}>
+            <Button icon={X} variant="linkDanger" onClick={handleRemove}>
               Remove
             </Button>
           ) : null}
 
-          <Button variant="secondary" onClick={() => inputRef.current?.click()}>
+          <Button icon={Upload} variant="secondary" onClick={() => inputRef.current?.click()}>
             {shownName ? "Replace" : "Browse"}
           </Button>
         </div>

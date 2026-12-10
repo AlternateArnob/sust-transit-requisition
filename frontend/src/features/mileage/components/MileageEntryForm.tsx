@@ -1,3 +1,4 @@
+import { Gauge } from "lucide-react";
 import { useState } from "react";
 
 import Button from "@/shared/ui/Button";
@@ -116,7 +117,7 @@ export default function MileageEntryForm({
           Cancel
         </Button>
 
-        <Button type="submit" disabled={isSaving}>
+        <Button icon={Gauge} type="submit" disabled={isSaving}>
           Record Mileage
         </Button>
       </div>

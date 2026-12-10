@@ -1,3 +1,5 @@
+import { ShieldCheck, UserCog, Users, UserX } from "lucide-react";
+
 import { PATHS } from "@/app/paths";
 import { useOperationsDashboard } from "@/features/dashboard/hooks/useDashboard";
 import StatCard from "@/shared/ui/StatCard";
@@ -16,22 +18,31 @@ export default function SuperAdminDashboard() {
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
+          icon={Users}
           label="Total Transport Office Accounts"
           value={accounts?.total ?? 0}
           href={PATHS.users}
         />
         <StatCard
+          icon={UserCog}
           label="Transport In-Charge"
           value={byRole("TransportInCharge")}
           href={PATHS.users}
         />
         <StatCard
+          icon={UserCog}
           label="Transport Administrator"
           value={byRole("TransportAdministrator")}
           href={PATHS.users}
         />
-        <StatCard label="Super Admin" value={byRole("SuperAdmin")} href={PATHS.users} />
         <StatCard
+          icon={ShieldCheck}
+          label="Super Admin"
+          value={byRole("SuperAdmin")}
+          href={PATHS.users}
+        />
+        <StatCard
+          icon={UserX}
           label="Deactivated Accounts"
           value={deactivatedCount}
           href={PATHS.users}

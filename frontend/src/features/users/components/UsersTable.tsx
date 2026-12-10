@@ -1,3 +1,5 @@
+import { Pencil, Trash2, UserCheck, UserX } from "lucide-react";
+
 import type { ApiUser } from "@/shared/api/types";
 import Button from "@/shared/ui/Button";
 import { TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
@@ -61,24 +63,44 @@ export default function UsersTable({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="flex justify-end gap-2">
-                      <Button variant="secondary" size="sm" onClick={() => onEdit(user)}>
+                      <Button
+                        icon={Pencil}
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onEdit(user)}
+                      >
                         Edit
                       </Button>
 
                       {/* Only hints: the server refuses your own account and the last Super Admin. */}
                       {user.id !== currentUserId &&
                         (isActive ? (
-                          <Button variant="secondary" size="sm" onClick={() => onDeactivate(user)}>
+                          <Button
+                            icon={UserX}
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => onDeactivate(user)}
+                          >
                             Deactivate
                           </Button>
                         ) : (
-                          <Button variant="secondary" size="sm" onClick={() => onActivate(user)}>
+                          <Button
+                            icon={UserCheck}
+                            variant="secondary"
+                            size="sm"
+                            onClick={() => onActivate(user)}
+                          >
                             Activate
                           </Button>
                         ))}
 
                       {user.id !== currentUserId && (
-                        <Button variant="danger" size="sm" onClick={() => onDelete(user)}>
+                        <Button
+                          icon={Trash2}
+                          variant="danger"
+                          size="sm"
+                          onClick={() => onDelete(user)}
+                        >
                           Delete
                         </Button>
                       )}

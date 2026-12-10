@@ -1,5 +1,5 @@
+import { ArrowLeft, Download, FileSearch, Upload, Users } from "lucide-react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
 import { errorMessage } from "@/shared/api/client";
@@ -13,7 +13,7 @@ import {
   previewImport,
 } from "@/shared/api/directoryAdmin";
 import Button from "@/shared/ui/Button";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import ErrorBanner from "@/shared/ui/ErrorBanner";
 import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import PageTitle from "@/shared/ui/PageTitle";
@@ -119,9 +119,9 @@ export default function ImportPage() {
         title="Import people"
         subtitle="Upload a CSV of the university's people. You see exactly what would change before anything is saved."
         actions={
-          <Link to={PATHS.people} className={buttonClass("secondary")}>
+          <ButtonLink to={PATHS.people} variant="secondary" icon={ArrowLeft}>
             Back to People
-          </Link>
+          </ButtonLink>
         }
       />
 
@@ -145,10 +145,10 @@ export default function ImportPage() {
             }}
             className="text-sm"
           />
-          <Button onClick={() => void handlePreview()} disabled={!file || busy}>
+          <Button icon={FileSearch} onClick={() => void handlePreview()} disabled={!file || busy}>
             {busy && !preview ? "Checking…" : "Check file"}
           </Button>
-          <Button variant="secondary" onClick={() => void handleTemplate()}>
+          <Button icon={Download} variant="secondary" onClick={() => void handleTemplate()}>
             Download template
           </Button>
         </div>
@@ -226,7 +226,11 @@ export default function ImportPage() {
                 ? "Rejected lines are skipped; fix them in the file and import again if needed."
                 : "Every row is valid."}
             </p>
-            <Button onClick={() => void handleConfirm()} disabled={busy || importable === 0}>
+            <Button
+              icon={Upload}
+              onClick={() => void handleConfirm()}
+              disabled={busy || importable === 0}
+            >
               {busy ? "Importing…" : `Import ${importable} ${importable === 1 ? "row" : "rows"}`}
             </Button>
           </div>
@@ -249,9 +253,9 @@ export default function ImportPage() {
               ))}
             </ul>
           ) : null}
-          <Link to={PATHS.people} className={buttonClass("secondary")}>
+          <ButtonLink to={PATHS.people} variant="secondary" icon={Users}>
             See the people
-          </Link>
+          </ButtonLink>
         </section>
       ) : null}
     </div>

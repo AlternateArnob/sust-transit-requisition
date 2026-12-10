@@ -1,3 +1,4 @@
+import { CalendarOff } from "lucide-react";
 import { useState } from "react";
 
 import useVehicles from "@/features/fleet/hooks/useVehicles";
@@ -212,7 +213,7 @@ export default function OffDayForm({ onSubmit, onCancel }: OffDayFormProps) {
           Cancel
         </Button>
 
-        <Button type="submit" disabled={busy}>
+        <Button icon={CalendarOff} type="submit" disabled={busy}>
           {busy ? "Saving…" : "Mark Off-Day"}
         </Button>
       </div>

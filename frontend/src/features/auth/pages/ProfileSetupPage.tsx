@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -252,8 +253,12 @@ export default function ProfileSetupPage() {
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={submitting || !currentUser.identityFromDirectory}>
-                {submitting ? "Saving…" : "Save Profile →"}
+              <Button
+                iconEnd={ArrowRight}
+                type="submit"
+                disabled={submitting || !currentUser.identityFromDirectory}
+              >
+                {submitting ? "Saving…" : "Save Profile"}
               </Button>
             </div>
           </form>

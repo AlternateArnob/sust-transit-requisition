@@ -1,3 +1,4 @@
+import { UserPen } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
@@ -33,9 +34,10 @@ export default function Step1Requester({ requester }: Step1RequesterProps) {
 
       <Link
         to={PATHS.profileSetup}
-        className="inline-block text-sm font-medium text-primary hover:underline"
+        className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
       >
-        Edit profile →
+        <UserPen aria-hidden="true" className="h-4 w-4" />
+        Edit profile
       </Link>
     </section>
   );

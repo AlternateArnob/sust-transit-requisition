@@ -1,3 +1,4 @@
+import { X } from "lucide-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useId, useRef } from "react";
 
 interface ModalProps {
@@ -60,10 +61,10 @@ export default function Modal({ title, children, onClose, wide = false }: ModalP
           <button
             type="button"
             onClick={onClose}
-            className="rounded text-xl leading-none text-text-muted hover:text-text focus-visible:ring-2 focus-visible:ring-primary/40 focus:outline-none"
+            className="rounded-md p-1 text-text-muted hover:bg-surface hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             aria-label="Close"
           >
-            ×
+            <X aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
 

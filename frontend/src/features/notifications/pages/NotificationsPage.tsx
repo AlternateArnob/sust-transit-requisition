@@ -1,3 +1,4 @@
+import { CheckCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
@@ -32,7 +33,7 @@ export default function NotificationsPage() {
         subtitle="New requisitions and account updates"
         actions={
           notifications.some((notification) => !notification.isRead) ? (
-            <Button variant="secondary" onClick={markAllAsRead}>
+            <Button icon={CheckCheck} variant="secondary" onClick={markAllAsRead}>
               Mark all read
             </Button>
           ) : null

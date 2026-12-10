@@ -1,3 +1,5 @@
+import { Undo2 } from "lucide-react";
+
 import Button from "@/shared/ui/Button";
 import Select from "@/shared/ui/Select";
 import { REJECTION_REASONS, type RejectionReason } from "@/types";
@@ -68,6 +70,7 @@ export default function SendBackForm({
         </Button>
 
         <Button
+          icon={Undo2}
           variant="dangerSolid"
           size="sm"
           disabled={!noteOptional && !remarks.trim()}

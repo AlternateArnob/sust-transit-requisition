@@ -1,3 +1,5 @@
+import { Download, Pencil } from "lucide-react";
+
 import ApplicationView from "@/features/requisitions/components/view/ApplicationView";
 import { canGenerateSlips } from "@/features/slips/utils/dutySlipUtils";
 import Button from "@/shared/ui/Button";
@@ -51,7 +53,7 @@ export default function ApplicantRequisitionDetail({
             "No note was added. Please review your application and resubmit."}
         </p>
         {onEditAndResubmit ? (
-          <Button size="sm" className="mt-3" onClick={onEditAndResubmit}>
+          <Button icon={Pencil} size="sm" className="mt-3" onClick={onEditAndResubmit}>
             Edit and Resubmit
           </Button>
         ) : null}
@@ -71,7 +73,9 @@ export default function ApplicantRequisitionDetail({
         <h2 className={`${FORM_SECTION_TITLE_CLASS} mb-3`}>Documents</h2>
 
         {canDownloadConfirmationSlip ? (
-          <Button onClick={onDownloadConfirmationSlip}>Download Confirmation Slip</Button>
+          <Button icon={Download} onClick={onDownloadConfirmationSlip}>
+            Download Confirmation Slip
+          </Button>
         ) : (
           <p className="text-sm text-form-muted">
             The confirmation slip becomes available once the Transport Administrator approves at

@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight, Gauge } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -129,6 +130,7 @@ export default function MileagePage() {
       {pages > 1 ? (
         <div className="flex items-center justify-end gap-3 text-sm text-text-muted">
           <Button
+            icon={ChevronLeft}
             variant="secondary"
             size="sm"
             disabled={page <= 1}
@@ -140,6 +142,7 @@ export default function MileagePage() {
             Page {page} of {pages}
           </span>
           <Button
+            iconEnd={ChevronRight}
             variant="secondary"
             size="sm"
             disabled={page >= pages}
@@ -184,7 +187,7 @@ function RecordCell({
 
   if (!open) {
     return (
-      <Button size="sm" onClick={() => setOpen(true)}>
+      <Button icon={Gauge} size="sm" onClick={() => setOpen(true)}>
         {trip.tripStatus === "Approved" ? "Record and complete" : "Record mileage"}
       </Button>
     );

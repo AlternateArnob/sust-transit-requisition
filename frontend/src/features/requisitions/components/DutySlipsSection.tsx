@@ -1,3 +1,4 @@
+import { Download, FileDown } from "lucide-react";
 import { useState } from "react";
 
 import { useDutySlipGroups } from "@/features/slips/hooks/useSlips";
@@ -72,6 +73,7 @@ export default function DutySlipsSection({
       {canGenerate &&
         (slipsGeneratable ? (
           <Button
+            icon={Download}
             variant="secondary"
             className="mb-3"
             disabled={busy}
@@ -156,6 +158,7 @@ export default function DutySlipsSection({
 
                   {canIssue && canDownloadDriverSlip && (
                     <Button
+                      icon={Download}
                       size="sm"
                       disabled={busy}
                       onClick={() =>
@@ -167,7 +170,12 @@ export default function DutySlipsSection({
                   )}
 
                   {canIssue && canGenerate && (
-                    <Button size="sm" disabled={busy} onClick={() => void handleGenerateClick()}>
+                    <Button
+                      icon={FileDown}
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void handleGenerateClick()}
+                    >
                       {current ? "Regenerate Duty Slip" : "Generate Duty Slip"}
                     </Button>
                   )}

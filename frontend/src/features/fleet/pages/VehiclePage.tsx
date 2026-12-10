@@ -1,3 +1,4 @@
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import VehicleForm from "@/features/fleet/components/VehicleForm";
@@ -74,13 +75,18 @@ export default function VehiclePage() {
       <PageTitle
         title="Vehicle Management"
         subtitle={`Manage university transport vehicles (${vehicles.length} vehicles)`}
-        actions={<Button onClick={() => setIsAddModalOpen(true)}>+ Add Vehicle</Button>}
+        actions={
+          <Button icon={Plus} onClick={() => setIsAddModalOpen(true)}>
+            Add Vehicle
+          </Button>
+        }
       />
 
       <ErrorBanner>{actionError}</ErrorBanner>
 
       <FilterBar>
         <Input
+          icon={Search}
           type="search"
           aria-label="Search vehicles by registration"
           placeholder="Search vehicles..."
@@ -153,10 +159,14 @@ export default function VehiclePage() {
             align: "right",
             render: (vehicle) => (
               <div className="flex justify-end gap-3">
-                <Button variant="link" onClick={() => setEditingVehicle(vehicle)}>
+                <Button icon={Pencil} variant="link" onClick={() => setEditingVehicle(vehicle)}>
                   Edit
                 </Button>
-                <Button variant="linkDanger" onClick={() => void handleDelete(vehicle)}>
+                <Button
+                  icon={Trash2}
+                  variant="linkDanger"
+                  onClick={() => void handleDelete(vehicle)}
+                >
                   Delete
                 </Button>
               </div>

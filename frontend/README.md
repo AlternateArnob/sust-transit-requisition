@@ -59,6 +59,11 @@ src/
   the label, help text and error to the control. `variant="form"` gives the applicant-form look.
 - **Lists.** `DataTable` takes `isLoading` and `error`, so a failed request never looks like an empty
   list.
+- **Icons.** [Lucide](https://lucide.dev) (`lucide-react`) only, imported per icon. Pass them to
+  `Button` / `ButtonLink` / `Input` / `StatCard` through their `icon` prop; elsewhere set
+  `aria-hidden="true"` and a size class (`h-4 w-4` beside text). Icons go on create, edit, delete,
+  workflow, download and navigation actions; plain Cancel / Save buttons stay text-only. An icon
+  never replaces a label, except on icon-only buttons, which need an `aria-label`.
 - **Confirmations.** `useConfirm()`, never `window.confirm` (ESLint enforces it).
 - **Dates.** `formatDate`, `formatDateTime`, `formatTime`, `todayInDhaka` from
   `src/shared/utils/date.ts`. Everything is shown in Dhaka time (ESLint blocks `toLocaleDateString`).

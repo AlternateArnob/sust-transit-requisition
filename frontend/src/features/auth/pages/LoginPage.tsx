@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -109,8 +110,8 @@ export default function LoginPage() {
 
         {error ? <AuthError>{error}</AuthError> : null}
 
-        <Button type="submit" disabled={submitting} className="w-full">
-          {submitting ? "Signing in…" : "Continue →"}
+        <Button iconEnd={ArrowRight} type="submit" disabled={submitting} className="w-full">
+          {submitting ? "Signing in…" : "Continue"}
         </Button>
       </form>
     </AuthShell>

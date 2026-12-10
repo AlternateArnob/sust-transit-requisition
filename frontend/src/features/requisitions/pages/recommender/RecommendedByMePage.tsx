@@ -1,3 +1,4 @@
+import { Eye } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 
 import { PATHS, pathTo } from "@/app/paths";
@@ -77,9 +78,10 @@ export default function RecommendedByMePage() {
             render: (row) => (
               <Link
                 to={pathTo.recommenderRequisition(row.id)}
-                className="text-sm font-medium text-secondary hover:underline"
+                className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
               >
-                View →
+                <Eye aria-hidden="true" className="h-4 w-4" />
+                View
               </Link>
             ),
           },

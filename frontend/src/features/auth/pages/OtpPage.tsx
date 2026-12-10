@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 
@@ -112,8 +113,13 @@ function OtpForm({ pending }: { pending: OtpDispatch }) {
 
         {error ? <AuthError>{error}</AuthError> : null}
 
-        <Button type="submit" disabled={submitting || expired} className="w-full">
-          {submitting ? "Verifying…" : "Verify →"}
+        <Button
+          iconEnd={ArrowRight}
+          type="submit"
+          disabled={submitting || expired}
+          className="w-full"
+        >
+          {submitting ? "Verifying…" : "Verify"}
         </Button>
 
         <div className="flex items-center justify-between text-sm">

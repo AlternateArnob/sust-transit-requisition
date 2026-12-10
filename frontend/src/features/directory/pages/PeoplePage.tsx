@@ -1,6 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileUp,
+  KeyRound,
+  Pencil,
+  Search,
+  UserCheck,
+  UserPlus,
+  UserX,
+} from "lucide-react";
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 
 import { PATHS } from "@/app/paths";
 import CreatePersonAccountModal from "@/features/directory/components/CreatePersonAccountModal";
@@ -18,7 +29,7 @@ import {
 import { errorMessage } from "@/shared/api/client";
 import { type DirectoryPerson, getPerson } from "@/shared/api/directoryAdmin";
 import Button from "@/shared/ui/Button";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import ErrorBanner from "@/shared/ui/ErrorBanner";
 import { EMPTY_STATE_CLASS, TABLE_CARD_CLASS, TABLE_HEAD_CLASS } from "@/shared/ui/formStyles";
 import Input from "@/shared/ui/Input";
@@ -122,16 +133,19 @@ export default function PeoplePage() {
         subtitle="Everyone in the university records who may register: students, teachers and staff. An account can only be made for someone listed here."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Link to={PATHS.importPeople} className={buttonClass("secondary")}>
+            <ButtonLink to={PATHS.importPeople} variant="secondary" icon={FileUp}>
               Import CSV
-            </Link>
-            <Button onClick={() => setAdding(true)}>Add person</Button>
+            </ButtonLink>
+            <Button icon={UserPlus} onClick={() => setAdding(true)}>
+              Add person
+            </Button>
           </div>
         }
       />
 
       <div className="flex flex-wrap gap-3">
         <Input
+          icon={Search}
           className="w-full max-w-sm"
           type="search"
           value={search}
@@ -240,11 +254,17 @@ export default function PeoplePage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex flex-wrap justify-end gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setEditing(person)}>
+                        <Button
+                          icon={Pencil}
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditing(person)}
+                        >
                           Edit
                         </Button>
                         {person.isActive && !person.hasAccount ? (
                           <Button
+                            icon={UserPlus}
                             variant="secondary"
                             size="sm"
                             onClick={() => setCreatingAccount(person)}
@@ -254,6 +274,7 @@ export default function PeoplePage() {
                         ) : null}
                         {person.isActive && person.hasAccount ? (
                           <Button
+                            icon={KeyRound}
                             variant="secondary"
                             size="sm"
                             onClick={() => setResetting(person)}
@@ -263,6 +284,7 @@ export default function PeoplePage() {
                         ) : null}
                         {person.isActive ? (
                           <Button
+                            icon={UserX}
                             variant="danger"
                             size="sm"
                             onClick={() => setDeactivating(person)}
@@ -271,6 +293,7 @@ export default function PeoplePage() {
                           </Button>
                         ) : (
                           <Button
+                            icon={UserCheck}
                             variant="secondary"
                             size="sm"
                             onClick={() => handleReactivate(person)}
@@ -295,6 +318,7 @@ export default function PeoplePage() {
           </span>
           <div className="flex gap-2">
             <Button
+              icon={ChevronLeft}
               variant="secondary"
               disabled={page <= 1}
               onClick={() => setPage((current) => current - 1)}
@@ -302,6 +326,7 @@ export default function PeoplePage() {
               Previous
             </Button>
             <Button
+              iconEnd={ChevronRight}
               variant="secondary"
               disabled={page >= totalPages}
               onClick={() => setPage((current) => current + 1)}

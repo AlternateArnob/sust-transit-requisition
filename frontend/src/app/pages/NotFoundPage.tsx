@@ -1,7 +1,7 @@
-import { Link } from "react-router-dom";
+import { House, LayoutDashboard, SearchX } from "lucide-react";
 
 import useAuth from "@/features/auth/hooks/useAuth";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import { homePathFor } from "@/shared/utils/permissions";
 
 import StatusPage from "./StatusPage";
@@ -13,13 +13,14 @@ export default function NotFoundPage() {
 
   return (
     <StatusPage
+      icon={SearchX}
       code="404"
       title="Page not found"
       message="The page you asked for does not exist, or it has moved."
       action={
-        <Link to={home} className={buttonClass("primary")}>
+        <ButtonLink to={home} icon={currentUser ? LayoutDashboard : House}>
           {currentUser ? "Go to my dashboard" : "Go to the home page"}
-        </Link>
+        </ButtonLink>
       }
     />
   );

@@ -1,3 +1,4 @@
+import { CalendarOff, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import OffDayForm from "@/features/fleet/components/OffDayForm";
@@ -120,9 +121,13 @@ export default function TransportSchedulePage() {
         subtitle="Vehicles used for regular student transportation, and when each becomes free for requisition"
         actions={
           tab === "schedule" ? (
-            <Button onClick={() => setIsAddRouteOpen(true)}>+ Add Vehicle</Button>
+            <Button icon={Plus} onClick={() => setIsAddRouteOpen(true)}>
+              Add Vehicle
+            </Button>
           ) : (
-            <Button onClick={() => setIsAddOffDayOpen(true)}>+ Mark Off-Day</Button>
+            <Button icon={CalendarOff} onClick={() => setIsAddOffDayOpen(true)}>
+              Mark Off-Day
+            </Button>
           )
         }
       />
@@ -171,10 +176,14 @@ export default function TransportSchedulePage() {
               align: "right",
               render: (entry) => (
                 <div className="flex justify-end gap-3">
-                  <Button variant="link" onClick={() => setEditingRoute(entry)}>
+                  <Button icon={Pencil} variant="link" onClick={() => setEditingRoute(entry)}>
                     Edit
                   </Button>
-                  <Button variant="linkDanger" onClick={() => void handleDeleteRoute(entry)}>
+                  <Button
+                    icon={Trash2}
+                    variant="linkDanger"
+                    onClick={() => void handleDeleteRoute(entry)}
+                  >
                     Delete
                   </Button>
                 </div>
@@ -213,7 +222,11 @@ export default function TransportSchedulePage() {
               header: "Actions",
               align: "right",
               render: (offDay) => (
-                <Button variant="linkDanger" onClick={() => void handleDeleteOffDay(offDay.id)}>
+                <Button
+                  icon={Trash2}
+                  variant="linkDanger"
+                  onClick={() => void handleDeleteOffDay(offDay.id)}
+                >
                   Delete
                 </Button>
               ),

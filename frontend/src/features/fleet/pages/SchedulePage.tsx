@@ -1,3 +1,4 @@
+import { Bus, UserRound } from "lucide-react";
 import { useState } from "react";
 
 import useDrivers from "@/features/fleet/hooks/useDrivers";
@@ -62,6 +63,7 @@ export default function SchedulePage() {
       <Card>
         <div className="mb-4 flex gap-2" role="group" aria-label="Look up by">
           <Button
+            icon={Bus}
             size="sm"
             variant={mode === "vehicle" ? "primary" : "secondary"}
             aria-pressed={mode === "vehicle"}
@@ -70,6 +72,7 @@ export default function SchedulePage() {
             By Vehicle
           </Button>
           <Button
+            icon={UserRound}
             size="sm"
             variant={mode === "driver" ? "primary" : "secondary"}
             aria-pressed={mode === "driver"}

@@ -1,3 +1,4 @@
+import { KeyRound } from "lucide-react";
 import { useState } from "react";
 
 import { useDesignationOptions } from "@/features/directory/hooks/useDirectoryAdmin";
@@ -118,7 +119,7 @@ export default function ResetAccountModal({
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" type="submit" disabled={busy}>
+          <Button icon={KeyRound} variant="danger" type="submit" disabled={busy}>
             {busy ? "Resetting…" : "Reset account"}
           </Button>
         </div>

@@ -1,3 +1,4 @@
+import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -77,8 +78,8 @@ export default function RegisterPage() {
 
         {error ? <AuthError>{error}</AuthError> : null}
 
-        <Button type="submit" disabled={submitting} className="w-full">
-          {submitting ? "Sending code…" : "Send verification code →"}
+        <Button iconEnd={ArrowRight} type="submit" disabled={submitting} className="w-full">
+          {submitting ? "Sending code…" : "Send verification code"}
         </Button>
       </form>
     </AuthShell>

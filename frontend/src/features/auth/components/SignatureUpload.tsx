@@ -1,3 +1,4 @@
+import { Upload } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 
 import Button from "@/shared/ui/Button";
@@ -50,7 +51,12 @@ export default function SignatureUpload({
             className="h-16 w-32 rounded border border-border bg-white object-contain"
           />
           <div className="flex flex-col gap-1">
-            <Button variant="link" onClick={() => inputRef.current?.click()} disabled={disabled}>
+            <Button
+              icon={Upload}
+              variant="link"
+              onClick={() => inputRef.current?.click()}
+              disabled={disabled}
+            >
               Replace
             </Button>
             {file ? (

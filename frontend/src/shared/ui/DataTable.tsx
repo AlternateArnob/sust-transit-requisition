@@ -1,3 +1,4 @@
+import { CircleAlert, Inbox } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { errorMessage } from "@/shared/api/client";
@@ -59,13 +60,15 @@ export default function DataTable<T>({
     body = statusRow(<Spinner />);
   } else if (error) {
     body = statusRow(
-      <p role="alert" className="text-sm text-error">
+      <p role="alert" className="inline-flex items-center gap-2 text-sm text-error">
+        <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
         {errorMessage(error)}
       </p>,
     );
   } else if (rows.length === 0) {
     body = statusRow(
       <>
+        <Inbox aria-hidden="true" className="mx-auto mb-2 h-8 w-8 text-text-muted/60" />
         <p className="font-medium text-text">{emptyTitle}</p>
         {emptyDescription ? (
           <p className="mt-1 text-sm text-text-muted">{emptyDescription}</p>

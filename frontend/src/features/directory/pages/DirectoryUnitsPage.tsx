@@ -1,3 +1,4 @@
+import { Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import ConfirmDeleteModal from "@/features/directory/components/ConfirmDeleteModal";
@@ -103,11 +104,16 @@ export default function DirectoryUnitsPage({ kind }: { kind: UnitKind }) {
       <PageTitle
         title={text.title}
         subtitle={text.subtitle}
-        actions={<Button onClick={() => setAdding(true)}>Add {text.one}</Button>}
+        actions={
+          <Button icon={Plus} onClick={() => setAdding(true)}>
+            Add {text.one}
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap gap-3">
         <Input
+          icon={Search}
           className="w-full max-w-sm"
           type="search"
           value={search}
@@ -179,17 +185,28 @@ export default function DirectoryUnitsPage({ kind }: { kind: UnitKind }) {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setEditing(unit)}>
+                        <Button
+                          icon={Pencil}
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditing(unit)}
+                        >
                           Edit
                         </Button>
                         <Button
+                          icon={Power}
                           size="sm"
                           variant={unit.isActive ? "danger" : "secondary"}
                           onClick={() => setActive(unit, !unit.isActive)}
                         >
                           {unit.isActive ? "Switch off" : "Switch on"}
                         </Button>
-                        <Button variant="danger" size="sm" onClick={() => setDeleting(unit)}>
+                        <Button
+                          icon={Trash2}
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setDeleting(unit)}
+                        >
                           Delete
                         </Button>
                       </div>

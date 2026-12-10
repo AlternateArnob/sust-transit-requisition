@@ -1,5 +1,6 @@
+import { ClipboardList, FilePlus2 } from "lucide-react";
 import { useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 
 import ApplicantHeader from "@/app/layout/ApplicantHeader";
 import { PATHS } from "@/app/paths";
@@ -11,7 +12,7 @@ import useMyRequisitions, {
 } from "@/features/requisitions/hooks/useMyRequisitions";
 import { type ExistingApplication, saveApplication } from "@/shared/api/requisitions";
 import Button from "@/shared/ui/Button";
-import { buttonClass } from "@/shared/ui/buttonStyles";
+import ButtonLink from "@/shared/ui/ButtonLink";
 import type { Requisition } from "@/types";
 
 type Outcome = "draft" | "submitted" | "resubmitted";
@@ -108,6 +109,7 @@ export default function ApplyRequisitionPage() {
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               {openId ? null : (
                 <Button
+                  icon={FilePlus2}
                   onClick={() => {
                     setDone(null);
                     setSessionDraftId(null);
@@ -117,9 +119,9 @@ export default function ApplyRequisitionPage() {
                 </Button>
               )}
 
-              <Link to={PATHS.myRequisitions} className={buttonClass("secondary")}>
+              <ButtonLink to={PATHS.myRequisitions} variant="secondary" icon={ClipboardList}>
                 View My Requisitions
-              </Link>
+              </ButtonLink>
             </div>
           </div>
         ) : (

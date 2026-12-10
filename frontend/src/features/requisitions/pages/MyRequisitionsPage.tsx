@@ -1,3 +1,4 @@
+import { Eye, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 
@@ -160,6 +161,7 @@ export default function MyRequisitionsPage() {
                 <div className="flex justify-end gap-4">
                   {requisition.status === "Information Requested" ? (
                     <Button
+                      icon={Pencil}
                       variant="link"
                       onClick={() => navigate(pathTo.resubmitRequisition(requisition.id))}
                     >
@@ -169,12 +171,14 @@ export default function MyRequisitionsPage() {
                   {requisition.status === "Draft" ? (
                     <>
                       <Button
+                        icon={Pencil}
                         variant="link"
                         onClick={() => navigate(pathTo.continueDraft(requisition.id))}
                       >
                         Continue
                       </Button>
                       <Button
+                        icon={Trash2}
                         variant="linkDanger"
                         onClick={() => void handleDeleteDraft(requisition.id)}
                       >
@@ -182,7 +186,7 @@ export default function MyRequisitionsPage() {
                       </Button>
                     </>
                   ) : null}
-                  <Button variant="link" onClick={() => setSelectedId(requisition.id)}>
+                  <Button icon={Eye} variant="link" onClick={() => setSelectedId(requisition.id)}>
                     View
                   </Button>
                 </div>

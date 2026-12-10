@@ -1,3 +1,5 @@
+import { Eye } from "lucide-react";
+
 import {
   formatDateRange,
   getTripStatusCounts,
@@ -77,7 +79,7 @@ export default function RequisitionsTable({ requisitions, onView }: Requisitions
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Button variant="link" onClick={() => onView(requisition.id)}>
+                      <Button icon={Eye} variant="link" onClick={() => onView(requisition.id)}>
                         View
                       </Button>
                     </td>

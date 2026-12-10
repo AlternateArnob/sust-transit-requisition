@@ -20,6 +20,22 @@
   --color-review: #6d28d9;
   --color-review-bg: #ede9fe;
   --color-accent: #f59e0b;
+
+  /*
+   * SUST identity, sampled from the university logo: its gold ring and green
+   * lettering. Gold is used on navy (7:1 contrast) and as rules and fills; on
+   * white, the darker green carries accent text.
+   */
+  --color-primary-deep: #0a1b33;
+  --color-sust-gold: #d5af36;
+  --color-sust-gold-light: #e4c45a;
+  --color-sust-gold-soft: #faf3dc;
+  --color-sust-green: #00843d;
+  --color-sust-green-dark: #006b33;
+  --color-sust-green-soft: #e8f5ed;
+
+  /* Serif for public-facing headings (self-hosted, see LandingPage.tsx) */
+  --font-display: "Source Serif 4 Variable", Georgia, "Times New Roman", serif;
   /* Requisition-type badges */
   --color-type-personal: #0e7490;
   --color-type-personal-bg: #cffafe;

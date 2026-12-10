@@ -1,3 +1,5 @@
+import { Plus, Trash2 } from "lucide-react";
+
 import { parseRoute } from "@/features/requisitions/utils/routeUtils";
 import Button from "@/shared/ui/Button";
 import FormField from "@/shared/ui/FormField";
@@ -129,8 +131,8 @@ export default function Step3Journey({
             Trip{isDepartmental && trips.length > 1 ? "s" : ""} requested
           </p>
           {isDepartmental ? (
-            <Button variant="link" onClick={addTrip}>
-              + Add another trip
+            <Button icon={Plus} variant="link" onClick={addTrip}>
+              Add another trip
             </Button>
           ) : null}
         </div>
@@ -179,7 +181,7 @@ function TripCard({
         <div className="mb-3 flex items-center justify-between">
           <p className="text-[13px] font-medium text-primary">Trip No. {index + 1}</p>
           {showRemove ? (
-            <Button variant="linkDanger" size="sm" onClick={onRemove}>
+            <Button icon={Trash2} variant="linkDanger" size="sm" onClick={onRemove}>
               Remove trip
             </Button>
           ) : null}

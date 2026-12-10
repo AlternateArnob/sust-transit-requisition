@@ -1,3 +1,4 @@
+import { Pencil, Plus, Power, Search, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import ConfirmDeleteModal from "@/features/directory/components/ConfirmDeleteModal";
@@ -83,11 +84,16 @@ export default function DesignationsPage() {
       <PageTitle
         title="Designations"
         subtitle="The positions people hold, such as Professor or Assistant Registrar. Teachers and Staff/Officers are filed under one."
-        actions={<Button onClick={() => setAdding(true)}>Add designation</Button>}
+        actions={
+          <Button icon={Plus} onClick={() => setAdding(true)}>
+            Add designation
+          </Button>
+        }
       />
 
       <div className="flex flex-wrap gap-3">
         <Input
+          icon={Search}
           className="w-full max-w-sm"
           type="search"
           value={search}
@@ -151,17 +157,28 @@ export default function DesignationsPage() {
                     </td>
                     <td className="px-4 py-3 text-right">
                       <div className="flex justify-end gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => setEditing(item)}>
+                        <Button
+                          icon={Pencil}
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setEditing(item)}
+                        >
                           Rename
                         </Button>
                         <Button
+                          icon={Power}
                           size="sm"
                           variant={item.isActive ? "danger" : "secondary"}
                           onClick={() => setActive(item, !item.isActive)}
                         >
                           {item.isActive ? "Switch off" : "Switch on"}
                         </Button>
-                        <Button variant="danger" size="sm" onClick={() => setDeleting(item)}>
+                        <Button
+                          icon={Trash2}
+                          variant="danger"
+                          size="sm"
+                          onClick={() => setDeleting(item)}
+                        >
                           Delete
                         </Button>
                       </div>

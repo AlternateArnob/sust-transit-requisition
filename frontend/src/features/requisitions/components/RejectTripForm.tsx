@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+
 import Button from "@/shared/ui/Button";
 import Input from "@/shared/ui/Input";
 import Select from "@/shared/ui/Select";
@@ -52,7 +54,7 @@ export default function RejectTripForm({
           Cancel
         </Button>
 
-        <Button variant="dangerSolid" size="sm" onClick={onConfirm}>
+        <Button icon={X} variant="dangerSolid" size="sm" onClick={onConfirm}>
           Confirm Reject
         </Button>
       </div>
