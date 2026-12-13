@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://sust-transit-requisition.onrender.com/api/:path*"
+      "destination": "https://sust-transit-api.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
