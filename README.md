@@ -13,6 +13,22 @@ Live site: <https://official-sust-transit-requisition.vercel.app/>
 | `backend/`  | Node.js + Express + MySQL 8 API ([README](backend/README.md))    |
 | `docs/`     | Requirements and implementation plans                            |
 
+## Deploy
+
+The production stack is **Vercel** (frontend) + **Render** (backend) +
+**TiDB Cloud** (database) + **Brevo** (transactional email). The full
+procedure — accounts, environment variables, migrations, seeds, the GitHub
+Actions secrets and the verification queries — is in
+**[docs/DEPLOYMENT_RUNBOOK.md](docs/DEPLOYMENT_RUNBOOK.md)**.
+
+```bash
+# Re-apply the schema and the reference data
+cd backend && npm run migrate && npm run seed
+```
+
+Both are safe to repeat: the migrations only add what is missing, and the seed
+never resets a password that has been changed since the first run.
+
 ## Run locally
 
 You need **Node.js 22** (see `.nvmrc`) and a local **MySQL 8** server.
