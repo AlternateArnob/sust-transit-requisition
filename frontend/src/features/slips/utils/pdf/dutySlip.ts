@@ -78,16 +78,10 @@ export function buildDutySlip(slip: DutySlipDocument): jsPDF {
   });
   y = afterTable(doc, y);
 
-  // Signed by hand on the printed copy.
+  // Signed by hand on the printed copy. Only the driver signs; the Administrator's
+  // box is not part of the slip (FRD §2).
   y = drawSectionHeading(doc, "Signatures", y);
-  drawSignatures(
-    doc,
-    [
-      { label: "Driver's signature", name: slip.driver.name },
-      { label: "Issued by", name: "Transport Administrator" },
-    ],
-    y,
-  );
+  drawSignatures(doc, [{ label: "Driver's signature", name: slip.driver.name }], y);
 
   drawFooter(doc, {
     generatedAt: slip.generatedAt,

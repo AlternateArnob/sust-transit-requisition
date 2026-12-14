@@ -154,6 +154,13 @@ describe("duty slip PDF", () => {
     }
     expect(buildDutySlip(duty).getNumberOfPages()).toBe(1);
   });
+
+  it("signs with the driver only, with no Transport Administrator box", () => {
+    const text = textOf(buildDutySlip(duty));
+    expect(text).toContain("Driver's signature");
+    expect(text).not.toContain("Issued by");
+    expect(text).not.toContain("Transport Administrator");
+  });
 });
 
 describe("loadPdfImage", () => {
