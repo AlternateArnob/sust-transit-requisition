@@ -6,7 +6,10 @@ import type { Knex } from "knex";
 export async function up(knex: Knex): Promise<void> {
   await knex.raw(`
     ALTER TABLE otp_challenges
-      ADD COLUMN send_count TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER last_sent_at,
+      ADD COLUMN send_count TINYINT UNSIGNED NOT NULL DEFAULT 1 AFTER last_sent_at
+  `);
+  await knex.raw(`
+    ALTER TABLE otp_challenges
       ADD COLUMN send_window_started_at DATETIME(3) NULL AFTER send_count
   `);
 }
@@ -14,7 +17,10 @@ export async function up(knex: Knex): Promise<void> {
 export async function down(knex: Knex): Promise<void> {
   await knex.raw(`
     ALTER TABLE otp_challenges
-      DROP COLUMN send_window_started_at,
+      DROP COLUMN send_window_started_at
+  `);
+  await knex.raw(`
+    ALTER TABLE otp_challenges
       DROP COLUMN send_count
   `);
 }
