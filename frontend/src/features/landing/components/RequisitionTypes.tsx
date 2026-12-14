@@ -13,18 +13,14 @@ export default function RequisitionTypes() {
           id="requisition-types-title"
           eyebrow="Requisition types"
           title="Choose the purpose of your trip"
-          intro="Every application states one of three purposes. The Transport Office uses it to plan vehicles and to keep the mileage record."
+          intro="Every application states one of two purposes. The Transport Office uses it to plan vehicles and to keep the mileage record."
         />
-        <ul className="mt-12 grid gap-6 md:grid-cols-3">
+        <ul className="mt-12 grid gap-6 md:grid-cols-2">
           {REQUISITION_TYPES.map((type) => (
             <li
               key={type.title}
               className="group relative overflow-hidden rounded-2xl border border-border bg-surface p-7 transition-shadow hover:shadow-lg"
             >
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 top-0 h-1 bg-sust-gold opacity-70 transition-opacity group-hover:opacity-100"
-              />
               <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-primary text-sust-gold">
                 <type.icon aria-hidden="true" className="h-6 w-6" />
               </span>

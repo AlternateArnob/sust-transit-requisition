@@ -2,7 +2,6 @@ import {
   Briefcase,
   Building2,
   FileText,
-  Flag,
   GraduationCap,
   History,
   type LucideIcon,
@@ -96,11 +95,6 @@ export const REQUISITION_TYPES: ReadonlyArray<RequisitionTypeInfo> = [
     icon: Building2,
     title: "Departmental / Official",
     text: "Academic and administrative work of a department, institute or office.",
-  },
-  {
-    icon: Flag,
-    title: "Club",
-    text: "Events and activities of a university club or society.",
   },
   {
     icon: User,
